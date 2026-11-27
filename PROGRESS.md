@@ -5,21 +5,39 @@
 
 ## Status Summary
 
+- **Completion:** **16 / 40 itemized steps complete** (all 7 Phase 0 steps + 9/20 Phase 1 steps; Phases 3–5 remain outlines).
+- **Remote Repository:** Committed on `dev` and pushed to `https://github.com/meback507/Theat_modeling.git`.
+- **Latest Verified Baseline (`./ci/all` + `pip-audit` after Step 14):** `113` backend tests passed (`90.01%` total coverage), `7` frontend Vitest tests passed, `13/13` `import-linter` contracts kept, `ruff`/`bandit`/`mypy --strict`/`eslint`/`tsc -b`/`vite build` passed, `eval/smoke.py` passed, `0` known Python package vulnerabilities.
+
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
-| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | Step 14 complete; ready for Step 15 (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`) |
-| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Not started | |
-| Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | Strictly isolated module (`vuln_*`) |
+| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **9 / 20 steps done** (Step 14 complete; next: Step 15 `FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`) |
+| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Not started | 7 steps + exit gate |
+| Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
 **Current Step:** Step 14 complete — ready to start **Step 15 (B): Knowledge base, rule engine, candidate generation** (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`).
 
+### Remaining Work Effort Estimate (Snapshot `2026-11-27`)
+
+*(Engineering judgment ranges covering `AGENTS.md` DoD gates — TDD tests, >=80% coverage, strict typing, migrations, UI states/E2E, and eval tuning; phases 3–5 carry +-35% outline variance.)*
+
+| Milestone | Remaining Scope | Solo Engineer (Hrs) | AI-Assisted + Review (Hrs) |
+|---|---|---:|---:|
+| **Phase 1 MVP Remaining** | Steps `15..20`, `F2..F6`, Phase 1 Exit | 152 – 220 | 31 – 46 |
+| **Phase 2 (Artifacts/Outputs/CI)** | Steps `21..26`, `F7`, Phase 2 Exit | 132 – 190 | 27 – 40 |
+| **Phase 2b (Vulnerability Context)** | Steps `27..31`, `F8` | 96 – 138 | 19.5 – 30 |
+| **Phases 1–2b Subtotal (Detailed)** | **24 itemized steps + 2 exit gates** | **380 – 548** | **77.5 – 115.5** |
+| **Phases 3–5 (Outlines)** | Cloud/AI/Adapters, IT Estate, Hardening + pentest | 240 – 370 | 50 – 79 |
+| **Grand Total (All Phases 1–5)** | **Full platform roadmap** | **620 – 918** | **127.5 – 194.5** |
+
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
-2. Start **Step 15 (B): Knowledge base, rule engine, candidate generation** (`docs/spec/11-BUILD-PLAN.md`, `10-KNOWLEDGE-RULES.md`) with TDD tests first:
+2. Pull latest `origin/dev` if switching machines (`git pull origin dev`).
+3. Start **Step 15 (B): Knowledge base, rule engine, candidate generation** (`docs/spec/11-BUILD-PLAN.md`, `10-KNOWLEDGE-RULES.md`) with TDD tests first:
    - Versioned knowledge base loader (`CWE`/`STRIDE`/mitigations/requirements) and initial deterministic threat rules.
    - Graph/fact rule engine producing `ThreatCandidate` items with evidence propagation and `confidence = min(fact confidences)` (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`).
 
@@ -104,7 +122,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ### Step 14 (B) — Confirmation gate (`2026-11-27`)
 - Implemented priority-scored Confirmation Gate planning and transactional service (`tmp/core/model/gate_service.py`), configurable `model.gate_undo_window_seconds` (`600`s, `DEC-0027`), and `AppRuntime.gate_service` dispatcher synchronization.
 - Wired automatic parent version linking and locked human fact carry-forward across ingestion stages (`assembler.py`), idempotent gate queue creation in `execute_assemble_stage` (`stage.py`), and all `08-API-SPEC.md` §5 routes and schemas (`api/schemas/gate.py`, `api/routers/versions.py`).
-- Verified with unit (`test_FR_G_1_G_5_confirmation_gate.py`) and PostgreSQL integration (`test_FR_G_1_G_5_gate_api_and_rerun_pipeline.py`) tests covering queue ordering, side-by-side evidence, resolve locking across re-runs, bulk confirm + single-use undo, skip (`unconfirmed_model`), immutability, tenant isolation, and OpenAPI parity.
+- Verified via `./ci/all` + `pip-audit`: `113` backend tests passed (`90.01%` total coverage; `gate_service.py` 84%, `versions.py` 97%, `schemas/gate.py` 100%, `container.py` 100%, `assembler.py` 89%, `stage.py` 83%, `dispatcher.py` 87%), `7` frontend Vitest tests passed, `eval/smoke.py` passed, `0` vulnerabilities. Committed and pushed to `origin/dev`.
 
 ### Step 13 (B) — Gap fill, coverage report, gap questions (`2026-11-27`)
 - Authored versioned `backend/prompts/P-GAP-QUESTIONS/{meta.yaml,schema.json,v1.md}` and implemented `tmp/core/model/coverage_report.py` (`ExtractionCoverageReport`, Hamilton `100.0%` tier percentage rounding, `validate_verified_absence_facts`).
