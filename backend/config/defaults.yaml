@@ -1,0 +1,137 @@
+app_name: Threat Modeling Platform
+environment: development
+
+database_url: ""
+redis_url: ""
+artifact_uri: file:///data/artifacts
+
+llm:
+  redaction_required: true
+  log_mode: metadata_only
+  llm_confidence_cap: 0.8
+  vision_confidence_cap: 0.5
+  providers: []
+  job_classes:
+    extraction:
+      provider: primary
+      model: configured-in-settings
+      max_tokens: 2000
+      temperature: 0.0
+    reasoning:
+      provider: primary
+      model: configured-in-settings
+      max_tokens: 6000
+      temperature: 0.2
+    vision:
+      provider: primary
+      model: configured-in-settings
+      max_tokens: 3000
+      temperature: 0.0
+    reporting:
+      provider: primary
+      model: configured-in-settings
+      max_tokens: 4000
+      temperature: 0.3
+
+budgets:
+  run_token_budget: 200000
+  run_cost_budget_usd: 5.0
+
+git_allowlist: []
+
+ingest_limits:
+  max_size_mb: 100
+  max_files: 20000
+  max_depth: 20
+  timeout_seconds: 300
+  max_binary_blob_bytes: 1048576
+  max_zip_compression_ratio: 100
+  allowed_local_roots: []
+  workspace_root: ""
+
+sandbox:
+  non_root_uid: 10001
+  non_root_gid: 10001
+  read_only_root_fs: true
+  memory_limit: 2g
+  cpus_limit: "2.0"
+  pids_limit: 128
+  tmpfs_size_mb: 512
+  network_mode: git_allowlist_only
+  disable_git_hooks: true
+
+features:
+  vuln_context: false
+  estate: false
+  vision_input: false
+  rule_learning: false
+
+auth:
+  cookie_secure: true
+  session_ttl_seconds: 3600
+
+rate_limits:
+  login_max_attempts: 10
+  login_window_seconds: 60
+  upload_max_requests: 30
+
+model:
+  graph_max_depth: 20
+  default_layer_evidence_target: 3
+  gate_undo_window_seconds: 600
+  layer_evidence_targets:
+    business_context: 3
+    design_code: 3
+    data: 3
+    identity_access: 3
+    apis_integrations: 3
+    supply_chain: 3
+    deployment_env: 3
+    operations: 3
+    ai_components: 3
+
+project_inputs:
+  max_business_rules: 20
+  approaches:
+    code:
+      mandatory:
+        - key: code_source
+          label: Source repository or zip archive
+          accepted_kinds: [repo, zip]
+      recommended:
+        - key: openapi
+          label: OpenAPI or GraphQL schema
+          accepted_kinds: [openapi]
+        - key: iac
+          label: Deployment or IaC manifests
+          accepted_kinds: [iac]
+        - key: architecture_doc
+          label: Architecture diagram or design document
+          accepted_kinds: [diagram, document]
+    artifact:
+      mandatory:
+        - key: architecture_artifacts
+          label: Architecture diagram or design document
+          accepted_kinds: [diagram, document]
+      recommended:
+        - key: openapi
+          label: OpenAPI or GraphQL schema
+          accepted_kinds: [openapi]
+        - key: iac
+          label: Deployment or IaC manifests
+          accepted_kinds: [iac]
+    shared:
+      mandatory: []
+      recommended: []
+
+workers:
+  stage_soft_time_limit_seconds: 300
+  stage_time_limit_seconds: 360
+  stage_max_retries: 3
+  retry_backoff_seconds: 2
+  retry_backoff_max_seconds: 60
+  sse_poll_interval_seconds: 0.25
+  sse_max_events: 120
+
+retention_days: 90
+

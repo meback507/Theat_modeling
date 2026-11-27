@@ -1,0 +1,180 @@
+/* Threat Modeling Platform Design Tokens (06-UI-DESIGN-SYSTEM.md) */
+
+:root {
+  color-scheme: light;
+
+  /* Core color tokens (light theme default) */
+  --ink: #17212b;
+  --ink-2: #4a5866;
+  --paper: #f3f5f7;
+  --surface: #ffffff;
+  --surface-subtle: #f8fafb;
+  --rule: #d5dce3;
+  --rail: #1b2733;
+  --rail-ink: #c9d3dd;
+  --accent: #0b7a75;
+  --accent-ink: #ffffff;
+  --accent-weak: #dcefed;
+
+  /* Source provenance tokens */
+  --src-det: #3a5f8f;
+  --src-llm: #7a4fb3;
+  --src-human: #0b7a75;
+  --src-imp: #6b7885;
+
+  /* Severity tokens */
+  --sev-critical: #b3261e;
+  --sev-high: #c4470f;
+  --sev-medium: #a87400;
+  --sev-low: #3f7a4a;
+  --sev-info: #5c6b7a;
+
+  /* Feedback surface tokens */
+  --warn-bg: #fff4d6;
+  --warn-ink: #664900;
+  --danger-bg: #fde8e6;
+  --danger-ink: #8c1d18;
+  --ok-bg: #e3f3e6;
+  --ok-ink: #22542b;
+
+  /* Typography */
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Spacing scale */
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+
+  /* Radii & elevation */
+  --radius-badge: 2px;
+  --radius-control: 4px;
+  --radius-float: 8px;
+  --shadow-float: 0 8px 24px rgb(15 22 29 / 0.18);
+
+  /* Layout metrics */
+  --rail-collapsed: 56px;
+  --rail-expanded: 232px;
+  --row-compact: 32px;
+  --row-comfortable: 40px;
+
+  /* Motion */
+  --motion-fast: 120ms ease-out;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ink: #e6ecf1;
+    --ink-2: #a9b6c2;
+    --paper: #0f161d;
+    --surface: #17212b;
+    --surface-subtle: #1c2834;
+    --rule: #2b3947;
+    --rail: #121b24;
+    --rail-ink: #c9d3dd;
+    --accent: #2cc5bd;
+    --accent-ink: #081c1b;
+    --accent-weak: #133635;
+    --src-det: #7aa6de;
+    --src-llm: #ba94f0;
+    --src-human: #2cc5bd;
+    --src-imp: #9aa7b4;
+    --sev-critical: #f27c75;
+    --sev-high: #f58f5b;
+    --sev-medium: #e0b240;
+    --sev-low: #6cc47e;
+    --sev-info: #9fb0c0;
+    --warn-bg: #3b2e12;
+    --warn-ink: #fde3a7;
+    --danger-bg: #3d1a1a;
+    --danger-ink: #fbc4c0;
+    --ok-bg: #173322;
+    --ok-ink: #bde9c6;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e6ecf1;
+  --ink-2: #a9b6c2;
+  --paper: #0f161d;
+  --surface: #17212b;
+  --surface-subtle: #1c2834;
+  --rule: #2b3947;
+  --rail: #121b24;
+  --rail-ink: #c9d3dd;
+  --accent: #2cc5bd;
+  --accent-ink: #081c1b;
+  --accent-weak: #133635;
+  --src-det: #7aa6de;
+  --src-llm: #ba94f0;
+  --src-human: #2cc5bd;
+  --src-imp: #9aa7b4;
+  --sev-critical: #f27c75;
+  --sev-high: #f58f5b;
+  --sev-medium: #e0b240;
+  --sev-low: #6cc47e;
+  --sev-info: #9fb0c0;
+  --warn-bg: #3b2e12;
+  --warn-ink: #fde3a7;
+  --danger-bg: #3d1a1a;
+  --danger-ink: #fbc4c0;
+  --ok-bg: #173322;
+  --ok-ink: #bde9c6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* Visible 2px accent focus ring on every interactive control (NFR-9) */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Unknown pattern: hatched background, never blank */
+.tmp-unknown-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 4px,
+    var(--rule) 4px,
+    var(--rule) 6px
+  );
+}
+
+.tmp-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tmp-prose {
+  max-width: 78ch;
+}

@@ -1,0 +1,156 @@
+# Project-owned Semgrep-style source-to-sink rules (FR-C-7, 10-KNOWLEDGE-RULES.md section 7).
+# Authored from scratch for Threat Modeling Platform; zero third-party rules copied.
+rules:
+  - id: tmp-sink-sql
+    pack: semgrep
+    languages: [python, java]
+    severity: HIGH
+    message: Potential dynamically formatted or concatenated SQL query reaching execution sink.
+    metadata:
+      fact_key: input.reaches_sink
+      layer: design_code
+      sink_type: sql
+      value_mode: sink
+      confidence: 0.85
+    pattern-either:
+      - pattern: $CUR.execute(f"...")
+      - pattern: $STMT.executeQuery($Q + $X)
+    match_regex:
+      - '\.(?:execute|executemany|raw|executeQuery|executeUpdate|createNativeQuery)\(\s*(?:f["'']|[^"'')]+(?:\+|%|\.format\())'
+    exclude_regex:
+      - 'execute\(\s*["''][^"'']*["'']\s*,\s*[\(\[]'
+
+  - id: tmp-sink-os-command
+    pack: semgrep
+    languages: [python, java]
+    severity: HIGH
+    message: OS command execution sink with shell=True or dynamic command string.
+    metadata:
+      fact_key: input.reaches_sink
+      layer: design_code
+      sink_type: os_command
+      value_mode: sink
+      confidence: 0.90
+    pattern-either:
+      - pattern: subprocess.run(..., shell=True)
+      - pattern: os.system(...)
+      - pattern: Runtime.getRuntime().exec(...)
+    match_regex:
+      - '\b(?:subprocess\.(?:run|Popen|call)\([^)]*shell\s*=\s*True|os\.(?:system|popen)\(|Runtime\.getRuntime\(\)\.exec\()'
+    exclude_regex:
+      - 'shell\s*=\s*False'
+
+  - id: tmp-sink-file-path
+    pack: semgrep
+    languages: [python, java]
+    severity: MEDIUM
+    message: File operation accepting request or parameter path without containment guard.
+    metadata:
+      fact_key: input.reaches_sink
+      layer: design_code
+      sink_type: file
+      value_mode: sink
+      confidence: 0.75
+    pattern-either:
+      - pattern: open($REQ_PATH, ...)
+      - pattern: send_file($REQ_PATH)
+    match_regex:
+      - '\b(?:open|send_file|Files\.(?:readString|write|newInputStream))\(\s*(?:request\.|[A-Za-z_][A-Za-z0-9_]*_path\b)'
+    exclude_regex:
+      - 'is_relative_to'
+
+  - id: tmp-sink-template
+    pack: semgrep
+    languages: [python, java]
+    severity: HIGH
+    message: Server-side template rendered directly from dynamic string input (SSTI risk).
+    metadata:
+      fact_key: input.reaches_sink
+      layer: design_code
+      sink_type: template
+      value_mode: sink
+      confidence: 0.85
+    pattern-either:
+      - pattern: render_template_string($TPL)
+      - pattern: Template($TPL).render(...)
+    match_regex:
+      - '\b(?:render_template_string\(|(?:jinja2\.)?Template\(\s*[^"'')][^)]*\)\.render\()'
+    exclude_regex:
+      - '\brender_template\('
+
+  - id: tmp-sink-deserialization
+    pack: semgrep
+    languages: [python, java]
+    severity: HIGH
+    message: Unsafe binary or YAML deserialization of untrusted input.
+    metadata:
+      fact_key: input.reaches_sink
+      layer: design_code
+      sink_type: deserialization
+      value_mode: sink
+      confidence: 0.90
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: yaml.load($DATA)
+      - pattern: ObjectInputStream.readObject()
+    match_regex:
+      - '\b(?:pickle\.(?:loads|load)|marshal\.(?:loads|load)|yaml\.unsafe_load)\(|\byaml\.load\([^)]*\)|ObjectInputStream\b'
+    exclude_regex:
+      - 'yaml\.safe_load|SafeLoader'
+
+  - id: tmp-sink-ssrf
+    pack: semgrep
+    languages: [python, java]
+    severity: MEDIUM
+    message: Outbound HTTP client invoked with non-literal target URL.
+    metadata:
+      fact_key: input.reaches_sink
+      layer: design_code
+      sink_type: ssrf
+      value_mode: sink
+      confidence: 0.75
+    pattern-either:
+      - pattern: httpx.get($URL)
+      - pattern: requests.get($URL)
+    match_regex:
+      - '\b(?:httpx|requests)\.(?:get|post|put|delete|request)\(\s*(?!["''])[A-Za-z_][A-Za-z0-9_.\[\]]*|\burlopen\(\s*(?!["''])[A-Za-z_][A-Za-z0-9_.\[\]]*'
+    exclude_regex:
+      - 'validate_git_url|allowlist'
+
+  - id: tmp-sink-xml
+    pack: semgrep
+    languages: [python, java]
+    severity: MEDIUM
+    message: XML parser invoked without explicit external-entity hardening.
+    metadata:
+      fact_key: input.reaches_sink
+      layer: design_code
+      sink_type: xml
+      value_mode: sink
+      confidence: 0.75
+    pattern-either:
+      - pattern: ET.fromstring(...)
+      - pattern: DocumentBuilderFactory.newInstance()
+    match_regex:
+      - '\b(?:ET|ElementTree|lxml\.etree)\.(?:fromstring|parse|XML)\(|DocumentBuilderFactory\.newInstance\('
+    exclude_regex:
+      - 'defusedxml|SafeET|disallow-doctype-decl'
+
+  - id: tmp-sink-redirect
+    pack: semgrep
+    languages: [python, java]
+    severity: MEDIUM
+    message: HTTP redirect constructed from request-controlled target URL.
+    metadata:
+      fact_key: input.reaches_sink
+      layer: design_code
+      sink_type: redirect
+      value_mode: sink
+      confidence: 0.75
+    pattern-either:
+      - pattern: redirect(request.args[...])
+      - pattern: RedirectResponse($URL)
+    match_regex:
+      - '\b(?:redirect|RedirectResponse)\(\s*(?:request\.|next_url\b|[A-Za-z_]*redirect[A-Za-z_]*)'
+    exclude_regex:
+      - '\bredirect\(\s*["'']/[^"'']*["'']\s*\)'

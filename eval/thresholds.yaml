@@ -1,0 +1,73 @@
+version: 1
+# Initial quality and cost gates matching docs/spec/12-TEST-EVAL.md section 2.
+metrics:
+  entry_point_recall:
+    op: ">="
+    value: 0.90
+    generic_stack_value: 0.70
+    max_regression: 0.02
+    blocking: true
+  entry_point_precision:
+    op: ">="
+    value: 0.90
+    max_regression: 0.02
+    blocking: true
+  auth_fact_accuracy:
+    op: ">="
+    value: 0.85
+    max_regression: 0.02
+    blocking: true
+  unsupported_absence_rate:
+    op: "<="
+    value: 0.0
+    max_regression: 0.0
+    blocking: true
+  evidence_validity_rate:
+    op: ">="
+    value: 1.0
+    max_regression: 0.0
+    blocking: true
+  threat_recall:
+    op: ">="
+    value: 0.60
+    max_regression: 0.03
+    blocking: true
+  threat_precision:
+    op: ">="
+    value: 0.70
+    max_regression: 0.03
+    blocking: true
+  hallucinated_reference_rate:
+    op: "<="
+    value: 0.0
+    max_regression: 0.0
+    blocking: true
+  stability:
+    op: ">="
+    value: 0.80
+    max_regression: 0.03
+    blocking: true
+  incremental_efficiency:
+    op: "<="
+    value: 0.30
+    max_regression: 0.05
+    blocking: true
+  wrongly_downgraded_exploitable_findings:
+    op: "<="
+    value: 0.0
+    max_regression: 0.0
+    blocking: true
+  vc_mapping_accuracy:
+    op: ">="
+    value: 0.85
+    max_regression: 0.02
+    blocking: true
+  vc_dedupe_accuracy:
+    op: ">="
+    value: 0.90
+    max_regression: 0.02
+    blocking: true
+  cost_per_run_usd_per_10kloc:
+    op: "tracked"
+    max_relative_increase: 0.25
+    blocking: true

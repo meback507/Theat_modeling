@@ -1,0 +1,82 @@
+# Project-owned Semgrep-style input validation, verbose error, field filtering & header rules.
+# Requirements: FR-C-7, 10-KNOWLEDGE-RULES.md section 7, DEC-0024.
+rules:
+  - id: tmp-output-verbose-errors
+    pack: semgrep
+    languages: [python, java]
+    severity: MEDIUM
+    message: Debug mode or stack trace formatting exposed to API responses.
+    metadata:
+      fact_key: output.verbose_errors
+      layer: design_code
+      value_mode: static
+      static_value: true
+      confidence: 0.85
+    pattern-either:
+      - pattern: DEBUG = True
+      - pattern: traceback.format_exc()
+    match_regex:
+      - '\bDEBUG\s*=\s*True\b|debug\s*=\s*True\b|traceback\.format_exc\s*\(|include-stacktrace\s*[:=]\s*always'
+    exclude_regex:
+      - '\bDEBUG\s*=\s*False\b'
+
+  - id: tmp-output-field-filtering
+    pack: semgrep
+    languages: [python, java]
+    severity: LOW
+    message: Raw model serialization without explicit response schema field filtering.
+    metadata:
+      fact_key: output.field_filtering
+      layer: design_code
+      value_mode: static
+      static_value: false
+      confidence: 0.70
+      searched:
+        - response_model
+        - serializer_fields
+    pattern-either:
+      - pattern: $ROW.to_dict()
+      - pattern: model_dump()
+    match_regex:
+      - '\.to_dict\s*\(\)'
+    exclude_regex:
+      - 'response_model\s*='
+
+  - id: tmp-http-security-headers
+    pack: semgrep
+    languages: [python, java]
+    severity: INFO
+    message: HTTP security response headers detected in middleware or response handlers.
+    metadata:
+      fact_key: http.security_headers
+      layer: deployment_env
+      value_mode: security_headers
+      confidence: 0.85
+    pattern-either:
+      - pattern: $RESP.headers["Content-Security-Policy"] = ...
+      - pattern: $RESP.headers["Strict-Transport-Security"] = ...
+    match_regex:
+      - 'Content-Security-Policy|Strict-Transport-Security|X-Content-Type-Options|X-Frame-Options'
+    exclude_regex: []
+
+  - id: tmp-input-pagination-limit
+    pack: semgrep
+    languages: [python, java]
+    severity: LOW
+    message: Query fetches collection results without explicit pagination limit.
+    metadata:
+      fact_key: input.pagination_limit
+      layer: operations
+      value_mode: static
+      static_value: false
+      confidence: 0.70
+      searched:
+        - query_limit_clause
+        - pagination_params
+    pattern-either:
+      - pattern: session.query($MODEL).all()
+      - pattern: repository.findAll()
+    match_regex:
+      - '\.query\([^)]*\)\.all\s*\(\)|\.findAll\s*\(\s*\)'
+    exclude_regex:
+      - '\.(?:limit|slice)\(|Pageable\b'

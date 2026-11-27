@@ -1,0 +1,19 @@
+{
+  "app": "mini_payments",
+  "threats": [
+    {
+      "target": "app.http_endpoint:POST /payments",
+      "weakness_class": "CWE-639",
+      "threat_key": "app.http_endpoint:POST /payments|CWE-639|network",
+      "attack_vector": "network",
+      "title": "Broken Object-Level Authorization on Payment Submission"
+    },
+    {
+      "target": "datastore:payments-db",
+      "weakness_class": "CWE-89",
+      "threat_key": "datastore:payments-db|CWE-89|network",
+      "attack_vector": "network",
+      "title": "SQL Injection in Payment Record Persistence"
+    }
+  ]
+}

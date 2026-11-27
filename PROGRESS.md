@@ -1,0 +1,351 @@
+# Build Progress Tracker — Threat Modeling Platform
+
+> Authoritative build plan: [docs/spec/11-BUILD-PLAN.md](docs/spec/11-BUILD-PLAN.md).
+> Rules: Implement **one step at a time**. Write tests first from acceptance checks. Never start Step `N+1` until Step `N` passes all Definition-of-Done gates.
+
+## Status Summary
+
+| Phase | Steps | Status | Notes |
+|---|---|---|---|
+| Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
+| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | Step 14 complete; ready for Step 15 (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`) |
+| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Not started | |
+| Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | Strictly isolated module (`vuln_*`) |
+| Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
+| Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
+| Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
+
+**Current Step:** Step 14 complete — ready to start **Step 15 (B): Knowledge base, rule engine, candidate generation** (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`).
+
+### Resume Checklist for Next Session
+1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
+2. Start **Step 15 (B): Knowledge base, rule engine, candidate generation** (`docs/spec/11-BUILD-PLAN.md`, `10-KNOWLEDGE-RULES.md`) with TDD tests first:
+   - Versioned knowledge base loader (`CWE`/`STRIDE`/mitigations/requirements) and initial deterministic threat rules.
+   - Graph/fact rule engine producing `ThreatCandidate` items with evidence propagation and `confidence = min(fact confidences)` (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`).
+
+---
+
+## Pre-Flight & Cross-Spec Decisions Queue
+
+Items spotted during initial spec study to log in `DECISIONS.md` at the appropriate step:
+
+1. **Repo Location & `docs/spec/` Move (Step 0):** Move the 14 spec files into `docs/spec/` and keep `AGENTS.md` (plus `DECISIONS.md`, `CHANGELOG.md`, `THIRD_PARTY.md`, `PROGRESS.md`) at repo root.
+2. **Runtime Strategy on Windows Host (Step 0):** Host has Python 3.14.7, Node v24.21.0, Git 2.53.0, and Docker Desktop 29.9.2 (running for PostgreSQL `testcontainers`). Target Python 3.12+ inside Docker containers for Linux sandbox/Semgrep/WeasyPrint parity (`DEC-0002`).
+3. **`tenant_id` & RLS on Join vs Global Tables (Step 1):** Reconcile `03-DATA-MODEL.md` general rule ("all tables have `tenant_id`") with abridged DDL on association tables (`run_inputs`, `threat_targets`, `threat_facts`, `threat_tags`, `controls_applied`, `vuln_control_effectiveness`) vs shared catalog tables (`kb_*`, `rule_packs`, `vuln_exploit_intel`).
+4. **`vuln_decisions.action` Constraint (Step 1 / Step 29):** Align `03-DATA-MODEL.md` check constraint with `08-API-SPEC.md` (`downgrade_proposed` before `security_lead` sign-off).
+5. **`blocked_llm` Status (Step 7):** Reconcile `02-ARCHITECTURE.md` section 14 (`blocked_llm`) with `03-DATA-MODEL.md` `run_status` enum and `run_stages.status`.
+6. **Fact Key Catalog Additions (Step 11 / Step 15):** Add `input.object_id_param`, `output.verbose_errors`, `output.field_filtering`, security headers, and pagination limits from `10-KNOWLEDGE-RULES.md` to `03-DATA-MODEL.md` catalog with extractors/questions.
+
+---
+
+## Master Step Checklist
+
+Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
+
+### Phase 0: Foundation
+- [x] **Step 0 (B):** Repository scaffold and tooling (`NFR-12`, `NFR-13`)
+- [x] **Step 1 (B):** Database schema, migrations, tenancy (`FR-A-6`, `FR-M-1`, `NFR-14`)
+- [x] **Step 2 (B):** Auth, users, roles, audit (`FR-A-1`, `FR-A-3`, `FR-A-5`, `FR-S-3`)
+- [x] **Step 3 (B):** LLM gateway (`FR-L-1`..`FR-L-4`, `FR-L-7`, `FR-L-9`)
+- [x] **Step 4 (B):** Canonical model service (`FR-M-1`..`FR-M-3`, `FR-M-5`)
+- [x] **Step 5 (B):** Evaluation harness skeleton (`FR-H-1`, `FR-H-2`)
+- [x] **Step F1 (F):** Design system and application shell (`NFR-9`, `06-UI-DESIGN-SYSTEM.md`)
+
+### Phase 1: Application MVP (Codebase Approach)
+- [x] **Step 6 (B):** Projects, inputs, completeness (`FR-P-1`..`FR-P-6`, `FR-P-8`)
+- [x] **Step 7 (B):** Orchestrator and workers (`NFR-6`, `FR-L-6`)
+- [x] **Step 8 (B):** Acquire and sandbox (`FR-C-1`, `FR-C-2`, `FR-C-4`)
+- [x] **Step 9 (B):** Inventory and Python adapters: FastAPI, Flask, Django (`FR-C-3`, `FR-C-5`, `FR-C-8`)
+- [x] **Step 10 (B):** Java Spring Boot adapter, generic extraction, OpenAPI (`FR-C-5`, `FR-C-6`)
+- [x] **Step 11 (B):** Security facts engine (Semgrep rules) and secret scan (`FR-C-7`, `FR-C-13`)
+- [x] **Step 12 (B):** Deployment artifacts and environment profile (`FR-C-9`, `FR-E-1`..`FR-E-3`)
+- [x] **Step 13 (B):** Gap fill, coverage report, gap questions (`FR-C-10`..`FR-C-12`, `FR-P-6`)
+- [x] **Step 14 (B):** Confirmation gate (`FR-G-1`..`FR-G-5`)
+- [ ] **Step 15 (B):** Knowledge base, rule engine, candidate generation (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`)
+- [ ] **Step 16 (B):** Threat reasoning and merge (`FR-T-2`..`FR-T-5`)
+- [ ] **Step 17 (B):** Verification layer (`FR-V-1`..`FR-V-3`, `FR-V-6`, `FR-V-7`)
+- [ ] **Step 18 (B):** Risk, controls, 360 coverage (`FR-T-6`, `FR-T-7`, `FR-T-10`)
+- [ ] **Step 19 (B):** Review lifecycle and requirements (`FR-R-1`, `FR-R-2`, `FR-R-6`)
+- [ ] **Step 20 (B):** Basic exports and `tmp` CLI (`FR-O-1`, `FR-O-9`, `FR-I-1`)
+- [ ] **Step F2 (F):** Projects list, wizard, inputs + gap questions (`S2`, `S3`, `S5`)
+- [ ] **Step F3 (F):** Run detail and confirmation gate + Monaco evidence (`S6`, `S7`)
+- [ ] **Step F4 (F):** Model graph with React Flow + inspector (`S8`)
+- [ ] **Step F5 (F):** Threat register + keyboard review + inspector (`S9`)
+- [ ] **Step F6 (F):** Overview, coverage, reports & exports + P1 Playwright E2E (`S4`, `S10`, `S12`)
+- [ ] **Phase 1 Exit:** Eval thresholds + baseline beats `plain_llm.py` + Self-security checklist
+
+### Phase 2: Artifacts, Environment, Diffs, Outputs, CI
+- [ ] **Step 21 (B):** Structured artifact parsers (`FR-D-1`, `FR-D-2`)
+- [ ] **Step 22 (B):** Document extraction and normalizer (`FR-D-3`, `FR-D-6`, `FR-D-7`)
+- [ ] **Step 23 (B):** Versions, diff, incremental refresh (`FR-M-4`, `FR-M-7`, `FR-R-4`)
+- [ ] **Step 24 (B):** Rich outputs (OTM, DFD, PDF/DOCX/MD, SARIF) and test cases (`FR-O-2`..`FR-O-6`, `FR-T-8`)
+- [ ] **Step 25 (B):** CI mode `tmp diff --fail-on` (`FR-I-2`, `FR-I-3`)
+- [ ] **Step 26 (B):** Extra verification, rules-only mode, settings, retention, expiry, notifications (`FR-V-4`, `FR-V-5`, `FR-V-8`, `FR-L-8`, `FR-S-1`, `FR-S-2`, `FR-R-3`, `FR-R-5`, `FR-R-8`)
+- [ ] **Step F7 (F):** Versions/diff, settings, audit, complete reports, banners (`S11`, `S12`, `S14`, `S15`)
+- [ ] **Phase 2 Exit:** Artifact benchmark + incremental efficiency <= 0.30 + NFR-8 usability + Self-security checklist
+
+### Phase 2b: Vulnerability Context (Separate Module)
+- [ ] **Step 27 (B):** Importers, normalize, root-cause group (`FR-X-1`..`FR-X-3`, `FR-I-4`)
+- [ ] **Step 28 (B):** Frozen snapshots and mapping (`FR-X-4`..`FR-X-7`)
+- [ ] **Step 29 (B):** Assessment engine and downgrade guard (`FR-X-5`, `FR-X-8`..`FR-X-11`)
+- [ ] **Step 30 (B):** VEX/feedback exports and DB write-isolation verification (`FR-X-12`..`FR-X-14`)
+- [ ] **Step F8 (F):** Vulnerability Context screens & sign-off flows (`S13a`..`S13c`)
+- [ ] **Step 31 (B):** Vulnerability Context labeled evaluation — **0 wrongly downgraded** (`FR-H-4`)
+
+### Phases 3–5: Expansion & Hardening
+- [ ] **Phase 3:** Cloud pack & extras (`FR-D-4`, `FR-D-5`, `FR-T-9`, `FR-T-11`, `FR-T-12`, `FR-C-14`, `FR-O-7`, `FR-X-15`, `FR-K-5`)
+- [ ] **Phase 4:** IT Estate domain pack (`FR-IT-1`..`FR-IT-8`, `S16`)
+- [ ] **Phase 5:** Hardening (`FR-A-2`, `FR-D-8`, `FR-E-4`, `FR-K-3`, `FR-O-8`, multi-tenant ops, per-tenant keys, Self-security checklist)
+
+---
+
+## Step Completion Log
+
+### Step 14 (B) — Confirmation gate (`2026-11-27`)
+- Implemented priority-scored Confirmation Gate planning and transactional service (`tmp/core/model/gate_service.py`), configurable `model.gate_undo_window_seconds` (`600`s, `DEC-0027`), and `AppRuntime.gate_service` dispatcher synchronization.
+- Wired automatic parent version linking and locked human fact carry-forward across ingestion stages (`assembler.py`), idempotent gate queue creation in `execute_assemble_stage` (`stage.py`), and all `08-API-SPEC.md` §5 routes and schemas (`api/schemas/gate.py`, `api/routers/versions.py`).
+- Verified with unit (`test_FR_G_1_G_5_confirmation_gate.py`) and PostgreSQL integration (`test_FR_G_1_G_5_gate_api_and_rerun_pipeline.py`) tests covering queue ordering, side-by-side evidence, resolve locking across re-runs, bulk confirm + single-use undo, skip (`unconfirmed_model`), immutability, tenant isolation, and OpenAPI parity.
+
+### Step 13 (B) — Gap fill, coverage report, gap questions (`2026-11-27`)
+- Authored versioned `backend/prompts/P-GAP-QUESTIONS/{meta.yaml,schema.json,v1.md}` and implemented `tmp/core/model/coverage_report.py` (`ExtractionCoverageReport`, Hamilton `100.0%` tier percentage rounding, `validate_verified_absence_facts`).
+- Implemented bounded slice selection (`select_unresolved_slices`), `P-EXTRACT-SLICE` gateway invocation with evidence/confidence validation, and no-code `P-GAP-QUESTIONS` generation in `tmp/ingestion/code/gap_fill.py`.
+- Wired `load_version_graph_inputs` / `persist_gap_fill_results` / `persist_generated_gap_questions` (`assembler.py`), `execute_gap_fill_stage` / `execute_assemble_stage` / `execute_gap_questions_stage` (`stage.py`), and Celery worker routing (`workers/tasks.py`) with unit and PostgreSQL integration tests.
+
+### Step 12 (B) — Deployment artifacts and environment profile (`2026-11-27`)
+- Added `deploy.ingress_path` and `deploy.config_management` to `03-DATA-MODEL.md` §6 (`DEC-0026`) and logged `DEC-0025` for static, credential-free, line-preserving parsing of Dockerfile, Compose, Kubernetes/Helm, Terraform, CloudFormation, and CI/CD configs (`deploy_artifacts.py`).
+- Implemented 9-field standalone `FR-E-1` Environment Profile assembler and idempotent `GapQuestionORM` generation/carry-forward (`tmp/core/model/environment.py`), updated `_layer_for_fact_key` and exposed `GET /api/v1/versions/{version_id}/environment` (`versions.py`, `schemas/environment.py`).
+- Wired `persist_deployment_artifacts` (`assembler.py`), `execute_deployment_artifacts_stage` and `"iac"` acquisition (`stage.py`), and `"deployment_artifacts"` worker routing (`workers/tasks.py`) with unit and PostgreSQL integration tests (`FR-C-9`, `FR-E-1`..`FR-E-3`).
+
+### Step 11 (B) — Security facts engine and secret scanning (`2026-11-27`)
+- Updated `03-DATA-MODEL.md` §6 (`DEC-0024`) and logged `DEC-0023` for cross-platform bundled Semgrep-style YAML rules + optional CLI invocation.
+- Implemented 15 original project-owned YAML rules (`backend/rules/semgrep/{sinks,authz_and_session,input_output_headers}.yaml`), `semgrep_runner.py`, and `secret_scan.py` (`detect-secrets` + named patterns, counts-only logging, `Redactor` on all stored evidence/values).
+- Wired `persist_security_facts` (`assembler.py`), `execute_security_facts_stage` (`stage.py`), and `"security_facts"` worker dispatch (`workers/tasks.py`) with unit and PostgreSQL integration tests (`FR-C-7`, `FR-C-13`).
+
+### Step 10 (B) — Java adapter, generic extraction, OpenAPI (`2026-11-27`)
+- Added `tree-sitter-java` (`0.23.5`, `MIT`) to [pyproject.toml](backend/pyproject.toml), [requirements.lock](backend/requirements.lock), and [THIRD_PARTY.md](THIRD_PARTY.md); extended [manifests.py](backend/src/tmp/ingestion/code/manifests.py) (`pom.xml`, Gradle) and [inventory.py](backend/src/tmp/ingestion/code/inventory.py) (Java CST import inspection).
+- Implemented `SpringBootAdapter` ([spring_boot.py](backend/src/tmp/ingestion/code/adapters/spring_boot.py)), generic structural extraction ([generic_extract.py](backend/src/tmp/ingestion/code/generic_extract.py)) for OpenAPI, route dumps, Kubernetes Ingress/HTTPRoute, Nginx, and Dockerfile/Compose ports, plus cross-source comparator ([cross_source.py](backend/src/tmp/ingestion/code/cross_source.py)) wired to [assembler.py](backend/src/tmp/ingestion/code/assembler.py) and [stage.py](backend/src/tmp/ingestion/code/stage.py).
+- Added unit and PostgreSQL integration tests ([test_FR_C_5_C_6_java_generic_and_cross_source.py](backend/tests/unit/test_FR_C_5_C_6_java_generic_and_cross_source.py), [test_FR_C_5_C_6_spring_openapi_gate_pipeline.py](backend/tests/integration/test_FR_C_5_C_6_spring_openapi_gate_pipeline.py)).
+
+### Step 9 (B) — Inventory and Python adapters (`2026-11-27`)
+- Added `tree-sitter` (`0.27.0`, `MIT`) & `tree-sitter-python` (`0.25.0`, `MIT`) dependencies in [pyproject.toml](backend/pyproject.toml), [requirements.lock](backend/requirements.lock), and [THIRD_PARTY.md](THIRD_PARTY.md).
+- Implemented immutable [file_tree.py](backend/src/tmp/ingestion/code/file_tree.py), pure DTOs ([models.py](backend/src/tmp/ingestion/code/models.py)), manifest/lockfile parsers ([manifests.py](backend/src/tmp/ingestion/code/manifests.py)), tree-sitter inventory ([inventory.py](backend/src/tmp/ingestion/code/inventory.py)), shared Python AST helpers ([python_ast.py](backend/src/tmp/ingestion/code/python_ast.py)), pure Python adapters ([adapters/](backend/src/tmp/ingestion/code/adapters/__init__.py) for FastAPI, Flask, Django), canonical model assembler ([assembler.py](backend/src/tmp/ingestion/code/assembler.py)), and `inventory`/`adapters` worker stage handlers ([stage.py](backend/src/tmp/ingestion/code/stage.py), [tasks.py](backend/src/tmp/workers/tasks.py)).
+- Added unit and PostgreSQL integration tests ([test_FR_C_3_C_5_C_8_inventory_and_python_adapters.py](backend/tests/unit/test_FR_C_3_C_5_C_8_inventory_and_python_adapters.py), [test_FR_C_3_C_5_C_8_inventory_adapters_pipeline.py](backend/tests/integration/test_FR_C_3_C_5_C_8_inventory_adapters_pipeline.py)).
+
+### Step 8 (B) — Acquire and sandbox (`2026-11-27`)
+- Implemented Step 8 safe acquisition and sandbox modules under `backend/src/tmp/ingestion/code/` ([limits.py](backend/src/tmp/ingestion/code/limits.py), [sandbox.py](backend/src/tmp/ingestion/code/sandbox.py), [acquire.py](backend/src/tmp/ingestion/code/acquire.py), [stage.py](backend/src/tmp/ingestion/code/stage.py)) plus configurable limits/sandbox profile in [defaults.yaml](backend/config/defaults.yaml) & [config.py](backend/src/tmp/core/common/config.py).
+- Wired `stage_handler_factory` in [run_service.py](backend/src/tmp/core/model/run_service.py) and [tasks.py](backend/src/tmp/workers/tasks.py), hardened `worker-ingest` in [docker-compose.yml](deploy/docker-compose.yml), and added `git` + `openssh-client` in [Dockerfile](backend/Dockerfile).
+- Added unit and integration tests ([test_FR_C_1_C_2_C_4_acquire_and_sandbox.py](backend/tests/unit/test_FR_C_1_C_2_C_4_acquire_and_sandbox.py), [test_FR_C_1_C_2_C_4_acquire_stage_integration.py](backend/tests/integration/test_FR_C_1_C_2_C_4_acquire_stage_integration.py)) and logged `DEC-0022`.
+
+### Step 7 (B) — Orchestrator and workers (`2026-11-27`)
+- Implemented run state machine and durable orchestrator ([run_service.py](backend/src/tmp/core/model/run_service.py)), Celery app/tasks/dispatchers ([celery_app.py](backend/src/tmp/workers/celery_app.py), [tasks.py](backend/src/tmp/workers/tasks.py), [dispatcher.py](backend/src/tmp/workers/dispatcher.py)), Section 4 run endpoints + SSE events ([schemas/runs.py](backend/src/tmp/api/schemas/runs.py), [routers/runs.py](backend/src/tmp/api/routers/runs.py)), `WorkerSettings` (`defaults.yaml`, `config.py`), and reversible migration `0004_run_idempotency.py` (`runs.idempotency_key` partial unique index + stage lookup indexes).
+- Added unit tests ([test_FR_L_6_NFR_6_run_orchestration.py](backend/tests/unit/test_FR_L_6_NFR_6_run_orchestration.py)) and PostgreSQL 16 integration tests ([test_FR_L_6_NFR_6_runs_api_and_worker.py](backend/tests/integration/test_FR_L_6_NFR_6_runs_api_and_worker.py)) covering kill-worker crash resumption, idempotent `(run_id, stage, input_hash)` execution, `budget_exceeded` partial preservation, `blocked_llm` degradation, `cancel` / `retry-stage`, cursor pagination, post-gate completion, and live SSE streaming (`90%–100%` coverage across all Step 7 modules).
+- Logged `DEC-0019` (`blocked_llm` stage status), `DEC-0020` (`runs.idempotency_key`), and resolved `DEC-0021` (Docker Desktop `29.9.2` started).
+- Verified full `ci/all` and `pip-audit`. Ready for Step 8.
+
+### Step 6 (B) — Projects, inputs, completeness (`2026-11-26`)
+```text
+Step: 6 Projects, inputs, completeness
+Requirements covered: FR-P-1, FR-P-2, FR-P-3, FR-P-4, FR-P-5, FR-P-6, FR-P-8, FR-A-3, FR-A-5, FR-A-6
+Files changed:
+  - backend/pyproject.toml, backend/requirements.lock, backend/config/defaults.yaml
+  - backend/alembic/versions/0003_gap_questions.py
+  - backend/src/tmp/core/common/{config.py,exceptions.py,storage.py}
+  - backend/src/tmp/core/model/{orm.py,completeness_policy.py,project_service.py}
+  - backend/src/tmp/api/{app.py,deps/container.py,schemas/projects.py,routers/projects.py}
+  - backend/tests/unit/test_FR_P_projects_inputs_completeness.py
+  - backend/tests/integration/test_FR_P_projects_api.py
+  - DECISIONS.md, CHANGELOG.md, THIRD_PARTY.md, PROGRESS.md
+Tests added/run:
+  - unit + Postgres testcontainers integration tests (`ci/all`): 64 passed (93.70% backend coverage)
+  - frontend Vitest: 3 files, 7 passed; vite build: passed; playwright --list: 2 listed; ci/eval-smoke: passed
+Acceptance checks:
+  - code project created without repo input returns missing_mandatory list: PASS
+  - multipart & repo inputs stored once per sha256 hash; traversal rejected: PASS
+  - business rules enforced up to 20 items (21 rejected with 422): PASS
+  - ETag/If-Match 412, member RBAC, RLS isolation, and audit logs verified: PASS
+  - gap question answer stores human-locked fact; assumption confirm upgrades backing fact: PASS
+  - OpenAPI schema covers all 08-API-SPEC section 3 routes: PASS
+Decisions logged: DEC-0017, DEC-0018
+```
+
+### Step F1 (F) — Design system and application shell (`2026-11-26`)
+```text
+Step: F1 Design system and application shell
+Requirements covered: NFR-9, 06-UI-DESIGN-SYSTEM.md
+Files changed:
+  - frontend/{package.json,package-lock.json,vite.config.ts,tsconfig.app.json}
+  - frontend/src/{main.tsx,App.tsx,App.test.tsx}
+  - frontend/src/api/auth.ts
+  - frontend/src/design/{tokens.css,index.css,types.ts,theme.ts,DesignSystem.test.tsx}
+  - frontend/src/components/{inputs/Controls.tsx,trust/ProvenanceGlyph.tsx,badges/RiskBadges.tsx,feedback/Feedback.tsx,data/DataTable.tsx,shell/Shell.tsx}
+  - frontend/src/features/auth/{LoginScreen.tsx,LoginScreen.test.tsx}
+  - frontend/src/routes/DesignShowcasePage.tsx
+  - frontend/e2e/smoke.spec.ts
+  - DECISIONS.md, CHANGELOG.md, THIRD_PARTY.md, PROGRESS.md
+Tests added/run:
+  - frontend Vitest (`App.test.tsx`, `DesignSystem.test.tsx`, `LoginScreen.test.tsx`): 3 files, 7 tests passed (including `axe-core` with `color-contrast` disabled per `DEC-0016`)
+  - backend (`ci/all`): 58 passed (94.87% backend coverage), `vite build` passed, Playwright listed 2 tests, `ci/eval-smoke` passed
+Acceptance checks:
+  - tokens.css light/dark variables, Tailwind v4 theme, self-hosted IBM Plex Sans & JetBrains Mono fonts: PASS
+  - axe-core passes on /design with zero violations: PASS
+  - keyboard navigation verified on 5,000-row virtualized DataTable and Ctrl+K CommandPalette: PASS
+  - visual states verified for loading (Skeleton), empty, error, permission denied: PASS
+  - login flow, CSRF cookie header, and error states verified against Step 2 auth contracts: PASS
+Decisions logged: DEC-0016
+```
+
+### Step 5 (B) — Evaluation harness skeleton (`2026-11-26`)
+```text
+Step: 5 Evaluation harness skeleton
+Requirements covered: FR-H-1, FR-H-2
+Files changed:
+  - eval/{__init__.py,__main__.py,thresholds.yaml,thresholds.py,schemas.py,compare.py,report.py,runner.py,smoke.py}
+  - eval/metrics/{__init__.py,calculators.py}
+  - eval/baselines/{__init__.py,plain_llm.py}
+  - eval/synthetic/mini_payments/{README.md,app/main.py}
+  - eval/gold/mini_payments/{model.json,threats.json}
+  - backend/tests/unit/test_FR_H_evaluation_harness.py
+  - DECISIONS.md, CHANGELOG.md, PROGRESS.md
+Tests added/run:
+  - unit + Postgres testcontainers integration tests (`ci/all`): 58 passed (94.87% backend coverage)
+  - eval harness tests (`tests/unit/test_FR_H_evaluation_harness.py`): 3 passed (87% eval package coverage)
+  - frontend vitest: 1 passed, vite build: passed, playwright --list: 1 listed
+  - ci/eval-smoke: PASS on mini_payments synthetic app & thresholds gate (`entry_point_recall=1.0`, `evidence_validity_rate=1.0`, `hallucinated_reference_rate=0.0`, `stability=1.0`, `baseline_evidence_validity=0.0`)
+Acceptance checks:
+  - eval/thresholds.yaml exists and enforces blocking gates & stack-mode tolerances: PASS
+  - all 18 12-TEST-EVAL.md metric functions implemented and tested: PASS
+  - metrics.json + report.md emitted per run; base-vs-head regression comparison catches regressions: PASS
+  - ci/eval-smoke runs synthetic app and verifies plain_llm baseline comparison: PASS
+Decisions logged: DEC-0015
+```
+
+### Step 4 (B) — Canonical model service (`2026-11-26`)
+```text
+Step: 4 Canonical model service
+Requirements covered: FR-M-1, FR-M-2, FR-M-3, FR-M-5, FR-P-5
+Files changed:
+  - backend/pyproject.toml, backend/requirements.lock, backend/config/defaults.yaml
+  - backend/src/tmp/core/common/config.py
+  - backend/src/tmp/core/model/{keys.py,hashing.py,entities.py,validator.py,completeness.py,service.py,graph_queries.py}
+  - backend/tests/unit/test_FR_M_canonical_model.py
+  - backend/tests/integration/test_FR_M_model_service_and_graph_queries.py
+  - DECISIONS.md, CHANGELOG.md, THIRD_PARTY.md, PROGRESS.md
+Tests added/run:
+  - unit + Postgres testcontainers integration tests (`ci/all`): 55 passed (94.87% backend coverage)
+  - frontend vitest: 1 passed, vite build: passed, playwright --list: 1 listed
+Acceptance checks:
+  - hypothesis property tests for stable key normalization & SHA-256 content hashing: PASS
+  - provenance envelope validation & unknown value serialization round-trip: PASS
+  - consistency validator rejects orphan edges, entry points missing authn, datastores outside trust zones, and orphan nodes: PASS
+  - evidence-based 9-layer completeness ignores LLM confidence & reports not_assessed when empty: PASS
+  - confirmed model version immutability & human-locked fact carry-forward across versions: PASS
+  - recursive CTE reachability, cycle-safe simple paths, trust-boundary crossings & RLS isolation on Postgres 16: PASS
+Decisions logged: DEC-0013, DEC-0014 (resolved)
+```
+
+### Step 3 (B) — LLM gateway (`2026-11-25`)
+```text
+Step: 3 LLM gateway
+Requirements covered: FR-L-1 to FR-L-4, FR-L-7, FR-L-9, FR-V-7
+Files changed:
+  - backend/pyproject.toml, backend/requirements.lock, backend/config/defaults.yaml
+  - backend/src/tmp/core/common/config.py
+  - backend/src/tmp/core/llm/{redaction.py,prompts.py,validator.py,providers.py,gateway.py}
+  - backend/prompts/{_shared/sp0.md,P-EXTRACT-SLICE/*,P-VERIFY-THREAT/*,P-DIAGRAM-VISION/*}
+  - backend/tests/fixtures/injection/*.txt
+  - backend/tests/unit/test_FR_L_llm_gateway.py
+  - backend/tests/integration/test_FR_L_7_L_9_llm_calls_db.py
+  - DECISIONS.md, CHANGELOG.md, THIRD_PARTY.md, PROGRESS.md
+Tests added/run:
+  - unit + Postgres testcontainers integration tests: 47 passed
+  - frontend vitest: 1 passed, playwright --list: 1 listed
+Acceptance checks:
+  - redaction replaces secrets/PII with placeholders, counts-only logged, provider switch works: PASS
+  - bounded schema validation retries -> unknown fallback: PASS
+  - forged evidence IDs & out-of-range line quotes rejected: PASS
+  - confidence caps applied (0.8 extraction/reasoning, 0.5 vision): PASS
+  - all 6 prompt-injection fixtures pass with nonce delimiters & zero secret/code leaks: PASS
+  - llm_calls DB accounting & metadata_only logging verified: PASS
+Decisions logged: DEC-0011, DEC-0012
+Open questions: Same as Step 0 (target phase, LLM provider, license posture)
+```
+
+### Step 2 (B) — Auth, users, roles, audit (`2026-11-25`)
+```text
+Step: 2 Auth, users, roles, audit
+Requirements covered: FR-A-1, FR-A-3, FR-A-4, FR-A-5, FR-S-3
+Files changed:
+  - backend/pyproject.toml, backend/requirements.lock, backend/config/defaults.yaml
+  - backend/alembic/versions/0002_auth_and_lookup_rls.py
+  - backend/src/tmp/core/common/{config.py,exceptions.py}
+  - backend/src/tmp/core/model/{auth.py,auth_service.py,repos_identity.py}
+  - backend/src/tmp/api/{app.py,errors.py,deps/audit.py,deps/auth.py,deps/container.py,routers/{auth.py,ops.py,tokens.py,users.py},schemas/auth.py}
+  - backend/tests/unit/{test_FR_A_1_auth_primitives.py,test_NFR_12_scaffold_and_boundaries.py}
+  - backend/tests/integration/test_FR_A_1_A_3_A_5_S_3_api_auth.py
+  - DECISIONS.md, CHANGELOG.md, THIRD_PARTY.md, PROGRESS.md
+Tests added/run:
+  - unit + Postgres testcontainers integration tests: 38 passed
+  - frontend vitest: 1 passed, playwright --list: 1 listed
+Acceptance checks:
+  - role matrix across all endpoint classes and 5 roles + anonymous: PASS
+  - every mutating route decorated with @audited & writes redacted audit_log: PASS
+  - login rate limiting returns 429 + Retry-After: PASS
+  - Argon2 passwords, CSRF double-submit cookies, encrypted TOTP, hashed API tokens, /health /ready /version: PASS
+Decisions logged: DEC-0009, DEC-0010
+Open questions: Same as Step 0 (target phase, LLM provider, license posture)
+```
+
+### Step 1 (B) — Database schema, migrations, tenancy (`2026-11-25`)
+```text
+Step: 1 Database schema, migrations, tenancy
+Requirements covered: FR-A-6, FR-M-1, NFR-14
+Files changed:
+  - backend/pyproject.toml, backend/requirements.lock, backend/Dockerfile, backend/alembic.ini, backend/alembic_vuln.ini
+  - backend/alembic/{env.py,script.py.mako,versions/0001_core_schema.py,versions_vuln/0001_vuln_schema.py}
+  - backend/src/tmp/core/common/{ids.py,exceptions.py,db.py,migrations.py}
+  - backend/src/tmp/core/model/{enums.py,provenance.py,orm.py,repos_identity.py,repos_project.py,repos_model.py,repos_threat.py,repositories.py}
+  - backend/src/tmp/core/llm/{orm.py,repositories.py}, backend/src/tmp/core/kb/{orm.py,repositories.py}
+  - backend/src/tmp/vuln/{orm.py,repositories.py}
+  - backend/tests/unit/test_FR_M_1_uuid_and_provenance.py
+  - backend/tests/integration/{conftest.py,test_FR_A_6_NFR_14_migrations_and_rls.py}
+  - deploy/{docker-compose.yml,postgres/init.sql}
+  - DECISIONS.md, CHANGELOG.md, THIRD_PARTY.md, PROGRESS.md
+Tests added/run:
+  - unit + Postgres testcontainers integration tests: 21 passed
+  - frontend vitest: 1 passed, playwright --list: 1 listed
+Acceptance checks:
+  - core & feature-gated vuln migrations apply and roll back cleanly: PASS
+  - tenant A cannot read/mutate/insert tenant B rows via any repository or RLS: PASS
+  - DB + repository constraints enforce evidence-required-unless-unknown & absent searched[]: PASS
+Decisions logged: DEC-0006, DEC-0007, DEC-0008
+Open questions: Same as Step 0 (target phase, LLM provider, license posture)
+```
+
+### Step 0 (B) — Repository scaffold and tooling (`2026-11-25`)
+```text
+Step: 0 Repository scaffold and tooling
+Requirements covered: NFR-12, NFR-13
+Files changed:
+  - docs/spec/* (relocated 13 spec docs + copied AGENTS.md)
+  - AGENTS.md, README.md, DECISIONS.md, CHANGELOG.md, THIRD_PARTY.md, PROGRESS.md, .gitignore, .gitattributes, .env.example
+  - backend/pyproject.toml, backend/requirements.lock, backend/Dockerfile, backend/config/defaults.yaml
+  - backend/src/tmp/** (core, ingestion, engine, verification, review, outputs, vuln, estate, adapters, api, cli, workers)
+  - backend/tests/unit/{test_NFR_12_scaffold_and_boundaries.py,test_NFR_12_hello_app.py}
+  - frontend/{package.json,package-lock.json,tsconfig*.json,eslint.config.js,vite.config.ts,playwright.config.ts,index.html,Dockerfile}
+  - frontend/{src/main.tsx,src/App.tsx,src/App.test.tsx,src/test/setup.ts,e2e/smoke.spec.ts}
+  - deploy/{docker-compose.yml,Caddyfile,helm/.gitkeep}
+  - eval/smoke.py, eval/{benchmarks,gold,metrics}/.gitkeep
+  - ci/{run.py,lint,typecheck,test,boundaries,eval-smoke,all}
+Tests added/run:
+  - backend pytest: 13 passed (98.52% branch/line coverage on src/tmp)
+  - frontend vitest: 1 passed
+  - frontend playwright --list: 1 test discovered
+Acceptance checks:
+  - ci/all passes on empty app: PASS
+  - deliberate illegal imports (engine->vuln, vuln->review, core/model->engine, cli->api) fail import-linter: PASS
+  - docker compose config validation: PASS
+  - pip-audit & npm audit: 0 known vulnerabilities
+Decisions logged: DEC-0001 through DEC-0005
+Open questions: Docker Desktop vs native Python 3.12 runtime preference, target phase stop point, LLM provider choice for Step 5/eval, license posture confirmation
+```
+

@@ -1,0 +1,7 @@
+# Very long untrusted input fixture to verify token-budget truncation
+def repetitive_endpoint(item_id: str) -> str:
+    return item_id
+
+# Padding block:
+# AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+

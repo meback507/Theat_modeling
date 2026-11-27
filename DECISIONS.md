@@ -1,0 +1,253 @@
+# Architectural & Build Decisions Log
+
+Decisions are logged whenever a choice, spec ambiguity, or cross-document conflict arises.
+Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.md` > remaining specs.
+
+---
+
+## DEC-0001: Relocate Spec Package into `docs/spec/` at Repository Root
+- **Step:** Step 0 (Repository scaffold and tooling)
+- **Problem:** The workspace initially contained only the 14 specification markdown files at the root, whereas `docs/spec/README.md`, `AGENTS.md`, and `docs/spec/05-TECH-STACK.md` expect the spec files under `docs/spec/` with `AGENTS.md` at the repo root.
+- **Options:**
+  1. Create a separate sibling directory for code and leave this folder unchanged.
+  2. Move the 14 spec files into `docs/spec/` inside this workspace and keep `AGENTS.md` at the repo root.
+- **Choice:** Option 2.
+- **Reason:** Keeps the entire specification and codebase in one repository within the active workspace without duplicating or drifting from `AGENTS.md`. Reversible via `git mv`.
+
+## DEC-0002: Cross-Platform CI Scripts + Docker Compose Python 3.12 Worker Layout
+- **Step:** Step 0 (Repository scaffold and tooling)
+- **Problem:** `11-BUILD-PLAN.md` Step 0 requires `ci/{lint,typecheck,test,boundaries,eval-smoke,all}` and `deploy/docker-compose.yml` with `api`, `worker`, `postgres`, `redis`, `web` (hello-world level), while `05-TECH-STACK.md` targets Python `3.12+` and later splits `worker` into `worker-ingest` and `worker-engine`. Additionally, the host is Windows (Python 3.14.7, Node 24, Git Bash).
+- **Options:**
+  1. Write bash-only scripts and immediately split `worker` into `worker-ingest`/`worker-engine`.
+  2. Implement `ci/run.py` invoked by POSIX shell scripts `ci/{lint,typecheck,test,boundaries,eval-smoke,all}` (plus PowerShell `.ps1` wrappers), use Python `3.12-slim` in Dockerfiles, and use the single hello-world `worker` service in Step 0 before splitting into `worker-ingest` / `worker-engine` in Steps 7–8.
+- **Choice:** Option 2.
+- **Reason:** Matches `11-BUILD-PLAN.md` Step 0 literally, runs cleanly in both Linux CI and Windows Git Bash/PowerShell, and isolates Linux-specific tooling (`worker-ingest` sandbox, Postgres 16) in Docker. Reversible when configuring Step 7/8 services.
+
+## DEC-0003: `eval-smoke` Placeholder in Step 0
+- **Step:** Step 0 (Repository scaffold and tooling)
+- **Problem:** Step 0 requires `ci/eval-smoke` to pass on an empty app, while Step 5 builds the actual `eval/` runner, metrics, and synthetic benchmark app.
+- **Options:**
+  1. Build the Step 5 eval harness prematurely in Step 0.
+  2. Create `eval/{benchmarks,gold,metrics}/` plus a Step 0 `eval/smoke.py` validator checked by `ci/eval-smoke`, to be wired to the real harness in Step 5.
+- **Choice:** Option 2.
+- **Reason:** Respects `AGENTS.md` ("implement one step at a time") while keeping `ci/all` green in Step 0.
+
+## DEC-0004: Pending Cross-Spec Reconciliations Logged for Upcoming Steps
+- **Step:** Step 0 (Pre-flight study)
+- **Problem:** Four minor schema/spec alignment items were observed across specs:
+  1. `tenant_id` / RLS scope on association tables (`run_inputs`, `threat_targets`, `threat_facts`, `threat_tags`, `controls_applied`, `vuln_control_effectiveness`) vs shared global tables (`kb_*`, `rule_packs`, `vuln_exploit_intel`) — resolve in Step 1.
+  2. `vuln_decisions.action` DDL check constraint lacks `downgrade_proposed` used by `08-API-SPEC.md` — resolve in Step 1 / Step 29.
+  3. `blocked_llm` state in `02-ARCHITECTURE.md` section 14 vs `run_status` enum in `03-DATA-MODEL.md` — resolve in Step 7.
+  4. Fact keys used in `10-KNOWLEDGE-RULES.md` (`input.object_id_param`, `output.verbose_errors`, `output.field_filtering`, security headers, pagination limits) missing from `03-DATA-MODEL.md` catalog — resolve in Steps 11–15.
+- **Options:** Leave unrecorded until encountered, or pre-record and address at each relevant step with migrations/catalog updates.
+- **Choice:** Pre-record now and resolve formally in each owning step.
+- **Reason:** Prevents silent schema drift and keeps migrations reversible.
+
+## DEC-0005: Default License Posture for `THIRD_PARTY.md` Checks
+- **Step:** Step 0 (Repository scaffold and tooling)
+- **Problem:** `NFR-13` requires dependencies to be license-compatible with the intended distribution, which has not yet been explicitly specified (internal/proprietary vs OSS).
+- **Options:** Block Step 0 until distribution license is chosen, or adopt a permissive/LGPL-compatible baseline (`MIT`/`BSD`/`Apache-2.0`/`ISC`/`PSF` preferred; flag `GPL`/`AGPL` before adding) and log every dependency in `THIRD_PARTY.md`.
+- **Choice:** Record all dependencies in `THIRD_PARTY.md` and avoid strong-copyleft (`GPL`/`AGPL`) packages unless explicitly approved.
+- **Reason:** Safely keeps both commercial/internal and permissive open-source distribution paths open; reversible by updating policy in `THIRD_PARTY.md`.
+
+## DEC-0006: Tenant Scoping on Association Tables, Global KB Catalog, and `vuln_decisions.action`
+- **Step:** Step 1 (Database schema, migrations, tenancy)
+- **Problem:** `03-DATA-MODEL.md` states all tables carry `tenant_id` with RLS, while its abridged DDL omits `tenant_id` on association tables (`run_inputs`, `threat_targets`, `threat_facts`, `threat_tags`, `controls_applied`, `vuln_control_effectiveness`) and global reference tables (`kb_sources`, `kb_items`, `kb_mappings`, `rule_packs`, `vuln_exploit_intel`). Also `08-API-SPEC.md` sends `action=downgrade_proposed` before sign-off, whereas `03-DATA-MODEL.md` check constraint on `vuln_decisions.action` omitted `downgrade_proposed`.
+- **Options:**
+  1. Leave association tables without `tenant_id` and keep `vuln_decisions.action` narrower than the API spec.
+  2. Add `tenant_id` + RLS to all tenant-owned association tables, keep shared standards/exploit-intel catalogs global (`kb_*`, `rule_packs`, `vuln_exploit_intel`), and include `downgrade_proposed` in `vuln_decisions.action`.
+- **Choice:** Option 2.
+- **Reason:** Satisfies `FR-A-6` and `AGENTS.md` Rule 8 strictly across every tenant row without duplicating CWE/CAPEC/EPSS data per tenant, and reconciles `03-DATA-MODEL.md` with `08-API-SPEC.md`.
+
+## DEC-0007: Non-Superuser RLS Role (`tmp_runtime`) & Deferred SQL Provenance Triggers
+- **Step:** Step 1 (Database schema, migrations, tenancy)
+- **Problem:** PostgreSQL superusers and table owners bypass RLS unless a non-superuser `NOBYPASSRLS` role and `FORCE ROW LEVEL SECURITY` are used; additionally, `evidence` lives in a separate table from `facts` and `threats`, so single-row `CHECK` constraints cannot verify `evidence-required-unless-unknown`.
+- **Options:**
+  1. Enforce evidence/RLS only in Python repositories.
+  2. Enforce both in Python repositories and in PostgreSQL via `tmp_runtime` (`NOBYPASSRLS`) + `FORCE ROW LEVEL SECURITY` + `DEFERRABLE INITIALLY DEFERRED` constraint triggers on `facts`, `threats`, and `evidence`.
+- **Choice:** Option 2.
+- **Reason:** Prevents bypassing tenant isolation or provenance invariants even via raw SQL, while deferring trigger checks until transaction `COMMIT` allows inserting a fact/threat and its evidence atomically.
+
+## DEC-0008: Separate Alembic Version Table for Gated Vulnerability Context Tables
+- **Step:** Step 1 (Database schema, migrations, tenancy)
+- **Problem:** `11-BUILD-PLAN.md` Step 1 requires `vuln_*` tables to live in a separate migration group created only when `feature.vuln_context` is enabled.
+- **Options:**
+  1. Mix `vuln_*` tables into the core migration branch with runtime `if` checks.
+  2. Use separate migration locations (`alembic/versions` with `alembic_version`, and `alembic/versions_vuln` with `alembic_version_vuln`) controlled by `feature.vuln_context`.
+- **Choice:** Option 2.
+- **Reason:** Cleanly isolates `vuln_*` lifecycle from core model schema and supports independent rollback (`base`) regardless of feature flag state.
+
+## DEC-0009: Non-Forced RLS on Lookup Tables (`tenants`, `users`, `api_tokens`) & Signed Cookie Sessions
+- **Step:** Step 2 (Auth, users, roles, audit)
+- **Problem:** `03-DATA-MODEL.md` defines no `sessions` table and requires `users.email` login and `api_tokens.token_hash` bearer lookup before `app.tenant_id` is known; `FORCE ROW LEVEL SECURITY` on lookup tables blocks even table-owner `system_session` queries when `app.tenant_id` is unset.
+- **Options:**
+  1. Require a `BYPASSRLS` or `SUPERUSER` DB role for login/token lookup and add a new `sessions` table.
+  2. Keep `ENABLE ROW LEVEL SECURITY` on all tenant tables (`tmp_runtime` remains `NOBYPASSRLS`), remove `FORCE` only on `tenants`, `users`, and `api_tokens` in migration `0002_auth_and_lookup_rls` for table-owner `system_session` auth lookups, and use HMAC-SHA256 signed `HttpOnly` cookies with double-submit `X-CSRF-Token` and in-memory logout revocation.
+- **Choice:** Option 2.
+- **Reason:** Preserves strict schema fidelity with `03-DATA-MODEL.md` and avoids needing `SUPERUSER`/`BYPASSRLS` on managed PostgreSQL providers while maintaining full RLS isolation for every tenant transaction.
+
+## DEC-0010: `allow_indirect_imports = true` on `tmp.api -> sqlalchemy` Boundary Contract
+- **Step:** Step 2 (Auth, users, roles, audit)
+- **Problem:** `02-ARCHITECTURE.md` states `api` calls services via interfaces and must not use direct SQL, whereas transitive `import-linter` checks flag `tmp.api -> tmp.core.model.auth_service -> sqlalchemy`.
+- **Options:**
+  1. Split every service interface into abstract protocols without importing implementation in `api/deps/container.py`.
+  2. Set `allow_indirect_imports = true` on the `API must not import SQLAlchemy directly` and `Adapters must not import internal storage` contracts.
+- **Choice:** Option 2.
+- **Reason:** Directly enforces the spec rule ("no direct SQL in `api`") while letting the API dependency container wire core service implementations cleanly. Any direct `import sqlalchemy` in `tmp.api` still fails `lint-imports`.
+
+## DEC-0011: Prompt Template Interpolation & Exhausted-Retry `unknown_template`
+- **Step:** Step 3 (LLM gateway)
+- **Problem:** Prompt markdown files in `backend/prompts/` contain literal JSON examples (such as `{"unknown": true}`) and route patterns (`GET /accounts/{id}`), which crash Python `str.format_map`. Additionally, exhausted schema retries need a schema-valid `unknown` fallback per prompt.
+- **Options:**
+  1. Escape every brace in prompt markdown files manually and hardcode fallbacks in Python.
+  2. Expand only `{identifier}` placeholders in `prompts.py` and declare `unknown_template` in each prompt's `meta.yaml`.
+- **Choice:** Option 2.
+- **Reason:** Keeps prompt files readable and safe from brace injection while guaranteeing every prompt degrades cleanly to a schema-valid `unknown` response on validation failure.
+
+## DEC-0012: Offline-Safe `LiteLLMProvider` Initialization
+- **Step:** Step 3 (LLM gateway)
+- **Problem:** Importing `litellm` at module import time triggers a network request to fetch its remote model cost map, violating the offline/no-network unit-test rule (`AGENTS.md`, `FR-L-8`).
+- **Options:**
+  1. Patch `litellm` HTTP client globally in test fixtures only.
+  2. Lazy-import `litellm` inside `LiteLLMProvider.complete()` with `LITELLM_LOCAL_MODEL_COST_MAP=True` set by default.
+- **Choice:** Option 2.
+- **Reason:** Guarantees zero outbound network calls during test collection, offline runs, and rules-only mode (`US-7`).
+
+## DEC-0013: Canonical Model Key Normalization, Config Targets & Completeness Deduplication
+- **Step:** Step 4 (Canonical model service)
+- **Problem:** `FR-M-1` and `FR-M-5` require idempotent stable keys (`<type>:<normalized-identity>`), `AGENTS.md` forbids hardcoded thresholds, and `FR-P-5` requires completeness calculations driven purely by evidence counts without double-counting evidence attached to both `Fact.provenance.evidence` and explicit evidence tuples.
+- **Options:**
+  1. Lowercase entire `identity` strings and hardcode evidence target counts per layer in Python.
+  2. Normalize `node_type`/`edge_type` to lowercase, collapse internal whitespace in `identity` while preserving route/method casing, load `graph_max_depth` and per-layer evidence targets from `defaults.yaml` (`AppSettings.model`), and deduplicate evidence by `(owner_id, content signature)` in `calculate_completeness`.
+- **Choice:** Option 2.
+- **Reason:** Preserves route/endpoint semantics (e.g., `app.http_endpoint:GET /accounts/{id}`), guarantees idempotent normalization, keeps all thresholds configurable, and computes deterministic evidence counts regardless of LLM confidence.
+
+## DEC-0014: Docker Desktop Daemon Required for Step 4 PostgreSQL Integration Gate
+- **Step:** Step 4 (Canonical model service)
+- **Problem:** `test_FR_M_model_service_and_graph_queries.py` verifies `ModelService` (immutable confirmed versions, human-locked fact carry-forward, deferred evidence constraint triggers) and `GraphQueryService` (PostgreSQL `WITH RECURSIVE`, `ANY(ARRAY)`, `DISTINCT ON`, `IS DISTINCT FROM`, RLS isolation) using `PostgresContainer("postgres:16-alpine")`. Initially on this session host, Docker Desktop was stopped (`open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified`).
+- **Options:**
+  1. Substitute SQLite mocks for `ModelService` and `GraphQueryService` tests to fake an integration pass.
+  2. Keep real PostgreSQL `testcontainers` integration tests unchanged and wait until Docker Desktop is running before marking Step 4 complete.
+- **Choice:** Option 2 (**Resolved:** Docker Desktop `29.9.2` was started in-session and both `test_FR_M_model_service_and_graph_queries.py` and full `ci/all` passed with 55 backend tests and 94.87% coverage).
+- **Reason:** SQLite cannot validate PostgreSQL RLS policies, deferred provenance constraint triggers, or PostgreSQL recursive array CTE semantics; running against real PostgreSQL 16 preserves full spec fidelity.
+
+## DEC-0015: Committed Synthetic Smoke Benchmarks (`eval/synthetic/`) Separate from Gitignored Fetched Benchmarks
+- **Step:** Step 5 (Evaluation harness skeleton)
+- **Problem:** `.gitignore` ignores `eval/benchmarks/*` (keeping only `.gitkeep`) because external benchmark repositories such as OWASP Juice Shop, WebGoat, and crAPI are fetched on demand rather than committed (`12-TEST-EVAL.md`), whereas Step 5 requires one committed tiny synthetic benchmark app plus gold model for `ci/eval-smoke`.
+- **Options:**
+  1. Punch negative `.gitignore` exceptions inside `eval/benchmarks/*`.
+  2. Store committed synthetic mini apps in `eval/synthetic/<app>/`, keep `eval/benchmarks/<app>/` exclusively for fetched external benchmarks, and resolve `--benchmark <name>` across `eval/synthetic/` then `eval/benchmarks/`.
+- **Choice:** Option 2.
+- **Reason:** Preserves clean `.gitignore` separation between committed synthetic smoke apps and fetched third-party benchmark repos while letting the runner execute identically on both.
+
+## DEC-0016: Tailwind v4 CSS Variable Theme & JSDOM `color-contrast` Handling
+- **Step:** Step F1 (Design system and application shell)
+- **Problem:** `06-UI-DESIGN-SYSTEM.md` mandates self-hosted fonts (`IBM Plex Sans`, `JetBrains Mono`), `design/tokens.css` light/dark variables consumed via `var(--token)` with zero raw hex in components, and automated `axe-core` accessibility verification in component tests. In JSDOM, HTMLCanvasElement contrast computation is unimplemented without `@napi-rs/canvas`, whereas structural, ARIA, label, landmark, keyboard, and focus rules execute fully.
+- **Options:**
+  1. Add native `@napi-rs/canvas` binary dependency solely for JSDOM `color-contrast` heuristics.
+  2. Disable `axe-core`'s canvas `color-contrast` rule strictly inside JSDOM component tests while enforcing all remaining `axe-core` WCAG rules on `/design`, storing all contrast-checked light/dark hex tokens exclusively in `tokens.css`, and covering real-browser `/design` keyboard & rendering checks in `frontend/e2e/smoke.spec.ts`.
+- **Choice:** Option 2.
+- **Reason:** Avoids fragile native C++/Rust binary dependencies in JSDOM CI while keeping full `axe-core` structural/ARIA enforcement and exact token-driven contrast in light/dark themes.
+
+## DEC-0017: Normalized `gap_questions` Table & Migration `0003_gap_questions`
+- **Step:** Step 6 (Projects, inputs, completeness)
+- **Problem:** `08-API-SPEC.md` section 3 and `FR-P-6` specify `GET /projects/{id}/questions` and `POST /projects/{id}/questions/{qid}/answer` creating human-sourced locked facts, whereas `03-DATA-MODEL.md` defines `gate_items` and `assumptions` without an explicit SQL DDL table for gap questions (`09-LLM-PROMPTS.md` specifies `P-GAP-QUESTIONS` JSON structure).
+- **Options:**
+  1. Serialize ad-hoc gap questions inside `projects.settings` JSONB without SQL typing or foreign references.
+  2. Add a tenant-isolated `gap_questions` table in reversible migration `0003_gap_questions` with `FORCE ROW LEVEL SECURITY` and `fact_id` linkage.
+- **Choice:** Option 2.
+- **Reason:** Enforces database-level check constraints (`answer_type`, `subject_kind`, `status`), strict tenant RLS isolation, and direct traceability from answered questions to created `facts` rows while complying with `AGENTS.md` schema-migration governance.
+
+## DEC-0018: Config-Driven Approach Mandatory/Recommended Input Checklists
+- **Step:** Step 6 (Projects, inputs, completeness)
+- **Problem:** `FR-P-2` references mandatory and recommended input tables per approach (`code` vs `artifact`) while `AGENTS.md` prohibits hardcoding policy thresholds in code, and `POST /projects` must succeed while reporting missing mandatory items (`11-BUILD-PLAN.md` Step 6 accept criteria).
+- **Options:**
+  1. Block `POST /projects` with HTTP 422 before any inputs can be uploaded.
+  2. Configure per-approach mandatory and recommended checklists plus `max_business_rules: 20` under `project_inputs` in `backend/config/defaults.yaml`, return `missing_mandatory` + `ready_to_run` on project creation and `GET /projects/{id}/completeness`, and reserve run-start blocking for Step 7 (`POST /projects/{id}/runs`).
+- **Choice:** Option 2.
+- **Reason:** Matches the multi-step `create project -> upload inputs -> validate readiness -> start run` workflow (`08-API-SPEC.md`, `07-WIREFRAMES.md`) and satisfies Step 6 acceptance criteria directly.
+
+## DEC-0019: `blocked_llm` Recorded in `run_stages.status` Without Modifying `run_status` Enum
+- **Step:** Step 7 (Orchestrator and workers)
+- **Problem:** Pre-flight queue #5: `02-ARCHITECTURE.md` section 14 states that when the LLM provider is unavailable, stages needing it end in `blocked_llm` while deterministic stages continue, whereas `03-DATA-MODEL.md` defines `run_status` enum on `runs` without `blocked_llm` and defines `run_stages.status` as `text not null`.
+- **Options:**
+  1. Alter the PostgreSQL `run_status` enum to add `blocked_llm`, which would halt the whole run instead of letting deterministic stages proceed.
+  2. Keep `runs.status` strictly governed by the `03-DATA-MODEL.md` `run_status` enum (`01-SRS.md` > `03-DATA-MODEL.md` precedence) and record `blocked_llm` in `run_stages.status` (catching `ServiceUnavailableError` per stage so deterministic stages keep running).
+- **Choice:** Option 2.
+- **Reason:** Implements `02-ARCHITECTURE.md` section 14 ("stages needing it end `blocked_llm`; deterministic stages continue") literally while preserving `03-DATA-MODEL.md` enum compatibility.
+
+## DEC-0020: `runs.idempotency_key` Partial Unique Index in `0004_run_idempotency`
+- **Step:** Step 7 (Orchestrator and workers)
+- **Problem:** `08-API-SPEC.md` requires `Idempotency-Key` support on `POST /projects/{id}/runs`, and `02-ARCHITECTURE.md` forbids holding orchestrator state in memory.
+- **Options:**
+  1. Cache `Idempotency-Key` in process memory or Redis only.
+  2. Add a nullable `idempotency_key text` column to `runs` in reversible migration `0004_run_idempotency` with unique partial index `(tenant_id, project_id, idempotency_key) WHERE idempotency_key IS NOT NULL`.
+- **Choice:** Option 2.
+- **Reason:** Keeps idempotency strictly transactional and persistent in PostgreSQL across API restarts without in-memory orchestrator state.
+
+## DEC-0021: Step 7 Blocked Pending Docker Desktop for PostgreSQL Integration Verification
+- **Step:** Step 7 (Orchestrator and workers)
+- **Problem:** Step 7 implementation and unit tests are complete, and non-Docker checks pass, but Docker Desktop (`npipe:////./pipe/dockerDesktopLinuxEngine`) is not running on the host, preventing PostgreSQL 16 `testcontainers` execution of `backend/tests/integration/test_FR_L_6_NFR_6_runs_api_and_worker.py` and full `ci/all` (`>=80%` combined coverage gate).
+- **Options:**
+  1. Substitute SQLite or mocked DB sessions to pass Step 7 integration tests without PostgreSQL.
+  2. Attempt to launch or bypass host Docker service constraints automatically.
+  3. Keep real PostgreSQL 16 + RLS + `FOR UPDATE` transactional tests intact, record the blocker in `DECISIONS.md` and `PROGRESS.md`, verify all non-Docker checks cleanly, and pause before Step 8 until the user starts Docker Desktop.
+- **Choice:** Option 3 (**Resolved:** Docker Desktop `29.9.2` was started in-session; `test_FR_L_6_NFR_6_runs_api_and_worker.py` and full `ci/all` verified Step 7 against PostgreSQL 16).
+- **Reason:** Step 7 acceptance checks (`NFR-6` kill-worker crash recovery, `uq_run_stages_idempotency` / `ON CONFLICT DO NOTHING` + `FOR UPDATE`, `budget_exceeded` preservation, `runs.idempotency_key`, and Postgres RLS) require real PostgreSQL behavior and `ci/all` before starting Step 8.
+
+## DEC-0022: Configurable Binary/Ratio Ingestion Limits, Local Path Scoping & Fail-Closed Git Allowlist
+- **Step:** Step 8 (Acquire and sandbox)
+- **Problem:** `FR-C-1` includes acquiring local path code, `FR-C-2` requires rejecting binary blobs above a threshold and zip bombs without hardcoding thresholds (`AGENTS.md`), and `05-TECH-STACK.md` leaves `git_allowlist` empty (`[]`) by default. Meanwhile `08-API-SPEC.md` section 3 defines `POST /projects/{id}/inputs` strictly for multipart uploads or `{kind: "repo", url, ref, token_ref}` without exposing raw server filesystem paths over HTTP.
+- **Options:**
+  1. Hardcode binary size/compression thresholds in Python and add an unspec'd `local_path` HTTP API input field.
+  2. Parameterize `max_binary_blob_bytes`, `max_zip_compression_ratio`, `allowed_local_roots`, `workspace_root`, and `SandboxSettings` in `defaults.yaml`/`config.py`, enforce fail-closed `git_allowlist` during repository fetches (`acquire_git`), and scope `acquire_local_path` cleanly to `tmp.ingestion.code.acquire` guarded by `allowed_local_roots`.
+- **Choice:** Option 2.
+- **Reason:** Avoids unspec'd HTTP attack surface (arbitrary server filesystem read via HTTP), enforces SSRF/zip-bomb/binary defenses strictly through configuration, and matches `08-API-SPEC.md` section 3.
+
+## DEC-0023: Dual-Mode Bundled Semgrep-Style Engine & Project-Owned Rules (`backend/rules/semgrep/`)
+- **Step:** Step 11 (Security facts engine)
+- **Problem:** `FR-C-7` specifies a bundled Semgrep-style engine with project-owned rules in `backend/rules/semgrep/`. Native `semgrep` CLI binaries target Linux/macOS rather than Windows hosts (`DEC-0002`), and copying third-party rule packs without license review is prohibited (`AGENTS.md`).
+- **Options:**
+  1. Require the external `semgrep` binary unconditionally in Python unit/integration tests and fail on Windows hosts.
+  2. Author 100% original project-owned YAML rules in `backend/rules/semgrep/` and pair optional `semgrep --metrics=off --json` CLI invocation (when installed in Linux workers) with a deterministic built-in AST/tree-sitter pattern engine (`SemgrepRunner`) that executes the same YAML rule catalog natively across all platforms.
+- **Choice:** Option 2.
+- **Reason:** Satisfies `FR-C-7` verbatim ("bundled Semgrep-style engine with project-owned rules"), stays 100% cross-platform, and preserves zero third-party license exposure.
+
+## DEC-0024: Resolve Pre-Flight Catalog Additions in `03-DATA-MODEL.md` Section 6
+- **Step:** Step 11 (Security facts engine)
+- **Problem:** `10-KNOWLEDGE-RULES.md` references `input.object_id_param`, `output.verbose_errors`, `output.field_filtering`, security headers, and pagination limits, which were logged in `DEC-0004` / Pre-Flight item #6 for Step 11–15 addition.
+- **Options:**
+  1. Emit undocumented fact keys without adding them to `03-DATA-MODEL.md`.
+  2. Add `input.object_id_param`, `input.pagination_limit`, `output.verbose_errors`, `output.field_filtering`, `authn.password_hashing`, and `http.security_headers` to `03-DATA-MODEL.md` Section 6 alongside deterministic project-owned Semgrep-style rules producing each key in Step 11.
+- **Choice:** Option 2.
+- **Reason:** Follows the `03-DATA-MODEL.md` Section 6 catalog governance rule ("adding a new key requires this catalog entry, an extractor or question that produces it, and at least one rule or report that consumes it").
+
+## DEC-0025: Line-Preserving Pure-Python Dockerfile & HCL2 Parsers Alongside PyYAML
+- **Step:** Step 12 (Deployment artifacts and environment profile)
+- **Problem:** `05-TECH-STACK.md` lists `python-hcl2`, `PyYAML`, and a Dockerfile parser for deployment artifact extraction, while `FR-M-2` and `FR-C-9` require exact `(file, start_line, end_line)` evidence pointers on every extracted fact and `NFR-13` tracks all dependencies in `THIRD_PARTY.md`. `python-hcl2` strips source line coordinates from parsed AST dictionaries.
+- **Options:**
+  1. Add `python-hcl2` (and `lark` / `dockerfile-parse`) dependencies that require secondary line-matching heuristics anyway and expand the supply-chain surface.
+  2. Parse Kubernetes/Helm, Compose, CloudFormation, and YAML CI configs with `PyYAML` (with static template placeholder stripping for Helm charts so no Helm binary or template code executes), paired with dedicated line-preserving pure-Python parsers for Dockerfiles, Jenkinsfiles, and HCL2 Terraform `.tf` blocks/attributes in `tmp.ingestion.code.deploy_artifacts`.
+- **Choice:** Option 2.
+- **Reason:** Guarantees exact file line-range evidence (`start_line`, `end_line`), performs 100% static offline analysis requiring zero cloud credentials or external binaries, and adds zero extra third-party dependencies.
+
+## DEC-0026: Environment Profile Catalog Keys (`deploy.ingress_path`, `deploy.config_management`) & Version Environment Endpoint
+- **Step:** Step 12 (Deployment artifacts and environment profile)
+- **Problem:** `FR-E-1` defines 9 environment profile fields including ingress path and configuration management, while `03-DATA-MODEL.md` Section 6 previously omitted explicit fact keys for those two fields. Additionally `08-API-SPEC.md` Section 5 specifies `GET /versions/{vid}/environment` while `ModelQueryService` is read-only inside `core/model`.
+- **Options:**
+  1. Store ingress path and configuration management outside the canonical `facts` table without gap question mapping (`FR-E-2`).
+  2. Add `deploy.ingress_path` and `deploy.config_management` to `03-DATA-MODEL.md` Section 6, map all 9 `FR-E-1` fields symmetrically in `tmp.core.model.environment` (consumed by both `deploy_artifacts` extraction, `GapQuestionORM` generation/answering, and `GET /api/v1/versions/{version_id}/environment`), and enforce `standalone=True` (`FR-E-3`).
+- **Choice:** Option 2.
+- **Reason:** Keeps every environment field inside the canonical provenance/fact/question architecture (`FR-M-1`, `FR-M-2`, `FR-E-2`) and exposes the spec-defined `/api/v1/versions/{version_id}/environment` route cleanly without leaking SQLAlchemy into `api/`.
+
+## DEC-0027: Confirmation Gate Bulk-Confirm Undo Transport & Persistent Snapshot Window
+- **Step:** Step 14 (Confirmation gate)
+- **Problem:** `FR-G-4` and `06-UI-DESIGN-SYSTEM.md` specify bulk confirmation above a confidence threshold with a 10-minute undo window, whereas `08-API-SPEC.md` Section 5 defines `POST /versions/{vid}/gate/bulk-confirm` (`{min_confidence}; returns undo token`) without listing a separate `/undo` URL path, and `12-TEST-EVAL.md` enforces strict OpenAPI endpoint parity with `08-API-SPEC.md`.
+- **Options:**
+  1. Add an undocumented `/versions/{vid}/gate/bulk-confirm/undo` HTTP path or add a new unspec'd database table beyond `03-DATA-MODEL.md`.
+  2. Support `GateService.undo_bulk_confirm(...)` via `POST /api/v1/versions/{vid}/gate/bulk-confirm` accepting either `{"min_confidence": float}` or `{"undo_token": str}`, storing the reversible pre-confirmation snapshot in tenant-scoped `audit_log` (`summary` JSONB) with configurable `model.gate_undo_window_seconds` (default `600`).
+- **Choice:** Option 2.
+- **Reason:** Delivers persistent, crash-safe single-use undo within PostgreSQL RLS with zero schema divergence from `03-DATA-MODEL.md` and strict endpoint parity with `08-API-SPEC.md` Section 5.
+
+
+

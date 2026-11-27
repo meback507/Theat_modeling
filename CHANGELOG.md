@@ -1,0 +1,137 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [Unreleased]
+
+### Step 14 — Confirmation gate (`FR-G-1`..`FR-G-5`, `FR-M-3`)
+
+- **Confirmation Gate & Model Inspection Service (`tmp/core/model/gate_service.py`, `tmp/core/common/config.py`, `backend/config/defaults.yaml`):**
+  - Implemented priority-scored queue planning (`compute_gate_priority` = `impact * (1 - confidence)`, `plan_gate_candidates`, `ensure_gate_queue_in_session`) prioritizing cross-source disagreements, internet-facing entry points, authn/authz/secrets/rate-limit facts, sensitive datastores, trust boundaries, and low-confidence/unknown items.
+  - Implemented `GateService` actions (`resolve_gate_item` for `confirm|edit|reject|unknown` locking facts as `SourceType.HUMAN`, `bulk_confirm` + single-use `undo_bulk_confirm` backed by `AuditLogORM` snapshot within configurable `model.gate_undo_window_seconds` = `600`, `approve_gate` with `skip=true` propagating `unconfirmed_model` onto `ThreatORM` and `RunORM.config`, plus version/graph/node/fact read and `patch_fact` edit operations).
+- **Re-Run Locked Fact Preservation & Pipeline Integration (`tmp/ingestion/code/assembler.py`, `stage.py`, `run_service.py`, `api/deps/container.py`):**
+  - Updated `ensure_run_draft_version` and ingestion persisters (`persist_inventory`, `persist_adapter_results`, `persist_security_facts`, `persist_deployment_artifacts`) to auto-link prior project versions when `baseline_version_id` is absent and carry forward locked human facts (`carry_forward_locked_facts`) before deterministic fact upserts.
+  - Wired `ensure_gate_queue_in_session` into `execute_assemble_stage` and connected shared dispatcher updates between `RunService` and `GateService` in `AppRuntime`.
+- **API Endpoints & OpenAPI Parity (`tmp/api/schemas/gate.py`, `tmp/api/routers/versions.py`):**
+  - Exposed all `08-API-SPEC.md` §5 endpoints (`/projects/{project_id}/versions`, `/versions/{version_id}`, `/versions/{version_id}/graph`, `/versions/{version_id}/nodes/{node_id}`, `/versions/{version_id}/facts`, `/facts/{fact_id}`, `/versions/{version_id}/gate`, `/gate-items/{gate_item_id}/resolve`, `/versions/{version_id}/gate/bulk-confirm`, `/versions/{version_id}/gate/approve`) with `@audited` logging and `WriterPrincipal` RBAC.
+- **Verification:**
+  - Added unit tests (`test_FR_G_1_G_5_confirmation_gate.py`) and end-to-end PostgreSQL integration test (`test_FR_G_1_G_5_gate_api_and_rerun_pipeline.py`) verifying priority ordering, side-by-side evidence, bulk confirm + undo, locked fact persistence across re-runs, gate skip propagation, immutability on confirmed versions, tenant isolation, and OpenAPI parity.
+
+### Step 13 — Gap fill, coverage report, gap questions (`FR-C-10`, `FR-C-11`, `FR-C-12`, `FR-P-6`)
+
+- **Prompt Bundle & Coverage Engine (`backend/prompts/P-GAP-QUESTIONS/`, `tmp/core/model/coverage_report.py`):**
+  - Added versioned `P-GAP-QUESTIONS` (`meta.yaml`, `schema.json`, `v1.md`) prompt bundle targeting metadata-only unresolved/low-confidence facts (`maxItems: 20`).
+  - Implemented `ExtractionCoverageReport` (`compute_extraction_coverage_report`, Hamilton largest-remainder basis-point rounding guaranteeing exact `100.0%` tier sum across adapter/generic/LLM/unresolved) and `validate_verified_absence_facts` (`value=false` requires non-empty `searched[]`) persisted to `model_versions.coverage_report`.
+- **LLM Slice Gap Fill & Pipeline Integration (`tmp/ingestion/code/gap_fill.py`, `assembler.py`, `stage.py`, `workers/tasks.py`):**
+  - Implemented bounded slice selection (`select_unresolved_slices`), `P-EXTRACT-SLICE` invocation through `LLMGateway` (`confidence <= 0.8`, evidence-ID/quote validation, verified-absence `searched[]` checks, zero whole-repo prompts), and `P-GAP-QUESTIONS` candidate filtering (`run_gap_questions`, no code sent).
+  - Wired `execute_gap_fill_stage`, `execute_assemble_stage` (deterministic even in rules-only mode), `execute_gap_questions_stage`, and `"gap_fill"` / `"assemble"` / `"gap_questions"` Celery worker routing (`ServiceUnavailableError` maps cleanly to `blocked_llm` without halting `assemble`).
+- **Verification:**
+  - Added unit tests (`test_FR_C_10_C_11_C_12_gap_fill_and_coverage.py`) and full PostgreSQL integration test (`test_FR_C_10_C_11_C_12_P_6_gap_pipeline.py`) verifying bounded slices, schema/evidence-ID rejection, verified-absence rejection, exact `100.0%` coverage sum via `/api/v1/runs/{run_id}/coverage-report`, gap question answering, `LLMCallORM` accounting, and offline `blocked_llm` handling.
+
+### Step 12 — Deployment artifacts and environment profile (`FR-C-9`, `FR-E-1`..`FR-E-3`)
+
+- **Spec & Decisions (`03-DATA-MODEL.md`, `DECISIONS.md`):**
+  - Added `deploy.ingress_path` and `deploy.config_management` to `03-DATA-MODEL.md` §6 (`DEC-0026`), and documented line-preserving pure-Python Dockerfile/HCL2 parsing alongside PyYAML (`DEC-0025`).
+- **Deployment Artifact Extractors (`tmp/ingestion/code/deploy_artifacts.py`):**
+  - Implemented static, credential-free parsers for Dockerfile, Compose, Kubernetes/Helm (safe template stripping without `helm` execution), Terraform (`.tf` / `.tf.json`), CloudFormation, and CI/CD configs (GitHub Actions, GitLab CI, Jenkinsfile, CircleCI, Azure Pipelines), emitting `env_item` nodes and canonical `deploy.*`, `secrets.*`, `build.*`, and `ops.*` facts with `Redactor`-sanitized line-range evidence.
+- **Standalone Environment Profile, Gap Questionnaire Sync & API (`tmp/core/model/environment.py`, `project_service.py`, `assembler.py`, `stage.py`, `workers/tasks.py`, `api/routers/versions.py`):**
+  - Built 9-field standalone `FR-E-1` environment profile assembler with per-field provenance, human-answer precedence, and idempotent `GapQuestionORM` generation/carry-forward; wired `execute_deployment_artifacts_stage`, `"iac"` acquisition handling, worker routing, `_layer_for_fact_key` mappings, and `GET /api/v1/versions/{version_id}/environment`.
+- **Verification:**
+  - Added unit tests (`test_FR_C_9_FR_E_deployment_artifacts_and_profile.py`) and end-to-end PostgreSQL integration test (`test_FR_C_9_FR_E_environment_profile_pipeline.py`) verifying artifact parsing without cloud credentials, secret redaction, gap question answering into `confirmed` human facts, tenant isolation, and OpenAPI schema parity.
+
+### Step 11 — Security facts engine and secret scanning (`FR-C-7`, `FR-C-13`)
+
+- **Spec & Decisions (`03-DATA-MODEL.md`, `DECISIONS.md`):**
+  - Added catalog fact keys (`input.object_id_param`, `input.pagination_limit`, `output.verbose_errors`, `output.field_filtering`, `authn.password_hashing`, `http.security_headers`) in `03-DATA-MODEL.md` §6 (`DEC-0024`).
+  - Documented dual-mode bundled Semgrep-style YAML evaluation and optional CLI execution (`DEC-0023`).
+- **Project-Owned Semgrep Rules & Runner (`backend/rules/semgrep/`, `tmp/ingestion/code/semgrep_runner.py`):**
+  - Authored 15 original Semgrep-style rules across `sinks.yaml`, `authz_and_session.yaml`, and `input_output_headers.yaml` emitting canonical `input.reaches_sink`, `authz.*`, `session.cookie_flags`, `authn.password_hashing`, `output.*`, `input.pagination_limit`, and `http.security_headers` facts bound to `app.http_endpoint` or `component:application` with redacted evidence excerpts.
+- **Secret Scanning & Pipeline Persistence (`tmp/ingestion/code/secret_scan.py`, `assembler.py`, `stage.py`, `workers/tasks.py`):**
+  - Implemented repository secret detection (`secrets.hardcoded` storing `{type, location}` only, never raw secret values; empty/clean scans record `searched[]`) with `Redactor` enforcement in evidence/value persistence and `execute_security_facts_stage` worker routing.
+- **Verification:**
+  - Added positive/negative unit tests (`test_FR_C_7_C_13_security_facts_and_secrets.py`) and end-to-end PostgreSQL integration test (`test_FR_C_7_C_13_security_facts_stage_pipeline.py`) verifying sink/authz facts and secret redaction across facts, evidence, warnings, and logs.
+
+### Step 10 — Java adapter, generic extraction, OpenAPI (`FR-C-5`, `FR-C-6`)
+- Added `tree-sitter-java` (`0.23.5`, `MIT`) to `backend/pyproject.toml`, `backend/requirements.lock`, and `THIRD_PARTY.md`.
+- Added Maven (`pom.xml`) and Gradle (`build.gradle`, `build.gradle.kts`) parsing (`ingestion/code/manifests.py`) and Java `tree-sitter` language/import inventory (`ingestion/code/inventory.py`).
+- Implemented pure static `SpringBootAdapter` backed by `tree-sitter-java` (`ingestion/code/adapters/spring_boot.py`), extracting `@RestController`/`@RequestMapping`/`@*Mapping` routes, `@PreAuthorize`/`@Secured`/`@PermitAll`/`SecurityFilterChain` auth facts, JPA/JDBC/Spring datasource stores, and `RestTemplate`/`WebClient`/`@FeignClient` outbound calls.
+- Implemented generic-tier extraction (`ingestion/code/generic_extract.py`) covering OpenAPI 2.0/3.x, JSON/text route dumps, Kubernetes `Ingress` / `HTTPRoute` / Nginx gateway configs, and Dockerfile / Compose container ports.
+- Implemented code-vs-spec cross-source comparator (`ingestion/code/cross_source.py`) and wired generic extraction + candidate `api.spec_mismatch` facts and open `GateItemORM` items into `ingestion/code/assembler.py` and `ingestion/code/stage.py`.
+- Added Step 10 unit and PostgreSQL integration tests (`tests/unit/test_FR_C_5_C_6_java_generic_and_cross_source.py`, `tests/integration/test_FR_C_5_C_6_spring_openapi_gate_pipeline.py`).
+
+### Step 9 — Inventory and adapter interface with Python adapters (`FR-C-3`, `FR-C-5`, `FR-C-8`)
+- Added `tree-sitter` (`0.27.0`, `MIT`) and `tree-sitter-python` (`0.25.0`, `MIT`) to `backend/pyproject.toml`, `backend/requirements.lock`, and `THIRD_PARTY.md`.
+- Implemented immutable `FileTree` snapshot abstraction (`ingestion/code/file_tree.py`), pure ingestion DTOs (`ingestion/code/models.py`), manifest/lockfile extractors for `pyproject.toml`, `requirements*.txt`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `package.json`, and `package-lock.json` (`ingestion/code/manifests.py`), and `tree-sitter`-backed language/framework inventory (`ingestion/code/inventory.py`).
+- Implemented `FrameworkAdapter` protocol (`detect`, `entry_points`, `auth_facts`, `data_layer`, `outbound_calls`) and pure static Python adapters for FastAPI, Flask, and Django/DRF (`ingestion/code/adapters/`, `ingestion/code/python_ast.py`).
+- Implemented canonical model assembler (`ingestion/code/assembler.py`) persisting `system`/`component`/`trust_boundary`/`app.http_endpoint`/`datastore`/`queue`/`external_system`/`dependency` nodes, edges, provenance-validated facts (`unknown` with `searched[]` when absent), and adapter coverage reports, wired to `inventory` and `adapters` stages in `ingestion/code/stage.py` and `workers/tasks.py`.
+- Added Step 9 unit and PostgreSQL integration tests (`tests/unit/test_FR_C_3_C_5_C_8_inventory_and_python_adapters.py`, `tests/integration/test_FR_C_3_C_5_C_8_inventory_adapters_pipeline.py`).
+
+### Step 8 — Acquire and sandbox (`FR-C-1`, `FR-C-2`, `FR-C-4`)
+- Expanded `IngestLimits` (`max_binary_blob_bytes`, `max_zip_compression_ratio`, `allowed_local_roots`, `workspace_root`) and added `SandboxSettings` (`non_root_uid`, `non_root_gid`, `read_only_root_fs`, resource limits, `network_mode`, `disable_git_hooks`) in `defaults.yaml` and `core/common/config.py`.
+- Implemented safe code acquisition and limits modules under `ingestion/code/`: `limits.py` (`AcquisitionLimits`, relative-path/traversal validation, active `.git/hooks` detection, binary detection), `sandbox.py` (`WorkerSandboxProfile`, `sandboxed_git_env`, profile validation), `acquire.py` (`acquire_git` with allowlist + SSRF IP blocklist + askpass/SSH key env + shallow `--depth 1` commit pinning, `acquire_zip` with streaming zip-bomb/ratio/symlink/traversal/hook/binary checks, `acquire_local_path` with `allowed_local_roots` containment + pure-Python `.git/HEAD` resolution), and `stage.py` (`execute_acquire_stage`).
+- Wired `stage_handler_factory` in `core/model/run_service.py` and `workers/tasks.py` so workers execute Step 8 acquisition on `"acquire"`.
+- Hardened `deploy/docker-compose.yml` (`worker-ingest` non-root `10001:10001`, `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges`, `noexec` tmpfs, `mem_limit`, `cpus`, `pids_limit`, isolated networks) and `backend/Dockerfile` (`git`, `openssh-client`).
+- Added Step 8 unit and PostgreSQL integration tests (`tests/unit/test_FR_C_1_C_2_C_4_acquire_and_sandbox.py`, `tests/integration/test_FR_C_1_C_2_C_4_acquire_stage_integration.py`) and logged `DEC-0022`.
+
+### Step 7 — Orchestrator and workers (`NFR-6`, `FR-L-6`, `FR-L-8`)
+- Added `redis` (`7.4.1`, `MIT`) runtime dependency and configurable `WorkerSettings` (`stage_soft_time_limit_seconds`, `stage_time_limit_seconds`, `stage_max_retries`, `retry_backoff_seconds`, SSE polling settings) in `defaults.yaml` and `AppSettings`.
+- Added reversible migration `0004_run_idempotency` adding `runs.idempotency_key` with partial unique index and stage lookup indexes.
+- Implemented `RunService` (`core/model/run_service.py`) with stateless Postgres state transitions (`created -> queued -> ingesting -> modeling -> awaiting_gate -> threat_generation -> verifying -> scoring -> completed`), `Idempotency-Key` deduplication, per-(run, stage, input_hash) atomic claim + crash resumption, token/cost budget enforcement preserving partial stage outputs (`budget_exceeded`), and `blocked_llm` degradation (`DEC-0019`).
+- Configured Celery tasks and dispatchers (`workers/celery_app.py`, `workers/tasks.py`, `workers/dispatcher.py`) with late acks, `task_reject_on_worker_lost`, stage time limits, and backoff retries.
+- Implemented all Section 4 REST & SSE endpoints (`api/schemas/runs.py`, `api/routers/runs.py`) wired into `AppRuntime` with RBAC, mandatory-input preflight validation (`FR-P-2`), and `@audited` mutation logging.
+- Added Step 7 unit, OpenAPI contract, and PostgreSQL integration tests (`tests/unit/test_FR_L_6_NFR_6_run_orchestration.py`, `tests/integration/test_FR_L_6_NFR_6_runs_api_and_worker.py`).
+
+### Step 6 — Projects, inputs, completeness (`FR-P-1` to `FR-P-6`, `FR-P-8`)
+- Added content-addressed storage interface and standalone filesystem backend (`core/common/storage.py`) deduplicating blobs by `(tenant_id, sha256)` with path-traversal protection and safe unreferenced cleanup.
+- Added configurable approach mandatory/recommended input policies (`defaults.yaml` -> `AppSettings.project_inputs`, `core/model/completeness_policy.py`) enforcing `max_business_rules: 20` and returning actionable missing-mandatory descriptors.
+- Added reversible Alembic migration `0003_gap_questions` and `GapQuestionORM` with PostgreSQL `FORCE ROW LEVEL SECURITY`.
+- Implemented `ProjectService` (`core/model/project_service.py`) and Section 3 REST endpoints (`/api/v1/projects`, `/members`, `/completeness`, `/inputs` multipart + repo JSON, `/business-rules`, `/questions/{qid}/answer`, `/assumptions/{aid}/confirm`) with `ETag`/`If-Match` (`412`), upload rate limiting (`429`), RBAC enforcement, and `@audited` mutation logging.
+- Added Step 6 unit, OpenAPI contract, and PostgreSQL integration tests (`tests/unit/test_FR_P_projects_inputs_completeness.py`, `tests/integration/test_FR_P_projects_api.py`).
+
+### Step F1 — Design system and application shell (`NFR-9`, `06-UI-DESIGN-SYSTEM.md`)
+- Added CSS design tokens (`frontend/src/design/tokens.css`) and Tailwind v4 variable theme (`frontend/src/design/index.css`) with light/dark mode (`prefers-color-scheme` + `[data-theme]` toggle), reduced-motion support, `2px` accent focus rings, hatch pattern utilities, and self-hosted `@fontsource/ibm-plex-sans` + `@fontsource/jetbrains-mono`.
+- Implemented core UI design system components under `frontend/src/components/`: `AppShell`, `NavRail`, `TopBar`, `PageHeader`, `Tabs`, `SplitPane`, `InspectorPanel`, `CommandPalette` (`Ctrl+K`), virtualized keyboard-navigable `DataTable` (`@tanstack/react-virtual`), `ProvenanceGlyph`, `ConfidenceMeter`, `UnknownPattern`, `EvidenceChip`, `SeverityBadge`/`StateBadge`/`VerificationBadge`/`TierBadge`, `Banner`, `ToastRegion`, `Dialog`/`ConfirmDialog`, `EmptyState`, `Skeleton`, `ErrorState`, `PermissionDeniedState`, and accessible form controls.
+- Implemented dev-only `/design` showcase route (`DesignShowcasePage`) demonstrating all components, provenance combinations, 5,000 virtualized rows, and required states (`loading`, `empty`, `error`, `permission_denied`).
+- Implemented CSRF-aware Step 2 auth client (`frontend/src/api/auth.ts`) and `LoginScreen` (email/password, optional TOTP field, `401`/`429`/`403` state mapping, sign out).
+- Added Vitest + Testing Library + `axe-core` tests (`DesignSystem.test.tsx`, `LoginScreen.test.tsx`) and Playwright keyboard flow test (`e2e/smoke.spec.ts`).
+
+### Step 5 — Evaluation harness skeleton (`FR-H-1`, `FR-H-2`)
+- Implemented `eval/schemas.py` and `eval/thresholds.py` with configurable metric gates and regression tolerances (`eval/thresholds.yaml`) aligned to `docs/spec/12-TEST-EVAL.md` section 2.
+- Implemented `eval/metrics/calculators.py` computing all 18 evaluation metrics (`entry_point_recall`, `entry_point_precision`, `auth_fact_accuracy`, `unsupported_absence_rate`, `evidence_validity_rate`, `threat_recall`, `threat_precision`, `hallucinated_reference_rate`, `stability`, `reviewer_acceptance_rate`, `cost_per_run_usd_per_10kloc`, `cache_hit_rate`, `incremental_efficiency`, `time_to_baseline_seconds`, `wrongly_downgraded_exploitable_findings`, `vc_mapping_accuracy`, `vc_dedupe_accuracy`, and `graph_vs_slices_recall_delta`).
+- Implemented `eval/compare.py` (run-over-run delta and regression detection), `eval/report.py` (`metrics.json` and `report.md`), `eval/runner.py` (`run` and `compare` CLI plus static AST extractor), `eval/baselines/plain_llm.py`, and upgraded `eval/smoke.py` (`ci/eval-smoke`).
+- Added the synthetic mini app `eval/synthetic/mini_payments/` and gold model/threats fixtures `eval/gold/mini_payments/`, plus Step 5 tests in `backend/tests/unit/test_FR_H_evaluation_harness.py`.
+
+### Step 4 — Canonical model service (`FR-M-1`, `FR-M-2`, `FR-M-3`, `FR-M-5`, `FR-P-5`)
+- Added canonical stable-key helpers (`core/model/keys.py`), deterministic SHA-256 content hashing and unknown-value detection (`core/model/hashing.py`), and Pydantic domain models with provenance-envelope validation (`core/model/entities.py`).
+- Added model structural and semantic consistency validator (`core/model/validator.py`: orphan edges, entry points missing authentication facts, datastores outside trust zones, orphan nodes).
+- Added evidence-driven 9-layer completeness calculator (`core/model/completeness.py`) configured via `AppSettings.model` (`defaults.yaml`, never driven by LLM confidence).
+- Implemented `ModelService` (`core/model/service.py`) enforcing version immutability after confirmation, human-locked fact protection and cross-version carry-forward via stable keys, deferred trigger-safe evidence replacement, and persisted completeness snapshots.
+- Implemented `GraphQueryService` (`core/model/graph_queries.py`) with cycle-safe PostgreSQL `WITH RECURSIVE` CTE queries for reachability, simple paths, path existence, and trust-boundary crossings with tenant/RLS scoping.
+- Added `hypothesis`-backed property and unit tests (`tests/unit/test_FR_M_canonical_model.py`) plus PostgreSQL integration tests (`tests/integration/test_FR_M_model_service_and_graph_queries.py`).
+
+### Step 3 — LLM gateway (`FR-L-1` to `FR-L-4`, `FR-L-7`, `FR-L-9`)
+- Implemented `core/llm/redaction.py` (`detect-secrets` plugins + regex secret/PII redaction with placeholder mapping and counts-only tracking).
+- Implemented `core/llm/prompts.py` (`PromptRegistry`, shared `SP-0` preamble, nonce-delimited `<data>` wrapping with closing-tag neutralization, and `max_input_tokens` truncation) plus initial versioned prompt bundles (`P-EXTRACT-SLICE`, `P-VERIFY-THREAT`, `P-DIAGRAM-VISION`).
+- Implemented `core/llm/validator.py` (JSON Schema validation, forged evidence-ID and out-of-range line quote rejection, absent-without-`searched` check, and configurable confidence caps: `0.8` LLM, `0.5` vision).
+- Implemented `core/llm/providers.py` (`LiteLLMProvider` supporting cloud and OpenAI-compatible servers, plus `RecordedFixtureProvider`) and `core/llm/gateway.py` (tool-less enforcement, bounded validation retries -> `unknown` fallback, `llm_calls` persistence, and metadata-only logging).
+- Added adversarial prompt-injection fixtures (`tests/fixtures/injection/`) and unit + PostgreSQL integration tests.
+
+### Step 2 — Auth, users, roles, audit (`FR-A-1`, `FR-A-3`, `FR-A-4`, `FR-A-5`, `FR-S-3`)
+- Added Argon2id password hashing, AES-256-GCM encrypted TOTP secrets (`pyotp`), HMAC-SHA256 `HttpOnly`/`SameSite=lax`/`Secure` cookie sessions with double-submit `X-CSRF-Token` validation and logout revocation, SHA-256 hashed Bearer API tokens, and configurable fixed-window login rate limiting (`429`).
+- Added RBAC FastAPI dependencies (`require_roles`, `AdminPrincipal`, `CurrentPrincipal`), `@audited` mutating endpoint decorator writing redacted `audit_log` records, and centralized `08-API-SPEC.md` JSON error handlers with `X-Request-Id`.
+- Added API routers for `/api/v1/auth/{login,logout}`, `/api/v1/me`, `/api/v1/users`, `/api/v1/tokens`, and `/api/v1/{health,ready,version}`.
+- Added reversible migration `0002_auth_and_lookup_rls` and unit + PostgreSQL integration tests covering role matrix, CSRF, TOTP, tokens, audit log coverage, and rate limiting.
+
+### Step 1 — Database schema, migrations, tenancy (`FR-A-6`, `FR-M-1`, `NFR-14`)
+- Added RFC 9562 UUIDv7 generator, typed domain exceptions, SQLAlchemy 2 session/RLS transaction helpers (`tmp_runtime` + `app.tenant_id`), and programmatic Alembic core/vuln migration helpers.
+- Implemented canonical model enums, provenance validation (`evidence-required-unless-unknown`, `searched[]` required for `false`/`unknown`), SQLAlchemy ORM models, and aggregate repositories (`Tenant`, `User`, `Project`, `Run`, `ModelVersion`, `Threat`, `Platform`, `LLMCall`, `KB`, and isolated `Vuln`).
+- Added reversible Alembic migrations (`0001_core_schema`, gated `0001_vuln_schema`), PostgreSQL `FORCE ROW LEVEL SECURITY` policies, `CHECK` constraints, deferred provenance constraint triggers, and `deploy/postgres/init.sql`.
+- Added unit and `testcontainers` PostgreSQL integration tests verifying migrations/rollbacks, feature-gated `vuln_*` creation, cross-tenant RLS isolation across every repository, and SQL/repository provenance constraints.
+
+### Step 0 — Repository scaffold and tooling (`NFR-12`, `NFR-13`)
+- Relocated specification package into `docs/spec/` with `AGENTS.md` at repository root.
+- Added root governance and tracking files (`README.md`, `DECISIONS.md`, `CHANGELOG.md`, `THIRD_PARTY.md`, `PROGRESS.md`).
+- Scaffolded `backend/` (`pyproject.toml`, `config/defaults.yaml`, `src/tmp/*` packages per `02-ARCHITECTURE.md`, minimal FastAPI `/api/v1/health` and Celery app, `import-linter` boundary contracts, `ruff`, `mypy --strict` on `tmp.core.*`, `bandit`, `pip-audit`, `pytest`).
+- Scaffolded `frontend/` (Vite + React + strict TypeScript + ESLint + Vitest + Testing Library + Playwright skeleton).
+- Added `deploy/docker-compose.yml` (`api`, `worker`, `postgres`, `redis`, `web` hello-world setup), `deploy/Caddyfile`, `eval/` layout + Step 0 smoke check, and `ci/` runners (`lint`, `typecheck`, `test`, `boundaries`, `eval-smoke`, `all`).
+

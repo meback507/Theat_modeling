@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["fact_key", "value", "evidence_ids", "confidence", "searched", "rationale"],
+  "properties": {
+    "fact_key": {"type": "string", "minLength": 1},
+    "value": {
+      "oneOf": [
+        {"type": "boolean"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["unknown"],
+          "properties": {"unknown": {"const": true}}
+        }
+      ]
+    },
+    "evidence_ids": {"type": "array", "items": {"type": "string"}},
+    "confidence": {"type": "number", "minimum": 0.0, "maximum": 1.0},
+    "searched": {"type": "array", "items": {"type": "string"}},
+    "rationale": {"type": "string", "maxLength": 400}
+  }
+}
+

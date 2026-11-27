@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["questions"],
+  "properties": {
+    "questions": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "text", "answer_type", "choices", "maps_to_fact_key", "subject"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "text": {"type": "string", "minLength": 1, "maxLength": 500},
+          "answer_type": {"enum": ["boolean", "choice", "text"]},
+          "choices": {
+            "type": "array",
+            "items": {"type": "string"}
+          },
+          "maps_to_fact_key": {"type": "string", "minLength": 1},
+          "subject": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  }
+}

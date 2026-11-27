@@ -1,0 +1,1 @@
+"""Optional SonarQube adapter."""

@@ -1,0 +1,57 @@
+# Project-owned Semgrep-style authorization, session cookie, and password hashing rules.
+# Requirements: FR-C-7, 10-KNOWLEDGE-RULES.md section 7.
+rules:
+  - id: tmp-authz-checks
+    pack: semgrep
+    languages: [python, java]
+    severity: INFO
+    message: Authorization enforcement helper or annotation detected.
+    metadata:
+      fact_key: authz.function_level_check
+      layer: identity_access
+      value_mode: static
+      static_value: true
+      confidence: 0.85
+    pattern-either:
+      - pattern: "@PreAuthorize(...)"
+      - pattern: assert_owner(...)
+    match_regex:
+      - '@(?:PreAuthorize|Secured|RolesAllowed|permission_required|roles_required)\b|\b(?:assert_owner|authorize_action|require_role|has_permission)\s*\('
+    exclude_regex: []
+
+  - id: tmp-session-cookie-flags
+    pack: semgrep
+    languages: [python, java]
+    severity: MEDIUM
+    message: Session cookie flag configuration extracted from set_cookie or ResponseCookie.
+    metadata:
+      fact_key: session.cookie_flags
+      layer: identity_access
+      value_mode: cookie_flags
+      confidence: 0.85
+      searched:
+        - set_cookie_kwargs
+        - cookie_config
+    pattern-either:
+      - pattern: resp.set_cookie(...)
+      - pattern: ResponseCookie.from(...)
+    match_regex:
+      - '\.set_cookie\s*\(|ResponseCookie\.from\s*\(|\bSESSION_COOKIE_(?:SECURE|HTTPONLY|SAMESITE)\b'
+    exclude_regex: []
+
+  - id: tmp-authn-password-hashing
+    pack: semgrep
+    languages: [python, java]
+    severity: HIGH
+    message: Password hashing algorithm classification (strong vs weak digest).
+    metadata:
+      fact_key: authn.password_hashing
+      layer: identity_access
+      value_mode: password_hash
+      confidence: 0.90
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: PasswordHasher()
+    match_regex:
+      - '\b(?:hashlib\.(?:md5|sha1|pbkdf2_hmac)\b|PasswordHasher\b|argon2\b|bcrypt\b|scrypt\b|pbkdf2\b|BCryptPasswordEncoder\b|Argon2PasswordEncoder\b)'
+    exclude_regex: []

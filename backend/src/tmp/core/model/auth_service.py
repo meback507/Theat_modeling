@@ -1,0 +1,435 @@
+"""Application services for authentication, RBAC users, API tokens, audit, and readiness.
+
+Keeps SQLAlchemy isolated inside core/model while exposing typed DTOs to the API layer.
+Requirements: FR-A-1, FR-A-3, FR-A-4, FR-A-5, FR-S-3.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import secrets
+import uuid
+from typing import Any, Literal
+
+from pydantic import BaseModel
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, sessionmaker
+
+from tmp.core.common.config import AuthSettings
+from tmp.core.common.db import system_session, tenant_session
+from tmp.core.common.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ServiceUnavailableError,
+    UnauthenticatedError,
+)
+from tmp.core.model.auth import (
+    SessionRevocationStore,
+    generate_api_token,
+    hash_api_token,
+    hash_password,
+    sign_session_token,
+    verify_password,
+    verify_session_token,
+    verify_totp_code,
+)
+from tmp.core.model.enums import Role
+from tmp.core.model.repos_identity import PlatformRepository, UserRepository
+
+
+class Principal(BaseModel):
+    """Authenticated caller context for a request."""
+
+    user_id: uuid.UUID
+    tenant_id: uuid.UUID
+    email: str
+    name: str | None
+    role: Role
+    auth_method: Literal["session", "bearer"]
+    token_scopes: list[str] = []
+    csrf_token: str | None = None
+    session_jti: str | None = None
+    session_exp: int | None = None
+
+
+class LoginOutcome(BaseModel):
+    """Result of successful password (+ optional TOTP) authentication."""
+
+    principal: Principal
+    session_token: str
+    csrf_token: str
+
+
+class UserDTO(BaseModel):
+    """Safe user projection (never exposes password_hash or TOTP secret)."""
+
+    id: uuid.UUID
+    tenant_id: uuid.UUID
+    email: str
+    name: str | None
+    role: Role
+    is_active: bool
+    totp_enabled: bool
+    created_at: dt.datetime
+
+
+class TokenDTO(BaseModel):
+    """API token projection (never exposes raw secret or token_hash)."""
+
+    id: uuid.UUID
+    user_id: uuid.UUID
+    name: str | None
+    scopes: list[str]
+    expires_at: dt.datetime | None
+    last_used_at: dt.datetime | None
+
+
+class TokenCreatedDTO(TokenDTO):
+    """One-time response including the plaintext token secret."""
+
+    secret: str
+
+
+class UserUpdateOutcome(BaseModel):
+    """Updated user plus redacted diff summary for audit logging."""
+
+    user: UserDTO
+    diff_summary: dict[str, Any]
+
+
+def _require_factory(factory: sessionmaker[Session] | None) -> sessionmaker[Session]:
+    if factory is None:
+        raise ServiceUnavailableError("Database is not configured")
+    return factory
+
+
+class AuthService:
+    """Handles password/TOTP login, cookie sessions, bearer tokens, and DB readiness."""
+
+    def __init__(
+        self,
+        *,
+        session_factory: sessionmaker[Session] | None,
+        auth_settings: AuthSettings,
+        secret_key: bytes,
+        revocation_store: SessionRevocationStore,
+    ) -> None:
+        self._factory = session_factory
+        self._settings = auth_settings
+        self._secret_key = secret_key
+        self._revocations = revocation_store
+
+    def authenticate_password(
+        self,
+        *,
+        email: str,
+        password: str,
+        totp_code: str | None = None,
+    ) -> LoginOutcome:
+        factory = _require_factory(self._factory)
+        with system_session(factory) as sys_sess:
+            user = UserRepository(sys_sess).lookup_by_email_system(email)
+            if user is None or not user.is_active:
+                raise UnauthenticatedError("Email or password is incorrect")
+            if not user.password_hash or not verify_password(password, user.password_hash):
+                raise UnauthenticatedError("Email or password is incorrect")
+            if user.totp_secret_enc is not None:
+                if not totp_code or not verify_totp_code(
+                    user.totp_secret_enc, totp_code, self._secret_key
+                ):
+                    raise UnauthenticatedError("Invalid or missing verification code")
+
+            csrf_token = secrets.token_urlsafe(24)
+            session_token = sign_session_token(
+                user_id=user.id,
+                tenant_id=user.tenant_id,
+                role=user.role,
+                csrf_token=csrf_token,
+                secret_key=self._secret_key,
+                ttl_seconds=self._settings.session_ttl_seconds,
+            )
+            principal = Principal(
+                user_id=user.id,
+                tenant_id=user.tenant_id,
+                email=user.email,
+                name=user.name,
+                role=user.role,
+                auth_method="session",
+                csrf_token=csrf_token,
+            )
+            return LoginOutcome(
+                principal=principal,
+                session_token=session_token,
+                csrf_token=csrf_token,
+            )
+
+    def authenticate_session(self, session_token: str) -> Principal:
+        claims = verify_session_token(session_token, secret_key=self._secret_key)
+        if self._revocations.is_revoked(claims.jti):
+            raise UnauthenticatedError("Session has been logged out")
+        factory = _require_factory(self._factory)
+        with tenant_session(factory, claims.tenant_id) as session:
+            user = UserRepository(session).get_user(claims.user_id)
+            if user is None or not user.is_active:
+                raise UnauthenticatedError("Account is inactive or missing")
+            return Principal(
+                user_id=user.id,
+                tenant_id=user.tenant_id,
+                email=user.email,
+                name=user.name,
+                role=user.role,
+                auth_method="session",
+                csrf_token=claims.csrf_token,
+                session_jti=claims.jti,
+                session_exp=claims.exp,
+            )
+
+    def authenticate_bearer(self, raw_token: str) -> Principal:
+        factory = _require_factory(self._factory)
+        digest = hash_api_token(raw_token)
+        with system_session(factory) as sys_sess:
+            token = UserRepository(sys_sess).lookup_api_token_by_hash_system(digest)
+            if token is None:
+                raise UnauthenticatedError("Invalid API token")
+            now = dt.datetime.now(dt.UTC)
+            if token.expires_at is not None and token.expires_at <= now:
+                raise UnauthenticatedError("API token has expired")
+            token_id = token.id
+            tenant_id = token.tenant_id
+            user_id = token.user_id
+            scopes = list(token.scopes)
+
+        with tenant_session(factory, tenant_id) as session:
+            repo = UserRepository(session)
+            user = repo.get_user(user_id)
+            if user is None or not user.is_active:
+                raise UnauthenticatedError("Account is inactive or missing")
+            db_token = repo.get_api_token(token_id)
+            if db_token is not None:
+                db_token.last_used_at = dt.datetime.now(dt.UTC)
+            session.commit()
+            return Principal(
+                user_id=user.id,
+                tenant_id=user.tenant_id,
+                email=user.email,
+                name=user.name,
+                role=user.role,
+                auth_method="bearer",
+                token_scopes=scopes,
+            )
+
+    def logout(self, principal: Principal) -> None:
+        if principal.session_jti is not None and principal.session_exp is not None:
+            self._revocations.revoke(principal.session_jti, principal.session_exp)
+
+    def check_database_ready(self) -> bool:
+        if self._factory is None:
+            return False
+        try:
+            with system_session(self._factory) as session:
+                session.execute(text("SELECT 1"))
+            return True
+        except Exception:
+            return False
+
+
+class UserService:
+    """Admin user management operations scoped to caller's tenant."""
+
+    def __init__(self, session_factory: sessionmaker[Session] | None) -> None:
+        self._factory = session_factory
+
+    def list_users(self, *, tenant_id: uuid.UUID) -> list[UserDTO]:
+        factory = _require_factory(self._factory)
+        with tenant_session(factory, tenant_id) as session:
+            users = UserRepository(session).list_users()
+            return [
+                UserDTO(
+                    id=u.id,
+                    tenant_id=u.tenant_id,
+                    email=u.email,
+                    name=u.name,
+                    role=u.role,
+                    is_active=u.is_active,
+                    totp_enabled=u.totp_secret_enc is not None,
+                    created_at=u.created_at,
+                )
+                for u in users
+            ]
+
+    def create_user(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        email: str,
+        name: str | None,
+        password: str,
+        role: Role,
+    ) -> UserDTO:
+        factory = _require_factory(self._factory)
+        with tenant_session(factory, tenant_id) as session:
+            try:
+                user = UserRepository(session).create_user(
+                    email=email,
+                    name=name,
+                    password_hash=hash_password(password),
+                    role=role,
+                )
+                session.commit()
+            except IntegrityError as exc:
+                raise ConflictError("A user with this email already exists") from exc
+            return UserDTO(
+                id=user.id,
+                tenant_id=user.tenant_id,
+                email=user.email,
+                name=user.name,
+                role=user.role,
+                is_active=user.is_active,
+                totp_enabled=user.totp_secret_enc is not None,
+                created_at=user.created_at,
+            )
+
+    def update_user(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
+        role: Role | None = None,
+        is_active: bool | None = None,
+    ) -> UserUpdateOutcome:
+        factory = _require_factory(self._factory)
+        with tenant_session(factory, tenant_id) as session:
+            user = UserRepository(session).get_user(user_id)
+            if user is None:
+                raise NotFoundError("User not found")
+            diff: dict[str, Any] = {}
+            if role is not None and role != user.role:
+                diff["role"] = [user.role.value, role.value]
+                user.role = role
+            if is_active is not None and is_active != user.is_active:
+                diff["is_active"] = [user.is_active, is_active]
+                user.is_active = is_active
+            session.commit()
+            return UserUpdateOutcome(
+                user=UserDTO(
+                    id=user.id,
+                    tenant_id=user.tenant_id,
+                    email=user.email,
+                    name=user.name,
+                    role=user.role,
+                    is_active=user.is_active,
+                    totp_enabled=user.totp_secret_enc is not None,
+                    created_at=user.created_at,
+                ),
+                diff_summary=diff,
+            )
+
+
+class TokenService:
+    """API token lifecycle scoped by tenant and owner/admin rules."""
+
+    def __init__(self, session_factory: sessionmaker[Session] | None) -> None:
+        self._factory = session_factory
+
+    def list_tokens(self, *, principal: Principal) -> list[TokenDTO]:
+        factory = _require_factory(self._factory)
+        with tenant_session(factory, principal.tenant_id) as session:
+            target_uid = None if principal.role == Role.ADMIN else principal.user_id
+            tokens = UserRepository(session).list_api_tokens(user_id=target_uid)
+            return [
+                TokenDTO(
+                    id=t.id,
+                    user_id=t.user_id,
+                    name=t.name,
+                    scopes=list(t.scopes),
+                    expires_at=t.expires_at,
+                    last_used_at=t.last_used_at,
+                )
+                for t in tokens
+            ]
+
+    def create_token(
+        self,
+        *,
+        principal: Principal,
+        name: str | None,
+        scopes: list[str],
+        expires_in_days: int | None = None,
+    ) -> TokenCreatedDTO:
+        factory = _require_factory(self._factory)
+        raw_secret, digest = generate_api_token()
+        expires_at = (
+            dt.datetime.now(dt.UTC) + dt.timedelta(days=expires_in_days)
+            if expires_in_days is not None
+            else None
+        )
+        with tenant_session(factory, principal.tenant_id) as session:
+            tok = UserRepository(session).create_api_token(
+                user_id=principal.user_id,
+                name=name,
+                token_hash=digest,
+                scopes=scopes,
+                expires_at=expires_at,
+            )
+            session.commit()
+            return TokenCreatedDTO(
+                id=tok.id,
+                user_id=tok.user_id,
+                name=tok.name,
+                scopes=list(tok.scopes),
+                expires_at=tok.expires_at,
+                last_used_at=tok.last_used_at,
+                secret=raw_secret,
+            )
+
+    def revoke_token(self, *, principal: Principal, token_id: uuid.UUID) -> TokenDTO:
+        factory = _require_factory(self._factory)
+        with tenant_session(factory, principal.tenant_id) as session:
+            repo = UserRepository(session)
+            tok = repo.get_api_token(token_id)
+            if tok is None:
+                raise NotFoundError("API token not found")
+            if tok.user_id != principal.user_id and principal.role != Role.ADMIN:
+                raise ForbiddenError("Only the token owner or an admin can revoke this token")
+            snapshot = TokenDTO(
+                id=tok.id,
+                user_id=tok.user_id,
+                name=tok.name,
+                scopes=list(tok.scopes),
+                expires_at=tok.expires_at,
+                last_used_at=tok.last_used_at,
+            )
+            repo.delete_api_token(tok)
+            session.commit()
+            return snapshot
+
+
+class AuditService:
+    """Immutable audit log writer."""
+
+    def __init__(self, session_factory: sessionmaker[Session] | None) -> None:
+        self._factory = session_factory
+
+    def record(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        actor: uuid.UUID | None,
+        action: str,
+        target_kind: str | None = None,
+        target_id: uuid.UUID | None = None,
+        summary: dict[str, Any] | None = None,
+    ) -> None:
+        if self._factory is None:
+            return
+        with tenant_session(self._factory, tenant_id) as session:
+            PlatformRepository(session).append_audit(
+                actor=actor,
+                action=action,
+                target_kind=target_kind,
+                target_id=target_id,
+                summary=summary,
+            )
+            session.commit()

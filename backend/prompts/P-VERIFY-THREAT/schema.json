@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["conditions", "overall", "rationale"],
+  "properties": {
+    "conditions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["condition", "verdict", "evidence_ids", "quote_location"],
+        "properties": {
+          "condition": {"type": "string"},
+          "verdict": {"enum": ["yes", "no", "unknown"]},
+          "evidence_ids": {"type": "array", "items": {"type": "string"}},
+          "quote_location": {"type": "string"}
+        }
+      }
+    },
+    "overall": {"enum": ["verified", "plausible", "needs_info", "contradicted"]},
+    "rationale": {"type": "string", "maxLength": 400}
+  }
+}
+

@@ -1,0 +1,33 @@
+# Python
+backend/.venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.import_linter_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
+*.tsbuildinfo
+
+# Local data / secrets / eval artifacts
+.env
+.env.*
+!.env.example
+data/
+eval/benchmarks/*
+!eval/benchmarks/.gitkeep
+eval/out/
+*.log
+

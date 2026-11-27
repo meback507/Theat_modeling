@@ -1,0 +1,33 @@
+{
+  "app": "mini_payments",
+  "stack": "adapter",
+  "boundaries": [
+    "trust_boundary:internet",
+    "trust_boundary:app-zone",
+    "trust_boundary:db-zone"
+  ],
+  "entry_points": [
+    {
+      "stable_key": "app.http_endpoint:GET /health",
+      "method": "GET",
+      "path": "/health",
+      "authn_required": false
+    },
+    {
+      "stable_key": "app.http_endpoint:POST /payments",
+      "method": "POST",
+      "path": "/payments",
+      "authn_required": true,
+      "authz_check": false
+    }
+  ],
+  "data_stores": [
+    {
+      "stable_key": "datastore:payments-db",
+      "trust_boundary": "trust_boundary:db-zone",
+      "data_classes": ["financial", "pii"]
+    }
+  ],
+  "facts": [],
+  "known_evidence_refs": []
+}

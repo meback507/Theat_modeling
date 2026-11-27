@@ -1,0 +1,264 @@
+[build-system]
+requires = ["setuptools>=69.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "threat-modeling-platform"
+version = "0.1.0"
+description = "Standalone evidence-backed threat modeling platform"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0,<1.0.0",
+    "pydantic>=2.9.0,<3.0.0",
+    "uvicorn>=0.32.0,<1.0.0",
+    "pyyaml>=6.0.2,<7.0.0",
+    "celery>=5.4.0,<6.0.0",
+    "httpx>=0.27.0,<1.0.0",
+    "sqlalchemy>=2.0.36,<3.0.0",
+    "alembic>=1.14.0,<2.0.0",
+    "psycopg[binary]>=3.2.0,<4.0.0",
+    "argon2-cffi>=23.1.0,<26.0.0",
+    "pyotp>=2.9.0,<3.0.0",
+    "cryptography>=50.0.0,<52.0.0",
+    "litellm>=1.60.0",
+    "jsonschema>=4.23.0,<5.0.0",
+    "detect-secrets>=1.5.0,<2.0.0",
+    "python-multipart>=0.0.12,<1.0.0",
+    "redis>=5.0.0,<8.0.0",
+    "tree-sitter>=0.25.0,<1.0.0",
+    "tree-sitter-python>=0.23.0,<1.0.0",
+    "tree-sitter-java>=0.23.0,<1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0,<10.0.0",
+    "pytest-cov>=5.0.0,<8.0.0",
+    "ruff>=0.6.0,<1.0.0",
+    "mypy>=1.11.0,<2.0.0",
+    "types-PyYAML>=6.0.12.20240917,<7.0.0",
+    "types-jsonschema>=4.23.0,<5.0.0",
+    "import-linter>=2.1,<3.0",
+    "bandit>=1.7.10,<2.0.0",
+    "pip-audit>=2.7.3,<3.0.0",
+    "testcontainers>=4.8.0,<5.0.0",
+    "hypothesis>=6.100.0,<7.0.0",
+]
+
+[project.scripts]
+tmp = "tmp.cli.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.coverage.run]
+source = ["src/tmp"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S404", "S603"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = "tmp.core.*"
+strict = true
+
+[[tool.mypy.overrides]]
+module = "celery.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["detect_secrets.*", "litellm", "litellm.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "tmp.workers.*"
+disallow_untyped_decorators = false
+
+[tool.bandit]
+targets = ["src"]
+exclude_dirs = ["tests"]
+
+[tool.importlinter]
+root_package = "tmp"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Core common does not depend on upper core modules"
+type = "forbidden"
+source_modules = ["tmp.core.common"]
+forbidden_modules = ["tmp.core.model", "tmp.core.llm", "tmp.core.kb"]
+
+[[tool.importlinter.contracts]]
+name = "Core domain subpackages (model, llm, kb) are independent"
+type = "independence"
+modules = [
+    "tmp.core.model",
+    "tmp.core.llm",
+    "tmp.core.kb",
+]
+
+[[tool.importlinter.contracts]]
+name = "Core must not import any feature, adapter, api, cli, or worker module"
+type = "forbidden"
+source_modules = ["tmp.core"]
+forbidden_modules = [
+    "tmp.ingestion",
+    "tmp.engine",
+    "tmp.verification",
+    "tmp.review",
+    "tmp.outputs",
+    "tmp.vuln",
+    "tmp.estate",
+    "tmp.adapters",
+    "tmp.api",
+    "tmp.cli",
+    "tmp.workers",
+]
+
+[[tool.importlinter.contracts]]
+name = "Ingestion must not import engine, vuln, verification, review, outputs, estate, api, cli"
+type = "forbidden"
+source_modules = ["tmp.ingestion"]
+forbidden_modules = [
+    "tmp.engine",
+    "tmp.vuln",
+    "tmp.verification",
+    "tmp.review",
+    "tmp.outputs",
+    "tmp.estate",
+    "tmp.api",
+    "tmp.cli",
+]
+
+[[tool.importlinter.contracts]]
+name = "Engine must not import ingestion, vuln, api, cli"
+type = "forbidden"
+source_modules = ["tmp.engine"]
+forbidden_modules = [
+    "tmp.ingestion",
+    "tmp.vuln",
+    "tmp.api",
+    "tmp.cli",
+]
+
+[[tool.importlinter.contracts]]
+name = "Verification must not import ingestion, vuln, api, cli"
+type = "forbidden"
+source_modules = ["tmp.verification"]
+forbidden_modules = [
+    "tmp.ingestion",
+    "tmp.vuln",
+    "tmp.api",
+    "tmp.cli",
+]
+
+[[tool.importlinter.contracts]]
+name = "Review must not import vuln, api, cli"
+type = "forbidden"
+source_modules = ["tmp.review"]
+forbidden_modules = [
+    "tmp.vuln",
+    "tmp.api",
+    "tmp.cli",
+]
+
+[[tool.importlinter.contracts]]
+name = "Outputs must not import vuln, api, cli"
+type = "forbidden"
+source_modules = ["tmp.outputs"]
+forbidden_modules = [
+    "tmp.vuln",
+    "tmp.api",
+    "tmp.cli",
+]
+
+[[tool.importlinter.contracts]]
+name = "Estate must not import vuln, api, cli"
+type = "forbidden"
+source_modules = ["tmp.estate"]
+forbidden_modules = [
+    "tmp.vuln",
+    "tmp.api",
+    "tmp.cli",
+]
+
+[[tool.importlinter.contracts]]
+name = "Vulnerability Context is isolated from ingestion, engine, verification, review, outputs, estate"
+type = "forbidden"
+source_modules = ["tmp.vuln"]
+forbidden_modules = [
+    "tmp.ingestion",
+    "tmp.engine",
+    "tmp.verification",
+    "tmp.review",
+    "tmp.outputs",
+    "tmp.estate",
+    "tmp.api",
+    "tmp.cli",
+]
+
+[[tool.importlinter.contracts]]
+name = "CLI talks over HTTP API only and must not import server packages"
+type = "forbidden"
+source_modules = ["tmp.cli"]
+forbidden_modules = [
+    "tmp.core",
+    "tmp.ingestion",
+    "tmp.engine",
+    "tmp.verification",
+    "tmp.review",
+    "tmp.outputs",
+    "tmp.vuln",
+    "tmp.estate",
+    "tmp.adapters",
+    "tmp.api",
+    "tmp.workers",
+    "fastapi",
+    "sqlalchemy",
+    "celery",
+]
+
+[[tool.importlinter.contracts]]
+name = "API must not import SQLAlchemy directly"
+type = "forbidden"
+source_modules = ["tmp.api"]
+forbidden_modules = ["sqlalchemy"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Adapters must not import internal storage or domain pipelines"
+type = "forbidden"
+source_modules = ["tmp.adapters"]
+forbidden_modules = [
+    "sqlalchemy",
+    "tmp.ingestion",
+    "tmp.engine",
+    "tmp.verification",
+    "tmp.vuln",
+]
+allow_indirect_imports = true
+

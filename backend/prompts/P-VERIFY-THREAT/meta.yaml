@@ -1,0 +1,12 @@
+prompt_id: P-VERIFY-THREAT
+version: v1
+job_class: reasoning
+temperature: 0.0
+max_input_tokens: 4000
+max_retries: 2
+allow_tools: false
+unknown_template:
+  conditions: []
+  overall: needs_info
+  rationale: validation_failed
+

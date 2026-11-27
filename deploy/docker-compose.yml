@@ -1,0 +1,116 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${TMP_DB_USER:-tmp_app}
+      POSTGRES_PASSWORD: ${TMP_DB_PASSWORD:?Set TMP_DB_PASSWORD in environment or .env}
+      POSTGRES_DB: ${TMP_DB_NAME:-threat_model_platform}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    networks:
+      - backend_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${TMP_DB_USER:-tmp_app} -d ${TMP_DB_NAME:-threat_model_platform}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    networks:
+      - backend_internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    environment:
+      TMP_ENV: ${TMP_ENV:-development}
+      TMP_DATABASE_URL: postgresql+psycopg://${TMP_DB_USER:-tmp_app}:${TMP_DB_PASSWORD:?Set TMP_DB_PASSWORD}@postgres:5432/${TMP_DB_NAME:-threat_model_platform}
+      TMP_REDIS_URL: redis://redis:6379/0
+    networks:
+      - backend_internal
+      - frontend_edge
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  worker-ingest:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    user: "10001:10001"
+    read_only: true
+    security_opt:
+      - "no-new-privileges:true"
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=512m
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 128
+    command: ["celery", "-A", "tmp.workers.celery_app:celery_app", "worker", "-Q", "ingest,celery", "--loglevel=info"]
+    environment:
+      TMP_ENV: ${TMP_ENV:-development}
+      TMP_DATABASE_URL: postgresql+psycopg://${TMP_DB_USER:-tmp_app}:${TMP_DB_PASSWORD:?Set TMP_DB_PASSWORD}@postgres:5432/${TMP_DB_NAME:-threat_model_platform}
+      TMP_REDIS_URL: redis://redis:6379/0
+    networks:
+      - backend_internal
+      - git_egress
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker-engine:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    user: "10001:10001"
+    command: ["celery", "-A", "tmp.workers.celery_app:celery_app", "worker", "--loglevel=info"]
+    environment:
+      TMP_ENV: ${TMP_ENV:-development}
+      TMP_DATABASE_URL: postgresql+psycopg://${TMP_DB_USER:-tmp_app}:${TMP_DB_PASSWORD:?Set TMP_DB_PASSWORD}@postgres:5432/${TMP_DB_NAME:-threat_model_platform}
+      TMP_REDIS_URL: redis://redis:6379/0
+    networks:
+      - backend_internal
+      - llm_egress
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+    networks:
+      - frontend_edge
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+
+volumes:
+  postgres_data:
+
+networks:
+  backend_internal:
+    internal: true
+  frontend_edge: {}
+  git_egress: {}
+  llm_egress: {}
+

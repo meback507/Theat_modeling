@@ -1,0 +1,9 @@
+prompt_id: P-GAP-QUESTIONS
+version: v1
+job_class: extraction
+temperature: 0.0
+max_input_tokens: 4000
+max_retries: 2
+allow_tools: false
+unknown_template:
+  questions: []

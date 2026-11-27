@@ -1,0 +1,16 @@
+prompt_id: P-DIAGRAM-VISION
+version: v1
+job_class: vision
+temperature: 0.0
+max_input_tokens: 3000
+max_retries: 2
+allow_tools: false
+unknown_template:
+  components: []
+  actors: []
+  flows: []
+  boundaries: []
+  unresolved:
+    - item: diagram
+      reason: validation_failed
+

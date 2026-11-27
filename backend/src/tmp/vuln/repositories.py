@@ -1,0 +1,275 @@
+"""Repositories for the isolated Vulnerability Context module (`vuln_*` tables only).
+
+Requirements: FR-X-1 to FR-X-14, FR-A-6.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from tmp.core.common.db import require_tenant_id
+from tmp.core.common.ids import uuid7
+from tmp.core.model.enums import Severity
+from tmp.vuln.orm import (
+    VulnAssessmentORM,
+    VulnControlEffectivenessORM,
+    VulnDecisionORM,
+    VulnFindingORM,
+    VulnGroupORM,
+    VulnImportORM,
+    VulnSnapshotORM,
+)
+
+
+class VulnRepository:
+    """Tenant-isolated repository operating strictly on `vuln_*` tables."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def create_snapshot(
+        self,
+        *,
+        project_id: uuid.UUID | None,
+        source: str,
+        content_hash: str,
+        model_version_id: uuid.UUID | None = None,
+        otm: dict[str, Any] | None = None,
+    ) -> VulnSnapshotORM:
+        tid = require_tenant_id(self._session)
+        row = VulnSnapshotORM(
+            id=uuid7(),
+            tenant_id=tid,
+            project_id=project_id,
+            source=source,
+            model_version_id=model_version_id,
+            otm=otm,
+            content_hash=content_hash,
+        )
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def get_snapshot(self, snapshot_id: uuid.UUID) -> VulnSnapshotORM | None:
+        return self._session.scalar(
+            select(VulnSnapshotORM).where(VulnSnapshotORM.id == snapshot_id)
+        )
+
+    def create_import(
+        self,
+        *,
+        snapshot_id: uuid.UUID | None,
+        tool: str | None,
+        format: str | None,
+        sha256: str,
+        storage_uri: str | None = None,
+        counts: dict[str, Any] | None = None,
+        imported_by: uuid.UUID | None = None,
+    ) -> VulnImportORM:
+        tid = require_tenant_id(self._session)
+        row = VulnImportORM(
+            id=uuid7(),
+            tenant_id=tid,
+            snapshot_id=snapshot_id,
+            tool=tool,
+            format=format,
+            sha256=sha256,
+            storage_uri=storage_uri,
+            counts=counts,
+            imported_by=imported_by,
+        )
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def get_import(self, import_id: uuid.UUID) -> VulnImportORM | None:
+        return self._session.scalar(select(VulnImportORM).where(VulnImportORM.id == import_id))
+
+    def create_group(
+        self,
+        *,
+        root_cause_key: str,
+        title: str | None = None,
+        mapped_node_id: uuid.UUID | None = None,
+        mapping_confidence: float | None = None,
+        mapping_status: str = "unmapped",
+    ) -> VulnGroupORM:
+        tid = require_tenant_id(self._session)
+        row = VulnGroupORM(
+            id=uuid7(),
+            tenant_id=tid,
+            root_cause_key=root_cause_key,
+            title=title,
+            mapped_node_id=mapped_node_id,
+            mapping_confidence=mapping_confidence,
+            mapping_status=mapping_status,
+        )
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def get_group(self, group_id: uuid.UUID) -> VulnGroupORM | None:
+        return self._session.scalar(select(VulnGroupORM).where(VulnGroupORM.id == group_id))
+
+    def create_finding(
+        self,
+        *,
+        import_id: uuid.UUID,
+        fingerprint: str,
+        group_id: uuid.UUID | None = None,
+        tool: str | None = None,
+        rule_id: str | None = None,
+        cwe: list[str] | None = None,
+        title: str | None = None,
+        description: str | None = None,
+        severity: Severity | None = None,
+        location: dict[str, Any] | None = None,
+        raw: dict[str, Any] | None = None,
+    ) -> VulnFindingORM:
+        tid = require_tenant_id(self._session)
+        row = VulnFindingORM(
+            id=uuid7(),
+            tenant_id=tid,
+            import_id=import_id,
+            group_id=group_id,
+            tool=tool,
+            rule_id=rule_id,
+            cwe=cwe,
+            title=title,
+            description=description,
+            severity=severity,
+            location=location,
+            raw=raw,
+            fingerprint=fingerprint,
+        )
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def list_findings(self, import_id: uuid.UUID) -> list[VulnFindingORM]:
+        return list(
+            self._session.scalars(
+                select(VulnFindingORM).where(VulnFindingORM.import_id == import_id)
+            ).all()
+        )
+
+    def create_assessment(
+        self,
+        *,
+        group_id: uuid.UUID,
+        snapshot_id: uuid.UUID,
+        tier: str,
+        factors: dict[str, Any],
+        original_severity: Severity | None = None,
+        linked_threat_key: str | None = None,
+        confidence: float | None = None,
+        explanation: str | None = None,
+        evidence: dict[str, Any] | None = None,
+    ) -> VulnAssessmentORM:
+        tid = require_tenant_id(self._session)
+        row = VulnAssessmentORM(
+            id=uuid7(),
+            tenant_id=tid,
+            group_id=group_id,
+            snapshot_id=snapshot_id,
+            tier=tier,
+            original_severity=original_severity,
+            factors=factors,
+            linked_threat_key=linked_threat_key,
+            confidence=confidence,
+            explanation=explanation,
+            evidence=evidence,
+        )
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def get_assessment(self, assessment_id: uuid.UUID) -> VulnAssessmentORM | None:
+        return self._session.scalar(
+            select(VulnAssessmentORM).where(VulnAssessmentORM.id == assessment_id)
+        )
+
+    def create_decision(
+        self,
+        *,
+        assessment_id: uuid.UUID,
+        action: str,
+        reason: str | None = None,
+        signed_off_by: uuid.UUID | None = None,
+        expires_at: dt.date | None = None,
+        re_review_on_snapshot_change: bool = True,
+    ) -> VulnDecisionORM:
+        tid = require_tenant_id(self._session)
+        row = VulnDecisionORM(
+            id=uuid7(),
+            tenant_id=tid,
+            assessment_id=assessment_id,
+            action=action,
+            reason=reason,
+            signed_off_by=signed_off_by,
+            expires_at=expires_at,
+            re_review_on_snapshot_change=re_review_on_snapshot_change,
+        )
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def list_decisions(self, assessment_id: uuid.UUID) -> list[VulnDecisionORM]:
+        return list(
+            self._session.scalars(
+                select(VulnDecisionORM).where(VulnDecisionORM.assessment_id == assessment_id)
+            ).all()
+        )
+
+    def upsert_control_effectiveness(
+        self,
+        *,
+        snapshot_id: uuid.UUID,
+        control_key: str,
+        attack_class: str,
+        effectiveness: str,
+        verified: bool,
+        evidence: dict[str, Any] | None = None,
+    ) -> VulnControlEffectivenessORM:
+        tid = require_tenant_id(self._session)
+        existing = self._session.scalar(
+            select(VulnControlEffectivenessORM).where(
+                VulnControlEffectivenessORM.snapshot_id == snapshot_id,
+                VulnControlEffectivenessORM.control_key == control_key,
+                VulnControlEffectivenessORM.attack_class == attack_class,
+            )
+        )
+        if existing is not None:
+            existing.effectiveness = effectiveness
+            existing.verified = verified
+            existing.evidence = evidence
+            self._session.flush()
+            return existing
+        row = VulnControlEffectivenessORM(
+            tenant_id=tid,
+            snapshot_id=snapshot_id,
+            control_key=control_key,
+            attack_class=attack_class,
+            effectiveness=effectiveness,
+            verified=verified,
+            evidence=evidence,
+        )
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def list_control_effectiveness(
+        self, snapshot_id: uuid.UUID
+    ) -> list[VulnControlEffectivenessORM]:
+        return list(
+            self._session.scalars(
+                select(VulnControlEffectivenessORM).where(
+                    VulnControlEffectivenessORM.snapshot_id == snapshot_id
+                )
+            ).all()
+        )

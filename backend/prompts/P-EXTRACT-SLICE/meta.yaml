@@ -1,0 +1,16 @@
+prompt_id: P-EXTRACT-SLICE
+version: v1
+job_class: extraction
+temperature: 0.0
+max_input_tokens: 3000
+max_retries: 2
+allow_tools: false
+unknown_template:
+  fact_key: unknown
+  value:
+    unknown: true
+  evidence_ids: []
+  confidence: 0.0
+  searched: []
+  rationale: validation_failed
+

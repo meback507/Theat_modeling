@@ -1,0 +1,78 @@
+# Third-Party Dependencies and Licenses
+
+Policy (`NFR-13`, `AGENTS.md`): Every runtime, development, and knowledge-base dependency must be recorded here with its exact installed version, license, and purpose. No dependency or third-party rule/KB pack may be added without license review. Baseline policy avoids strong copyleft (`GPL`/`AGPL`) unless explicitly approved.
+
+Lockfiles: `backend/requirements.lock` and `frontend/package-lock.json`.
+
+## Backend Python Dependencies (Step 0)
+
+| Package | Version | License | Scope | Purpose |
+|---|---|---|---|---|
+| fastapi | 0.165.0 | MIT | runtime | REST API framework and OpenAPI generation |
+| pydantic | 2.14.4 | MIT | runtime | Boundary schema validation and typed config models |
+| uvicorn | 0.54.0 | BSD-3-Clause | runtime | ASGI server for FastAPI |
+| pyyaml | 6.0.4 | MIT | runtime | Configuration (`defaults.yaml`) and rule/prompt metadata parsing |
+| celery | 5.7.0 | BSD-3-Clause | runtime | Background task orchestration (`worker`) |
+| httpx | 0.28.1 | BSD-3-Clause | runtime/test | FastAPI `TestClient` transport and CLI HTTP client |
+| sqlalchemy | 2.1.9 | MIT | runtime | ORM and typed SQL composition |
+| alembic | 1.20.1 | MIT | runtime | Reversible database schema migrations |
+| psycopg | 3.3.9 | LGPL-3.0-only | runtime | PostgreSQL 16 driver |
+| psycopg-binary | 3.3.9 | LGPL-3.0-only | runtime | Prebuilt PostgreSQL C/binary bindings |
+| argon2-cffi | 25.1.0 | MIT | runtime | Argon2id password hashing (`FR-A-1`) |
+| pyotp | 2.12.1 | MIT | runtime | Optional TOTP two-factor verification (`FR-A-1`) |
+| cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | runtime | AES-256-GCM encryption for stored TOTP secrets |
+| litellm | 1.111.0 | MIT | runtime | Provider-agnostic LLM gateway (cloud and OpenAI-compatible) |
+| jsonschema | 4.26.0 | MIT | runtime | Schema-constrained LLM output validation |
+| detect-secrets | 1.5.0 | Apache-2.0 | runtime | Secret detection and redaction before external LLM calls |
+| python-multipart | 0.0.34 | Apache-2.0 | runtime | Streaming multipart file upload parser for FastAPI |
+| redis | 7.4.1 | MIT | runtime | Celery broker/result backend and optional SSE pub/sub transport |
+| tree-sitter | 0.27.0 | MIT | runtime | Incremental multi-language AST parser bindings (`FR-C-3`) |
+| tree-sitter-python | 0.25.0 | MIT | runtime | Python grammar for tree-sitter AST extraction (`FR-C-3`) |
+| tree-sitter-java | 0.23.5 | MIT | runtime | Java grammar for Spring Boot AST extraction (`FR-C-5`) |
+| pytest | 9.2.0 | MIT | dev | Unit and integration test runner |
+| pytest-cov | 7.1.0 | MIT | dev | Coverage reporting (>=80% gate) |
+| ruff | 0.17.6 | MIT | dev | Linter and formatter |
+| mypy | 1.20.2 | MIT | dev | Static type checker (`strict` on `tmp.core.*`) |
+| types-PyYAML | 6.0.12.20261122 | Apache-2.0 | dev | Type stubs for PyYAML |
+| types-jsonschema | 4.26.0.20261006 | Apache-2.0 | dev | Type stubs for jsonschema |
+| import-linter | 2.17 | BSD-2-Clause | dev | Module architecture boundary enforcement |
+| bandit | 1.9.4 | Apache-2.0 | dev | Static security analysis for backend code |
+| pip-audit | 2.10.1 | Apache-2.0 | dev | Known vulnerability audit for Python dependencies |
+| testcontainers | 4.15.0 | Apache-2.0 | dev | Ephemeral PostgreSQL containers for integration tests |
+| hypothesis | 6.170.17 | MPL-2.0 | dev | Property-based testing for canonical model keys and hashing |
+
+## Frontend JavaScript / TypeScript Dependencies (Step 0)
+
+| Package | Version | License | Scope | Purpose |
+|---|---|---|---|---|
+| react | 19.3.1 | MIT | runtime | UI component library |
+| react-dom | 19.3.1 | MIT | runtime | React DOM renderer |
+| vite | 8.3.8 | MIT | dev | Build tool and dev server |
+| @vitejs/plugin-react | 6.3.0 | MIT | dev | Vite React plugin |
+| typescript | 6.0.3 | Apache-2.0 | dev | Strict static typing |
+| eslint | 10.15.0 | MIT | dev | JavaScript/TypeScript linter |
+| @eslint/js | 10.0.1 | MIT | dev | Core ESLint recommended rules |
+| typescript-eslint | 8.74.0 | MIT | dev | TypeScript ESLint parser and rules |
+| eslint-plugin-react-hooks | 7.1.1 | MIT | dev | React hooks lint rules |
+| eslint-plugin-react-refresh | 0.5.8 | MIT | dev | Vite HMR lint safety |
+| globals | 17.14.0 | MIT | dev | Global identifier sets for flat ESLint config |
+| jsdom | 31.0.1 | MIT | dev | Browser DOM test environment |
+| vitest | 5.1.2 | MIT | dev | Frontend unit test runner |
+| @testing-library/react | 16.3.3 | MIT | dev | React component testing utilities |
+| @testing-library/jest-dom | 8.0.0 | MIT | dev | DOM assertion matchers |
+| @testing-library/user-event | 14.6.13 | MIT | dev | Accessible user interaction simulation |
+| @types/react | 19.3.2 | MIT | dev | TypeScript definitions for React |
+| @types/react-dom | 19.3.0 | MIT | dev | TypeScript definitions for ReactDOM |
+| @types/node | 26.6.10 | MIT | dev | TypeScript definitions for Node build/test configs |
+| lucide-react | 1.81.0 | ISC | runtime | Icon set matching 06-UI-DESIGN-SYSTEM |
+| @fontsource/ibm-plex-sans | 5.3.0 | OFL-1.1 | runtime | Self-hosted IBM Plex Sans weights 400, 500, 600 |
+| @fontsource/jetbrains-mono | 5.3.0 | OFL-1.1 | runtime | Self-hosted JetBrains Mono tabular figures font |
+| @tanstack/react-virtual | 3.14.28 | MIT | runtime | Row virtualization for 5,000+ item tables |
+| tailwindcss | 4.3.5 | MIT | dev | Utility CSS compiler driven by CSS variables |
+| @tailwindcss/vite | 4.3.5 | MIT | dev | Vite integration plugin for Tailwind CSS v4 |
+| axe-core | 4.14.1 | MPL-2.0 | dev | Automated WCAG 2.2 AA accessibility assertions |
+| @playwright/test | 1.65.1 | Apache-2.0 | dev | End-to-end browser test runner |
+
+## Knowledge Base & Rule Packs
+
+*(None imported in Step 0. CWE, CAPEC, ATT&CK, ATLAS, OWASP, ASVS, LINDDUN, NIST, CIS, EPSS, and KEV entries will be recorded here in Step 15 / Step 29 before import.)*
