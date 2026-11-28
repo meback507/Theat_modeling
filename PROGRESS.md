@@ -21,18 +21,18 @@
 
 **Current Step:** Step F2 complete — ready to start **Step F3 (F): Run detail and confirmation gate + Monaco evidence** (`S6`, `S7`).
 
-### Remaining Work Effort Estimate (Snapshot `2026-11-27`)
+### Remaining Work Effort Estimate (Snapshot `2026-11-28`)
 
 *(Engineering judgment ranges covering `AGENTS.md` DoD gates — TDD tests, >=80% coverage, strict typing, migrations, UI states/E2E, and eval tuning; phases 3–5 carry +-35% outline variance.)*
 
 | Milestone | Remaining Scope | Solo Engineer (Hrs) | AI-Assisted + Review (Hrs) |
 |---|---|---:|---:|
-| **Phase 1 MVP Remaining** | Steps `15..20`, `F2..F6`, Phase 1 Exit | 152 – 220 | 31 – 46 |
+| **Phase 1 MVP Remaining** | Steps `F3..F6`, Phase 1 Exit | 55 – 85 | 12 – 19 |
 | **Phase 2 (Artifacts/Outputs/CI)** | Steps `21..26`, `F7`, Phase 2 Exit | 132 – 190 | 27 – 40 |
 | **Phase 2b (Vulnerability Context)** | Steps `27..31`, `F8` | 96 – 138 | 19.5 – 30 |
-| **Phases 1–2b Subtotal (Detailed)** | **24 itemized steps + 2 exit gates** | **380 – 548** | **77.5 – 115.5** |
+| **Phases 1–2b Subtotal (Detailed)** | **17 itemized steps + 2 exit gates** | **283 – 413** | **58.5 – 89** |
 | **Phases 3–5 (Outlines)** | Cloud/AI/Adapters, IT Estate, Hardening + pentest | 240 – 370 | 50 – 79 |
-| **Grand Total (All Phases 1–5)** | **Full platform roadmap** | **620 – 918** | **127.5 – 194.5** |
+| **Grand Total (All Phases 1–5)** | **Full platform roadmap** | **523 – 783** | **108.5 – 168** |
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
@@ -122,7 +122,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - Extracted shared CSRF/multipart-capable HTTP helper (`frontend/src/api/client.ts`) and implemented typed API bindings for `/api/v1/projects/*` (`frontend/src/api/projects.ts`).
 - Implemented design-system project components (`WizardStepper`, `RepoSourceForm`, `FileDropzone`, `CompletenessPanel` with 9-layer hatched `"Not assessed"` state, and `GapQuestionForm` locking human-sourced answers with `ProvenanceGlyph`) with zero inline hex/pixel styles.
 - Implemented screens `ProjectsListScreen` (`S2`), 5-step `NewProjectWizard` (`S3`, blocking Continue when `missing_mandatory` is non-empty, `FR-P-2`, `DEC-0033`), and `ProjectInputsScreen` (`S5`) with full loading, empty, error, and permission-denied states, wired into `App.tsx`.
-- Verified via `ProjectsFlow.test.tsx` (12 Vitest tests passing across S2/S3/S5/F1 + `axe-core` accessibility checks passing), `eslint`, `tsc -b --noEmit`, `vite build`, and full `./ci/all`.
+- Verified via `ProjectsFlow.test.tsx` (`12` Vitest tests passing across S2/S3/S5/F1 + `axe-core` checks passing), `eslint` (`0` errors), `tsc -b --noEmit`, `vite build`, and full `./ci/all` + `pip-audit` (`144` backend tests passed in `162.22s`, `89.34%` total backend coverage, `13 kept, 0 broken` `lint-imports`, `eval/smoke.py` passed, `0` vulnerabilities).
 
 ### Step 20 (B) — Basic exports and CLI (`2026-11-28`)
 - Added tenant-isolated `exports` table via reversible Alembic migration `0005_exports.py` (`tenant_id`, RLS `tenant_isolation`, `Idempotency-Key` uniqueness, `03-DATA-MODEL.md`, `DEC-0032`) and `ExportORM`.
