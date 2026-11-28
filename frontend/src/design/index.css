@@ -42,3 +42,11 @@
   background-color: var(--accent-weak);
   border-left: 3px solid var(--accent);
 }
+
+.tmp-hover-accent:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--accent) 88%, var(--ink));
+}
+
+.tmp-hover-danger:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--sev-critical) 88%, var(--ink));
+}

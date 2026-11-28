@@ -21,13 +21,13 @@ export function Button({
 }: ButtonProps) {
   const variantClasses: Record<NonNullable<ButtonProps["variant"]>, string> = {
     primary:
-      "bg-accent text-accent-ink border border-accent hover:opacity-90 disabled:opacity-50",
+      "bg-accent text-accent-ink border border-accent tmp-hover-accent disabled:opacity-50",
     secondary:
       "bg-surface text-ink border border-rule hover:bg-surface-subtle disabled:opacity-50",
     ghost:
       "bg-transparent text-ink-2 border border-transparent hover:bg-surface-subtle hover:text-ink disabled:opacity-50",
     danger:
-      "bg-sev-critical text-accent-ink border border-sev-critical hover:opacity-90 disabled:opacity-50",
+      "bg-sev-critical text-accent-ink border border-sev-critical tmp-hover-danger disabled:opacity-50",
   };
   const sizeClasses: Record<NonNullable<ButtonProps["size"]>, string> = {
     sm: "min-h-6 px-2 py-1 text-xs",

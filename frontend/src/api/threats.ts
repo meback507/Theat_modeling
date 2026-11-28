@@ -239,3 +239,24 @@ export async function createProjectRequirement(
     body: JSON.stringify(payload),
   });
 }
+
+export async function listProjectRequirements(
+  projectId: string,
+): Promise<{ items: RequirementRecord[] }> {
+  return apiRequest<{ items: RequirementRecord[] }>(`/api/v1/projects/${projectId}/requirements`);
+}
+
+export async function patchProjectRequirement(
+  projectId: string,
+  payload: {
+    requirement_id: string;
+    status?: "open" | "in_progress" | "done" | "wont_fix";
+    title?: string | null;
+    standard_ref?: string | null;
+  },
+): Promise<RequirementRecord> {
+  return apiRequest<RequirementRecord>(`/api/v1/projects/${projectId}/requirements`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}

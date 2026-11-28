@@ -74,14 +74,16 @@ export function ThreatRegisterScreen({
   versionId,
   user,
   initialThreatId,
+  initialRiskFilter,
 }: {
   projectId: string;
   versionId: string;
   user: MeUser;
   initialThreatId?: string | null;
+  initialRiskFilter?: string | null;
 }) {
   const [stateFilter, setStateFilter] = useState("all");
-  const [riskFilter, setRiskFilter] = useState("all");
+  const [riskFilter, setRiskFilter] = useState(initialRiskFilter ?? "all");
   const [layerFilter, setLayerFilter] = useState("all");
   const [tagFilter, setTagFilter] = useState("");
   const [verificationFilter, setVerificationFilter] = useState("all");

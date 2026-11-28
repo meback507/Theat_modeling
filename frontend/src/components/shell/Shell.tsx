@@ -153,10 +153,11 @@ export function TopBar({
           size="sm"
           variant="secondary"
           onClick={onOpenCommandPalette}
-          aria-label="Open command palette"
         >
           <Search size={14} aria-hidden="true" />
-          <span>Search</span>
+          <span>
+            Search<span className="sr-only"> command palette</span>
+          </span>
           <Kbd>Ctrl+K</Kbd>
         </Button>
       </div>
@@ -591,11 +592,11 @@ export function AppShell({
           user={user}
           onLogout={onLogout}
         />
-        <PageHeader title={pageTitle} status={pageStatus} primaryAction={primaryAction} />
-        {tabs && activeTabId && onSelectTab ? (
-          <Tabs items={tabs} activeId={activeTabId} onSelect={onSelectTab} />
-        ) : null}
         <main className="flex min-h-0 flex-1 flex-col">
+          <PageHeader title={pageTitle} status={pageStatus} primaryAction={primaryAction} />
+          {tabs && activeTabId && onSelectTab ? (
+            <Tabs items={tabs} activeId={activeTabId} onSelect={onSelectTab} />
+          ) : null}
           <SplitPane
             main={children}
             inspectorOpen={inspectorOpen}

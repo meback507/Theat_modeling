@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step F6 — Overview (`S4`), Coverage (`S10`), Reports & Exports (`S12`) + Phase 1 Playwright E2E
+
+- **Outputs & Requirements Typed API Client (`frontend/src/api/outputs.ts`, `frontend/src/api/threats.ts`):**
+  - Added `getVersionCoverage`, `createVersionExport`, and `getExportStatus` matching `08-API-SPEC.md` §7 (`POST /api/v1/versions/{vid}/exports`, `GET /api/v1/exports/{eid}`), plus `listProjectRequirements` and `patchProjectRequirement` (`08-API-SPEC.md` §6).
+- **Overview, Coverage & Exports Screens (`frontend/src/features/reports/*`, `ThreatRegisterScreen.tsx`, `App.tsx`):**
+  - Implemented `ProjectOverviewScreen` (`S4`) displaying 360 completeness summary (`06-UI-DESIGN-SYSTEM.md` §9 bounded bar), active confirmation/review counts, top threats, editable security requirements status table (`analyst`/`admin`/`security_lead` enabled, `viewer` locked), `unconfirmed-model` alert banner, and loading/empty/error/permission-denied states.
+  - Implemented `CoverageMatrixScreen` (`S10`) displaying 9-layer completeness status indicators (`Covered` / `Partial` / `Not assessed` with accessible labels and hatched missing-layer bar), `no-architectural-context` & `unconfirmed-model` banners, and interactive 5×5 likelihood × impact risk grid linking directly to filtered `/projects/:id/threats?risk=...`.
+  - Implemented `ReportsExportsScreen` (`S12`) supporting CSV/JSON/Markdown export job generation (`include_unconfirmed` checkbox with unconfirmed model notice, `viewer` lock), polling (`202` -> `200`) to authenticated download link (`/api/v1/exports/{id}/download`).
+  - Wired `/projects/:id`, `/projects/:id/coverage`, `/projects/:id/reports`, and `?risk=` deep-linking inside `App.tsx` (`NavRail` and workspace `Tabs`).
+- **Accessibility Fixes from Live Chromium Audit (`frontend/src/design/index.css`, `Controls.tsx`, `Shell.tsx`):**
+  - Replaced `hover:opacity-90` on primary/danger `Button` variants with CSS `color-mix` hover tokens (`.tmp-hover-accent`, `.tmp-hover-danger`) so white button labels keep `>= 4.5:1` contrast under `:hover`.
+  - Updated `TopBar` command-palette trigger to include screen-reader label text cleanly without WCAG `label-content-name-mismatch`, and placed `<PageHeader>` and `<Tabs>` inside `<main>` so all page controls sit within ARIA landmarks.
+- **Full-Slice Phase 1 Playwright E2E (`frontend/e2e/phase1_slice.spec.ts`):**
+  - Added end-to-end browser test covering `login -> create project -> blocked wizard -> add repo -> gap question -> start run -> confirmation gate -> model graph -> threat review -> 360 coverage -> markdown export` plus real-Chromium `axe-core` audit (`0` violations across both `vite dev` and built `vite preview`).
+  - Verified via `OverviewCoverageExportsFlow.test.tsx` (`26` Vitest tests across F1..F6 + `axe-core`), Playwright Chromium E2E (`3` specs passing), `eslint` (`0` errors), `tsc -b --noEmit`, `vite build` (zero CDN URLs), and full `./ci/all` + `pip-audit`.
+
 ### Step F5 — Threat register + keyboard review + inspector (`S9`)
 
 - **Threat Review Typed API Client (`frontend/src/api/threats.ts`):**

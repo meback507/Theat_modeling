@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **26 / 40 itemized steps complete** (all 7 Phase 0 steps + `19 / 20` Phase 1 steps; Phases 3–5 remain outlines).
+- **Completion:** **27 / 40 itemized steps complete** (all 7 Phase 0 steps + `20 / 20` Phase 1 steps; `Phase 1 Exit` next, Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** Step F5 complete (`eslint` 0 errors, `tsc` clean, `22` Vitest + `axe-core` tests passed, `vite build` clean; full `./ci/all` + `pip-audit` verifying monorepo parity).
+- **Latest Verified Baseline:** Step F6 complete (`eslint` 0 errors, `tsc` clean, `26` Vitest tests passed, `3` Playwright Chromium E2E specs passed with live `axe-core` audit, `vite build` clean with zero CDN URLs; full `./ci/all` + `pip-audit` verifying monorepo parity).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
-| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **19 / 20 steps done** (`Steps 6..20, F2..F5` done; next: Step F6 `S4`, `S10`, `S12` + P1 E2E) |
+| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Exit Pending | **20 / 20 steps done** (`Steps 6..20, F2..F6` done; next: **Phase 1 Exit**) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Not started | 7 steps + exit gate |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** Step F5 complete — ready to start **Step F6 (F): Overview, coverage, reports & exports + P1 Playwright E2E** (`S4`, `S10`, `S12`).
+**Current Step:** Step F6 complete — ready to run **Phase 1 Exit** (`12-TEST-EVAL.md` thresholds + baseline beats `plain_llm.py` + `11-BUILD-PLAN.md` Self-security checklist).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-11-28`)
 
@@ -27,18 +27,18 @@
 
 | Milestone | Remaining Scope | Solo Engineer (Hrs) | AI-Assisted + Review (Hrs) |
 |---|---|---:|---:|
-| **Phase 1 MVP Remaining** | Step `F6` + P1 E2E, Phase 1 Exit | 15 – 24 | 3.5 – 6 |
+| **Phase 1 MVP Remaining** | Phase 1 Exit (eval benchmarks + security checklist) | 6 – 10 | 1.5 – 2.5 |
 | **Phase 2 (Artifacts/Outputs/CI)** | Steps `21..26`, `F7`, Phase 2 Exit | 132 – 190 | 27 – 40 |
 | **Phase 2b (Vulnerability Context)** | Steps `27..31`, `F8` | 96 – 138 | 19.5 – 30 |
-| **Phases 1–2b Subtotal (Detailed)** | **14 itemized steps + 2 exit gates** | **243 – 352** | **50 – 76** |
+| **Phases 1–2b Subtotal (Detailed)** | **13 itemized steps + 2 exit gates** | **234 – 338** | **48 – 72.5** |
 | **Phases 3–5 (Outlines)** | Cloud/AI/Adapters, IT Estate, Hardening + pentest | 240 – 370 | 50 – 79 |
-| **Grand Total (All Phases 1–5)** | **Full platform roadmap** | **483 – 722** | **100 – 155** |
+| **Grand Total (All Phases 1–5)** | **Full platform roadmap** | **474 – 708** | **98 – 151.5** |
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
 2. Pull latest `origin/dev` if switching machines (`git pull origin dev`).
-3. Start **Step F6 (F): Overview, coverage, reports & exports + P1 Playwright E2E** (`S4`, `S10`, `S12`, `docs/spec/07-WIREFRAMES.md`, `docs/spec/11-BUILD-PLAN.md`):
-   - `ProjectOverviewScreen` (`S4`), `CoverageMatrixScreen` (`S10` 9-layer hatched matrix + 5x5 clickable risk grid), `ReportsExportsScreen` (`S12` CSV/JSON/MD export jobs & download), and Phase 1 full-slice Playwright E2E (`create project -> add repo -> start run -> resolve gate -> review threats -> export`).
+3. Execute **Phase 1 Exit** (`docs/spec/11-BUILD-PLAN.md` lines 176–241 & `docs/spec/12-TEST-EVAL.md`):
+   - Verify benchmark precision/recall/faithfulness/calibration/leakage thresholds vs `plain_llm.py` baseline and verify all Phase 1 Self-security checklist items.
 
 ---
 
@@ -88,7 +88,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step F3 (F):** Run detail and confirmation gate + Monaco evidence (`S6`, `S7`)
 - [x] **Step F4 (F):** Model graph with React Flow + inspector (`S8`)
 - [x] **Step F5 (F):** Threat register + keyboard review + inspector (`S9`)
-- [ ] **Step F6 (F):** Overview, coverage, reports & exports + P1 Playwright E2E (`S4`, `S10`, `S12`)
+- [x] **Step F6 (F):** Overview, coverage, reports & exports + P1 Playwright E2E (`S4`, `S10`, `S12`)
 - [ ] **Phase 1 Exit:** Eval thresholds + baseline beats `plain_llm.py` + Self-security checklist
 
 ### Phase 2: Artifacts, Environment, Diffs, Outputs, CI
@@ -117,6 +117,13 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step F6 (F) — Overview, coverage, reports & exports + P1 Playwright E2E (`2026-11-28`)
+- Implemented `frontend/src/api/outputs.ts` (`getVersionCoverage`, `createVersionExport`, `getExportStatus`) and extended `frontend/src/api/threats.ts` (`listProjectRequirements`, `patchProjectRequirement`) matching `08-API-SPEC.md` §§6–7.
+- Implemented `ProjectOverviewScreen` (`S4` 360 completeness summary, active gate/review metrics, top threats, editable security requirements tracker, `unconfirmed-model` banner), `CoverageMatrixScreen` (`S10` 9-layer hatched completeness matrix & interactive 5×5 likelihood × impact risk grid linking to `/projects/:id/threats?risk=...`), and `ReportsExportsScreen` (`S12` CSV/JSON/MD export jobs, polling to download URL, unconfirmed-model disclaimer, RBAC `viewer` lock) wired into `App.tsx`.
+- Resolved live-Chromium `axe-core` audit findings across `design/index.css` (`.tmp-hover-accent`/`.tmp-hover-danger` `color-mix` hover states preserving >= 4.5:1 button contrast), `Controls.tsx`, and `Shell.tsx` (`label-content-name-mismatch` on `TopBar` command palette trigger + `<PageHeader>`/`<Tabs>` containment inside `<main>`).
+- Authored and ran full-slice Playwright E2E `frontend/e2e/phase1_slice.spec.ts` (`login -> create project -> blocked wizard -> add repo -> gap question -> start run -> confirmation gate -> model graph -> threat review -> 360 coverage -> markdown export` + real-Chromium `axe-core` `0` violations against both `vite dev` and built `vite preview`).
+- Verified via `OverviewCoverageExportsFlow.test.tsx` (`26` Vitest tests across F1..F6), Playwright Chromium E2E (`3` specs passing), `eslint`, `tsc -b --noEmit`, `vite build` (zero CDN URLs), and full `./ci/all` + `pip-audit`.
 
 ### Step F5 (F) — Threat register + keyboard review + inspector (`2026-11-28`)
 - Implemented `frontend/src/api/threats.ts` matching `08-API-SPEC.md` §6 (`listVersionThreats` with bracketed filters, `getThreatDetail`, `patchThreat`, `acceptThreatRisk`, `postThreatComment`, `bulkUpdateThreats`, `createProjectRequirement`).

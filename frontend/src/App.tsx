@@ -6,7 +6,6 @@ import { listProjects } from "./api/projects";
 import { listProjectVersions } from "./api/runs";
 import { VerificationBadge } from "./components/badges/RiskBadges";
 import {
-  Banner,
   ErrorState,
   PermissionDeniedState,
   Skeleton,
@@ -20,6 +19,9 @@ import { ModelGraphScreen } from "./features/model/ModelGraphScreen";
 import { NewProjectWizard } from "./features/projects/NewProjectWizard";
 import { ProjectInputsScreen } from "./features/projects/ProjectInputsScreen";
 import { ProjectsListScreen } from "./features/projects/ProjectsListScreen";
+import { CoverageMatrixScreen } from "./features/reports/CoverageMatrixScreen";
+import { ProjectOverviewScreen } from "./features/reports/ProjectOverviewScreen";
+import { ReportsExportsScreen } from "./features/reports/ReportsExportsScreen";
 import { ConfirmationGateScreen } from "./features/runs/ConfirmationGateScreen";
 import { RunDetailScreen } from "./features/runs/RunDetailScreen";
 import { ThreatRegisterScreen } from "./features/threats/ThreatRegisterScreen";
@@ -51,7 +53,15 @@ type ParsedRoute =
   | { kind: "project_run"; projectId: string; runId: string }
   | { kind: "project_gate"; projectId: string; versionId: string | null }
   | { kind: "project_model"; projectId: string; versionId: string | null }
-  | { kind: "project_threats"; projectId: string; versionId: string | null; threatId: string | null };
+  | {
+      kind: "project_threats";
+      projectId: string;
+      versionId: string | null;
+      threatId: string | null;
+      riskFilter: string | null;
+    }
+  | { kind: "project_coverage"; projectId: string; versionId: string | null }
+  | { kind: "project_reports"; projectId: string; versionId: string | null };
 
 function parseAppRoute(locationLike: { pathname: string; search: string }): ParsedRoute {
   const { pathname, search } = locationLike;
@@ -88,6 +98,25 @@ function parseAppRoute(locationLike: { pathname: string; search: string }): Pars
       projectId: threatsMatch[1],
       versionId: params.get("versionId"),
       threatId: params.get("threatId"),
+      riskFilter: params.get("risk"),
+    };
+  }
+  const coverageMatch = /^\/projects\/([^/]+)\/coverage\/?$/.exec(pathname);
+  if (coverageMatch?.[1]) {
+    const params = new URLSearchParams(search);
+    return {
+      kind: "project_coverage",
+      projectId: coverageMatch[1],
+      versionId: params.get("versionId"),
+    };
+  }
+  const reportsMatch = /^\/projects\/([^/]+)\/reports\/?$/.exec(pathname);
+  if (reportsMatch?.[1]) {
+    const params = new URLSearchParams(search);
+    return {
+      kind: "project_reports",
+      projectId: reportsMatch[1],
+      versionId: params.get("versionId"),
     };
   }
   const inputsMatch = /^\/projects\/([^/]+)\/inputs\/?$/.exec(pathname);
@@ -333,7 +362,11 @@ export function App() {
         ? "models"
         : route.kind === "project_threats"
           ? "threats"
-          : "projects";
+          : route.kind === "project_coverage"
+            ? "coverage"
+            : route.kind === "project_reports"
+              ? "reports"
+              : "projects";
   const activeTab =
     route.kind === "project_inputs"
       ? "inputs"
@@ -343,7 +376,11 @@ export function App() {
           ? "model"
           : route.kind === "project_threats"
             ? "threats"
-            : "overview";
+            : route.kind === "project_coverage"
+              ? "coverage"
+              : route.kind === "project_reports"
+                ? "reports"
+                : "overview";
 
   const commands: CommandItem[] = [
     {
@@ -479,32 +516,67 @@ export function App() {
           }}
           renderVersion={(vid) => (
             <ThreatRegisterScreen
-              key={vid}
+              key={`${vid}-${route.riskFilter ?? ""}`}
               projectId={route.projectId}
               versionId={vid}
               user={session.user}
               initialThreatId={route.threatId}
+              initialRiskFilter={route.riskFilter}
             />
+          )}
+        />
+      );
+    }
+    if (route.kind === "project_coverage") {
+      return (
+        <VersionRouteResolver
+          projectId={route.projectId}
+          explicitVersionId={route.versionId}
+          onBack={() => {
+            navigateTo(`/projects/${route.projectId}/inputs`);
+          }}
+          renderVersion={(vid) => (
+            <CoverageMatrixScreen
+              key={vid}
+              projectId={route.projectId}
+              versionId={vid}
+              onSelectRiskFilter={(risk) => {
+                navigateTo(
+                  `/projects/${route.projectId}/threats?versionId=${encodeURIComponent(vid)}&risk=${encodeURIComponent(risk)}`,
+                );
+              }}
+            />
+          )}
+        />
+      );
+    }
+    if (route.kind === "project_reports") {
+      return (
+        <VersionRouteResolver
+          projectId={route.projectId}
+          explicitVersionId={route.versionId}
+          onBack={() => {
+            navigateTo(`/projects/${route.projectId}/inputs`);
+          }}
+          renderVersion={(vid) => (
+            <ReportsExportsScreen key={vid} projectId={route.projectId} versionId={vid} user={session.user} />
           )}
         />
       );
     }
     if (route.kind === "project_overview") {
       return (
-        <section className="flex flex-col gap-3 rounded-[var(--radius-control)] border border-rule bg-surface p-4">
-          <h2 className="m-0 text-base font-semibold text-ink">Project workspace</h2>
-          <Banner
-            variant="info"
-            banner={{
-              type: "rules-only-mode",
-              message: "Configure repository or diagram inputs and answer gap questions before starting a run.",
-              actionLabel: "Open inputs",
-              onAction: () => {
-                navigateTo(`/projects/${route.projectId}/inputs`);
-              },
-            }}
-          />
-        </section>
+        <ProjectOverviewScreen
+          key={route.projectId}
+          projectId={route.projectId}
+          user={session.user}
+          onNavigateSection={(sec) => {
+            navigateTo(`/projects/${route.projectId}/${sec}`);
+          }}
+          onOpenRun={(runId) => {
+            navigateTo(`/projects/${route.projectId}/runs/${runId}`);
+          }}
+        />
       );
     }
     return (
@@ -531,8 +603,12 @@ export function App() {
       onNavigate={(item) => {
         if (item.id === "projects") {
           navigateTo("/projects");
-        } else if (routeProjectId && routeProjectId !== "default" && item.id === "models") {
-          navigateTo(`/projects/${routeProjectId}/model`);
+        } else if (routeProjectId && routeProjectId !== "default") {
+          if (item.id === "models") navigateTo(`/projects/${routeProjectId}/model`);
+          else if (item.id === "threats") navigateTo(`/projects/${routeProjectId}/threats`);
+          else if (item.id === "coverage") navigateTo(`/projects/${routeProjectId}/coverage`);
+          else if (item.id === "reports") navigateTo(`/projects/${routeProjectId}/reports`);
+          else navigateTo(`/projects/${routeProjectId}`);
         } else {
           navigateTo("/projects");
         }
@@ -568,21 +644,17 @@ export function App() {
               { id: "gate", label: "Gate" },
               { id: "model", label: "Model" },
               { id: "threats", label: "Threats" },
+              { id: "coverage", label: "Coverage" },
+              { id: "reports", label: "Reports" },
             ]
       }
       activeTabId={activeTab}
       onSelectTab={(tabId) => {
         if (!routeProjectId || routeProjectId === "default") return;
-        if (tabId === "inputs") {
-          navigateTo(`/projects/${routeProjectId}/inputs`);
-        } else if (tabId === "gate") {
-          navigateTo(`/projects/${routeProjectId}/gate`);
-        } else if (tabId === "model") {
-          navigateTo(`/projects/${routeProjectId}/model`);
-        } else if (tabId === "threats") {
-          navigateTo(`/projects/${routeProjectId}/threats`);
-        } else {
+        if (tabId === "overview") {
           navigateTo(`/projects/${routeProjectId}`);
+        } else {
+          navigateTo(`/projects/${routeProjectId}/${tabId}`);
         }
       }}
       commands={commands}
