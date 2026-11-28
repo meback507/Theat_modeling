@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step F5 — Threat register + keyboard review + inspector (`S9`)
+
+- **Threat Review Typed API Client (`frontend/src/api/threats.ts`):**
+  - Added typed client functions matching `08-API-SPEC.md` §6: `listVersionThreats` (bracketed `filter[state|risk|layer|tag|verification|assignee]`, sort, pagination), `getThreatDetail`, `patchThreat`, `acceptThreatRisk`, `postThreatComment`, `bulkUpdateThreats`, and `createProjectRequirement`.
+- **Keyboard & Bulk Selection Extensions (`frontend/src/components/data/DataTable.tsx`):**
+  - Extended virtualized `DataTable` cleanly with optional `onSelectionChange`, `bulkActions` toolbar slot, and `j`/`k`/`a`/`r`/`u` keyboard review shortcut callbacks.
+- **Screens S9 & Inspector (`frontend/src/features/threats/*`, `App.tsx`):**
+  - Implemented `ThreatInspector` displaying scenario, risk likelihood/impact + audited override form, residual risk badge, `EvidenceChip` + offline `EvidenceViewer`, supporting facts with `ProvenanceGlyph`, mapped controls/standard refs, requirements + inline creation, test cases, `@mention` comments, `ConfirmDialog` rejection reason, and `security_lead`-gated Risk Acceptance (`expires_on` + reason).
+  - Implemented `ThreatRegisterScreen` (`S9`) with multi-faceted filters, client formula-safe CSV export of the current view, bulk accept/needs-info actions, `unconfirmed-model` banner, RBAC viewer hints, and loading/empty/error/permission-denied states wired into `/projects/:id/threats`.
+  - Verified via `ThreatRegisterFlow.test.tsx` (`22` Vitest tests passing across F1..F5 + `axe-core`), `eslint`, `tsc -b --noEmit`, `vite build`, and full `./ci/all`.
+
 ### Step F4 — Model graph with React Flow + inspector (`S8`)
 
 - **Model Graph & Node Detail Bindings (`frontend/src/api/runs.ts`):**

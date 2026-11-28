@@ -22,6 +22,7 @@ import { ProjectInputsScreen } from "./features/projects/ProjectInputsScreen";
 import { ProjectsListScreen } from "./features/projects/ProjectsListScreen";
 import { ConfirmationGateScreen } from "./features/runs/ConfirmationGateScreen";
 import { RunDetailScreen } from "./features/runs/RunDetailScreen";
+import { ThreatRegisterScreen } from "./features/threats/ThreatRegisterScreen";
 import { DesignShowcasePage } from "./routes/DesignShowcasePage";
 
 const NAV_ITEMS: NavItem[] = [
@@ -50,7 +51,7 @@ type ParsedRoute =
   | { kind: "project_run"; projectId: string; runId: string }
   | { kind: "project_gate"; projectId: string; versionId: string | null }
   | { kind: "project_model"; projectId: string; versionId: string | null }
-  | { kind: "project_threats"; projectId: string };
+  | { kind: "project_threats"; projectId: string; versionId: string | null; threatId: string | null };
 
 function parseAppRoute(locationLike: { pathname: string; search: string }): ParsedRoute {
   const { pathname, search } = locationLike;
@@ -81,7 +82,13 @@ function parseAppRoute(locationLike: { pathname: string; search: string }): Pars
   }
   const threatsMatch = /^\/projects\/([^/]+)\/threats\/?$/.exec(pathname);
   if (threatsMatch?.[1]) {
-    return { kind: "project_threats", projectId: threatsMatch[1] };
+    const params = new URLSearchParams(search);
+    return {
+      kind: "project_threats",
+      projectId: threatsMatch[1],
+      versionId: params.get("versionId"),
+      threatId: params.get("threatId"),
+    };
   }
   const inputsMatch = /^\/projects\/([^/]+)\/inputs\/?$/.exec(pathname);
   if (inputsMatch?.[1]) {
@@ -464,20 +471,22 @@ export function App() {
     }
     if (route.kind === "project_threats") {
       return (
-        <section className="flex flex-col gap-3 rounded-[var(--radius-control)] border border-rule bg-surface p-4">
-          <h2 className="m-0 text-base font-semibold text-ink">Threat register</h2>
-          <Banner
-            variant="info"
-            banner={{
-              type: "rules-only-mode",
-              message: "Interactive threat register, keyboard review, and risk inspector activate in Step F5.",
-              actionLabel: "Back to model graph",
-              onAction: () => {
-                navigateTo(`/projects/${route.projectId}/model`);
-              },
-            }}
-          />
-        </section>
+        <VersionRouteResolver
+          projectId={route.projectId}
+          explicitVersionId={route.versionId}
+          onBack={() => {
+            navigateTo(`/projects/${route.projectId}/inputs`);
+          }}
+          renderVersion={(vid) => (
+            <ThreatRegisterScreen
+              key={vid}
+              projectId={route.projectId}
+              versionId={vid}
+              user={session.user}
+              initialThreatId={route.threatId}
+            />
+          )}
+        />
       );
     }
     if (route.kind === "project_overview") {
