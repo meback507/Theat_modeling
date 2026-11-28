@@ -142,6 +142,13 @@ create table llm_calls (
   tokens_in int, tokens_out int, cost_usd numeric(10,5), cache_hit boolean,
   validation text, redactions jsonb, latency_ms int, created_at timestamptz default now());
 create table settings (tenant_id uuid, key text, value jsonb, primary key (tenant_id, key));
+create table exports (
+  id uuid primary key, tenant_id uuid not null, project_id uuid not null,
+  version_id uuid not null, run_id uuid, format text not null,
+  status text not null default 'completed', options jsonb not null default '{}',
+  filename text not null, media_type text not null, sha256 text not null,
+  size_bytes bigint not null, storage_uri text not null, idempotency_key text,
+  created_by uuid, created_at timestamptz default now(), completed_at timestamptz);
 
 -- Knowledge base
 create table kb_sources (id text primary key, name text, version text, license text, imported_at timestamptz);

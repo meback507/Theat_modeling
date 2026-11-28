@@ -285,5 +285,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Matches `08-API-SPEC.md` route paths literally with zero schema divergence, satisfies `FR-R-1` (owner, expiry, mandatory rejection reason), `FR-R-2`, and `FR-R-6`, and prevents `12-TEST-EVAL.md` endpoint mismatches.
 
+## DEC-0032: Tenant-Isolated `exports` Persistence Table & Standalone `httpx` CLI
+- **Step:** Step 20 (Basic exports and CLI)
+- **Problem:** `08-API-SPEC.md` Section 7 defines asynchronous/job-addressed export endpoints (`POST /versions/{vid}/exports` returning `202` with `status_url`, `GET /exports/{eid}`, `GET /exports/{eid}/download` audit logged) and Section 1 idempotency (`Idempotency-Key`), while `03-DATA-MODEL.md` Section 2 omitted an explicit `exports` DDL table.
+- **Options:**
+  1. Reuse `inputs` or `audit_log` with overloaded semantics that break `ck_inputs_kind` constraints or mix immutable audit records with mutable export jobs.
+  2. Add a tenant-isolated `exports` table via reversible Alembic migration `0005_exports.py` (with `tenant_id`, RLS `tenant_isolation`, `tmp_runtime` grants, `ArtifactStore` content URI, and partial unique index on `(tenant_id, version_id, idempotency_key)`), document it in `03-DATA-MODEL.md`, and keep `tmp.cli` strictly decoupled over HTTP (`httpx` + `PyYAML` + stdlib `argparse`) per `import-linter`.
+- **Choice:** Option 2.
+- **Reason:** Gives crash-safe export metadata/download tracking under PostgreSQL RLS with `Idempotency-Key` deduplication and respects every `03-DATA-MODEL.md` and `import-linter` rule.
+
 
 

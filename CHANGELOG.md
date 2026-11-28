@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 20 — Basic exports and CLI (`FR-O-1`, `FR-O-9`, `FR-I-1`)
+
+- **Database Schema & Model (`alembic/versions/0005_exports.py`, `03-DATA-MODEL.md`, `tmp/core/model/orm.py`):**
+  - Added tenant-isolated `exports` table via reversible Alembic migration `0005_exports` (with RLS `tenant_isolation`, `tmp_runtime` grants, `ArtifactStore` pointer, and `(tenant_id, version_id, idempotency_key)` uniqueness, `DEC-0032`) and `ExportORM`.
+- **CSV / JSON / Markdown Register Exporters (`tmp/outputs/exporters.py`, `service.py`, `api/routers/exports.py`):**
+  - Implemented `render_csv_export`, `render_json_export`, and `render_markdown_export` embedding `model_version`, `run_id`, completeness score, confidence summary, and explicit `unconfirmed_model` banners while neutralizing spreadsheet formula injection.
+  - Exposed `POST /api/v1/versions/{vid}/exports` (`202`, `Idempotency-Key`), `GET /api/v1/exports/{eid}`, and `GET /api/v1/exports/{eid}/download` (explicitly audit-logged via `AuditService`).
+- **Standalone HTTP CLI (`tmp/cli/client.py`, `tmp/cli/main.py`):**
+  - Implemented `tmp` CLI commands (`login`, `project create`, `input add`, `run start [--wait]`, `run wait`, `export`) speaking purely over `/api/v1/*` via `httpx` with zero server imports and verified end-to-end against PostgreSQL + ASGI test server.
+
 ### Step 19 — Review lifecycle and requirements (`FR-R-1`, `FR-R-2`, `FR-R-6`)
 
 - **Threat State Machine & Mentions (`tmp/review/state_machine.py`):**

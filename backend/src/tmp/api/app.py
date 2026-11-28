@@ -24,6 +24,9 @@ from tmp.api.routers import (
     versions,
 )
 from tmp.api.routers import (
+    exports as exports_router,
+)
+from tmp.api.routers import (
     settings as settings_router,
 )
 from tmp.api.routers import (
@@ -70,6 +73,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     v1.include_router(kb.router)
     v1.include_router(settings_router.router)
     v1.include_router(threats_router.router)
+    v1.include_router(exports_router.router)
     app.include_router(v1)
     return app
 
