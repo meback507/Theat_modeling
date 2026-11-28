@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 16 — Threat reasoning and merge (`FR-T-2`..`FR-T-5`)
+
+- **Prompt Bundles (`backend/prompts/P-THREAT-CONTEXT/`, `backend/prompts/P-ABUSE-CASE/`):**
+  - Authored `P-THREAT-CONTEXT` (`v1.md`, `meta.yaml`, `schema.json`) and `P-ABUSE-CASE` (`v1.md`, `meta.yaml`, `schema.json`) per `09-LLM-PROMPTS.md` (`allow_tools: false`, nonce-delimited `<data>` blocks, schema caps, explicit `unknown_template`).
+- **Context Slicing, Grounded Reasoning & Abuse Cases (`tmp/engine/slicer.py`, `tmp/engine/reasoning.py`):**
+  - Implemented Tier-1/Tier-2 per-component / per-boundary `build_reasoning_slices` (facts, rule candidates, and up to 3 redacted `DataBlock` excerpts per slice) plus `extract_workflow_payload`.
+  - Implemented `run_contextual_reasoning` and `run_abuse_case_reasoning` rejecting any LLM output lacking a valid supplied `fact_id` or `evidence_id`, valid `target_ref`, or violated invariant (`P-ABUSE-CASE`), enforcing gateway confidence capping and min-confidence propagation.
+- **Canonical Key Merge & Pipeline Stage (`tmp/engine/merge.py`, `tmp/engine/stage.py`, `tmp/workers/tasks.py`):**
+  - Implemented `merge_threat_candidates` grouping duplicate candidates by `canonical_threat_key` with unioned tags/evidence/mitigations/rules, priority scenario selection, `unconfirmed_model` propagation, taxonomy prioritization (`FR-T-5`), and idempotent DB persistence (`persist_merged_threats`).
+  - Wired `execute_threat_generation_stage` (supporting graceful deterministic-only fallback when no LLM provider is configured or reachable) into `"threat_generation"` Celery task dispatch.
+- **Verification:**
+  - Added unit (`test_FR_T_2_T_5_reasoning_and_merge.py`) and PostgreSQL integration (`test_FR_T_2_T_5_threat_generation_pipeline.py`) tests covering slice bounds, ungrounded LLM threat rejection, abuse-case invariant checks, duplicate merge tag unioning, `runs.config.prompt_versions`, `unconfirmed_model` flag inheritance, and deterministic fallback.
+
 ### Step 15 — Knowledge base, rule engine, candidate generation (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`)
 
 - **Spec & License Bookkeeping (`03-DATA-MODEL.md`, `DECISIONS.md`, `THIRD_PARTY.md`):**

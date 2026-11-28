@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **17 / 40 itemized steps complete** (all 7 Phase 0 steps + `10 / 20` Phase 1 steps; Phases 3–5 remain outlines).
+- **Completion:** **18 / 40 itemized steps complete** (all 7 Phase 0 steps + `11 / 20` Phase 1 steps; Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline (`./ci/all` + `pip-audit` after Step 15):** `118` backend tests passed (`89.75%` total coverage), `7` frontend Vitest tests passed, `13/13` `import-linter` contracts kept, `ruff`/`bandit`/`mypy --strict`/`eslint`/`tsc -b`/`vite build` passed, `eval/smoke.py` passed, `0` known Python package vulnerabilities.
+- **Latest Verified Baseline:** Step 16 complete and verified (`./ci/all` + `pip-audit`: `123` backend tests passed, `89.66%` total backend coverage; `7` Vitest passed; `vite build` passed; `eval/smoke.py` passed; `0` `pip-audit` vulnerabilities).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
-| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **10 / 20 steps done** (Step 15 complete; next: Step 16 `FR-T-2`..`FR-T-5`) |
+| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **11 / 20 steps done** (Step 16 complete; next: Step 17 `FR-V-1`..`FR-V-3`, `FR-V-6`, `FR-V-7`) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Not started | 7 steps + exit gate |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** Step 15 complete — ready to start **Step 16 (B): Threat reasoning and merge** (`FR-T-2`..`FR-T-5`).
+**Current Step:** Step 16 complete — ready to start **Step 17 (B): Verification layer** (`FR-V-1`..`FR-V-3`, `FR-V-6`, `FR-V-7`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-11-27`)
 
@@ -37,8 +37,8 @@
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
 2. Pull latest `origin/dev` if switching machines (`git pull origin dev`).
-3. Start **Step 16 (B): Threat reasoning and merge** (`FR-T-2`..`FR-T-5`, `docs/spec/11-BUILD-PLAN.md`):
-   - Graph/boundary slicer, `P-THREAT-CONTEXT`, `P-ABUSE-CASE`, canonical threat key merge, methodology/taxonomy selection, and deterministic-only fallback.
+3. Start **Step 17 (B): Verification layer** (`FR-V-1`..`FR-V-3`, `FR-V-6`, `FR-V-7`, `docs/spec/11-BUILD-PLAN.md`):
+   - Evidence existence/range resolution, `P-VERIFY-THREAT` integration, `verified`/`plausible`/`needs_info` states, minimum-confidence propagation, output sanitization, and `contradicted` handling creating gate items.
 
 ---
 
@@ -79,7 +79,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 13 (B):** Gap fill, coverage report, gap questions (`FR-C-10`..`FR-C-12`, `FR-P-6`)
 - [x] **Step 14 (B):** Confirmation gate (`FR-G-1`..`FR-G-5`)
 - [x] **Step 15 (B):** Knowledge base, rule engine, candidate generation (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`)
-- [ ] **Step 16 (B):** Threat reasoning and merge (`FR-T-2`..`FR-T-5`)
+- [x] **Step 16 (B):** Threat reasoning and merge (`FR-T-2`..`FR-T-5`)
 - [ ] **Step 17 (B):** Verification layer (`FR-V-1`..`FR-V-3`, `FR-V-6`, `FR-V-7`)
 - [ ] **Step 18 (B):** Risk, controls, 360 coverage (`FR-T-6`, `FR-T-7`, `FR-T-10`)
 - [ ] **Step 19 (B):** Review lifecycle and requirements (`FR-R-1`, `FR-R-2`, `FR-R-6`)
@@ -117,6 +117,11 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 16 (B) — Threat reasoning and merge (`2026-11-28`)
+- Authored versioned prompt bundles `backend/prompts/P-THREAT-CONTEXT/{meta.yaml,schema.json,v1.md}` and `backend/prompts/P-ABUSE-CASE/{meta.yaml,schema.json,v1.md}` (`09-LLM-PROMPTS.md`).
+- Implemented Tier-1/Tier-2 component/boundary graph slicer (`tmp/engine/slicer.py`), grounded contextual + abuse-case reasoning rejecting uncited or hallucinated-target threats (`tmp/engine/reasoning.py`), canonical threat key merge with tag/evidence/rule unioning (`tmp/engine/merge.py`), and `execute_threat_generation_stage` (`tmp/engine/stage.py`, `workers/tasks.py`) with graceful deterministic-only fallback.
+- Verified with unit (`test_FR_T_2_T_5_reasoning_and_merge.py`) and PostgreSQL integration (`test_FR_T_2_T_5_threat_generation_pipeline.py`) tests; full `./ci/all` + `pip-audit` passed (`123 passed in 136.36s`, `89.66%` backend coverage with `merge.py` 98%, `reasoning.py` 85%, `slicer.py` 90%, `stage.py` 81%, `workers/tasks.py` 98%; `7` Vitest passed; `eval/smoke.py` passed; `0` vulnerabilities).
 
 ### Step 15 (B) — Knowledge base, rule engine, candidate generation (`2026-11-28`)
 - Added `api.spec_mismatch` to `03-DATA-MODEL.md` §6 (`DEC-0028`) and recorded 14 starter KB catalogs (`cwe`, `capec`, `attack_*`, `atlas`, `owasp_*`, `linddun`, `nist_800_53`, `cis_controls`, `csa_ccm`, `mitigations`) in `THIRD_PARTY.md` and `backend/kb/*.yaml`.

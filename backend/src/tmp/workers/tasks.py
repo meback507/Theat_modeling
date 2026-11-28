@@ -17,6 +17,7 @@ from tmp.core.model.run_service import (
     StageExecutionResult,
     StageHandler,
 )
+from tmp.engine.stage import execute_threat_generation_stage
 from tmp.ingestion.code.stage import (
     execute_acquire_stage,
     execute_adapters_stage,
@@ -105,6 +106,14 @@ def _make_worker_stage_handler(
             )
         if stage == "gap_questions":
             return execute_gap_questions_stage(
+                session_factory=typed_factory,
+                settings=settings,
+                tenant_id=tenant_id,
+                run_id=run_id,
+                input_hash=input_hash,
+            )
+        if stage == "threat_generation":
+            return execute_threat_generation_stage(
                 session_factory=typed_factory,
                 settings=settings,
                 tenant_id=tenant_id,

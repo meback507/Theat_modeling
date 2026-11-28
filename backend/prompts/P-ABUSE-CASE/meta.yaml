@@ -1,0 +1,9 @@
+prompt_id: P-ABUSE-CASE
+version: v1
+job_class: reasoning
+temperature: 0.2
+max_input_tokens: 6000
+max_retries: 2
+allow_tools: false
+unknown_template:
+  abuse_cases: []
