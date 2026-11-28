@@ -28,6 +28,7 @@ from tmp.ingestion.code.stage import (
     execute_inventory_stage,
     execute_security_facts_stage,
 )
+from tmp.verification.stage import execute_verifying_stage
 from tmp.workers.celery_app import celery_app
 
 
@@ -119,6 +120,15 @@ def _make_worker_stage_handler(
                 tenant_id=tenant_id,
                 run_id=run_id,
                 input_hash=input_hash,
+            )
+        if stage == "verifying":
+            return execute_verifying_stage(
+                session_factory=typed_factory,
+                settings=settings,
+                tenant_id=tenant_id,
+                run_id=run_id,
+                input_hash=input_hash,
+                artifact_store=artifact_store,
             )
         return StageExecutionResult(outcome=StageExecutionOutcome.COMPLETED)
 

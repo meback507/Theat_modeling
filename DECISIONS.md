@@ -258,5 +258,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Honors copyright/license rules (`FR-K-4`, `AGENTS.md`), satisfies deterministic schema-validated rule packs (`FR-K-2`, `FR-T-1`), keeps KB subpackages independent per `import-linter`, and records deterministic SHA-256 rule pack hashes into `rule_packs` and `runs.config`.
 
+## DEC-0029: Standalone Verification Evidence Index & Contradiction Gate-Item Persistence
+- **Step:** Step 17 (Verification layer)
+- **Problem:** `FR-V-1` requires checking that cited files, line ranges, and diagram elements actually exist, while the `import-linter` boundary forbids `tmp.verification` from importing `tmp.ingestion`. Additionally, `FR-V-2` requires that an LLM verifier contradiction sets a threat to `needs_info` and opens a `GateItemORM` row without creating duplicate open gate items on stage retries.
+- **Options:**
+  1. Relax the `import-linter` contract so `tmp.verification` imports `FileTree` and `acquire` helpers from `tmp.ingestion`.
+  2. Keep `tmp.verification` decoupled from `tmp.ingestion`: resolve workspace files safely inside `tmp.verification.evidence_checker` (canonical path + symlink + `..` checks) and read uploaded ZIP/IaC/diagram/document blobs directly via `ArtifactStore` (`InputORM` + `RunInputORM`), combined with canonical `NodeORM`/`EdgeORM`/`GapQuestionORM` element IDs; insert deduplicated open `GateItemORM` rows (priority `0.95`, prefixed `verifier_contradicted:<threat_key>`) whenever `P-VERIFY-THREAT` returns `contradicted`.
+- **Choice:** Option 2.
+- **Reason:** Preserves strict module isolation enforced by `import-linter`, works both when a workspace exists on disk and on stateless workers reading `ArtifactStore` blobs, prevents duplicate gate items on stage retries, and satisfies `FR-V-1..3`, `FR-V-6`, and `FR-V-7`.
+
 
 

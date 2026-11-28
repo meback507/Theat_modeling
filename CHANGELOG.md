@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 17 — Verification layer (`FR-V-1`..`FR-V-3`, `FR-V-6`, `FR-V-7`)
+
+- **Standalone Evidence Checker (`tmp/verification/evidence_checker.py`, `DEC-0029`):**
+  - Implemented `EvidenceSourceIndex` and `check_threat_evidence` verifying `file` existence and `(start_line, end_line)` bounds across workspaces and ZIP/IaC/diagram/document `ArtifactStore` inputs without importing `tmp.ingestion`, rejecting path traversal, nonexistent files/lines, missing diagram elements, and unknown `input_id` or answer refs.
+- **LLM Verifier, Confidence Propagation & Free-Text Sanitizer (`tmp/verification/verifier.py`, `sanitizer.py`):**
+  - Implemented `verify_threat_record` invoking `P-VERIFY-THREAT` through `LLMGateway`, guarding `"verified"` promotions, assigning `VerificationState` (`verified`, `plausible`, `needs_info`), downgrading `"contradicted"` threats to `needs_info` with deduplicated open `GateItemORM` rows (`priority=0.95`), enforcing `propagate_min_confidence` across supporting facts (`FR-V-3`), and sanitizing free-text threat fields against `<script>`, `<system>`, `<data>`, control/bidi characters, and secrets (`FR-V-7`).
+- **Pipeline Stage & Verification (`tmp/verification/stage.py`, `tmp/workers/tasks.py`):**
+  - Wired `execute_verifying_stage` into Celery worker dispatch for `"verifying"`, supporting graceful deterministic-only fallback when unconfigured and recording `runs.config.prompt_versions["P-VERIFY-THREAT"]`.
+  - Added unit (`test_FR_V_1_V_3_V_6_V_7_verification.py`, covering all 6 fixtures in `tests/fixtures/injection/`) and PostgreSQL integration (`test_FR_V_verifying_stage_pipeline.py`) tests.
+
 ### Step 16 — Threat reasoning and merge (`FR-T-2`..`FR-T-5`)
 
 - **Prompt Bundles (`backend/prompts/P-THREAT-CONTEXT/`, `backend/prompts/P-ABUSE-CASE/`):**

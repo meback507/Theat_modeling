@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **18 / 40 itemized steps complete** (all 7 Phase 0 steps + `11 / 20` Phase 1 steps; Phases 3–5 remain outlines).
+- **Completion:** **19 / 40 itemized steps complete** (all 7 Phase 0 steps + `12 / 20` Phase 1 steps; Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** Step 16 complete and verified (`./ci/all` + `pip-audit`: `123` backend tests passed, `89.66%` total backend coverage; `7` Vitest passed; `vite build` passed; `eval/smoke.py` passed; `0` `pip-audit` vulnerabilities).
+- **Latest Verified Baseline:** Step 17 complete and verified (`./ci/all` + `pip-audit`: `131` backend tests passed, `89.41%` total backend coverage; `7` Vitest passed; `vite build` passed; `eval/smoke.py` passed; `0` `pip-audit` vulnerabilities).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
-| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **11 / 20 steps done** (Step 16 complete; next: Step 17 `FR-V-1`..`FR-V-3`, `FR-V-6`, `FR-V-7`) |
+| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **12 / 20 steps done** (Step 17 complete; next: Step 18 `FR-T-6`, `FR-T-7`, `FR-T-10`) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Not started | 7 steps + exit gate |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** Step 16 complete — ready to start **Step 17 (B): Verification layer** (`FR-V-1`..`FR-V-3`, `FR-V-6`, `FR-V-7`).
+**Current Step:** Step 17 complete — ready to start **Step 18 (B): Risk, controls, 360 coverage** (`FR-T-6`, `FR-T-7`, `FR-T-10`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-11-27`)
 
@@ -80,7 +80,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 14 (B):** Confirmation gate (`FR-G-1`..`FR-G-5`)
 - [x] **Step 15 (B):** Knowledge base, rule engine, candidate generation (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`)
 - [x] **Step 16 (B):** Threat reasoning and merge (`FR-T-2`..`FR-T-5`)
-- [ ] **Step 17 (B):** Verification layer (`FR-V-1`..`FR-V-3`, `FR-V-6`, `FR-V-7`)
+- [x] **Step 17 (B):** Verification layer (`FR-V-1`..`FR-V-3`, `FR-V-6`, `FR-V-7`)
 - [ ] **Step 18 (B):** Risk, controls, 360 coverage (`FR-T-6`, `FR-T-7`, `FR-T-10`)
 - [ ] **Step 19 (B):** Review lifecycle and requirements (`FR-R-1`, `FR-R-2`, `FR-R-6`)
 - [ ] **Step 20 (B):** Basic exports and `tmp` CLI (`FR-O-1`, `FR-O-9`, `FR-I-1`)
@@ -117,6 +117,11 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 17 (B) — Verification layer (`2026-11-28`)
+- Implemented standalone evidence existence and line/element resolver (`tmp/verification/evidence_checker.py`, `DEC-0029`) validating workspace files, ZIP/IaC/diagram/document `ArtifactStore` inputs, diagram identifiers, and answers without importing `tmp.ingestion`.
+- Implemented free-text output sanitizer (`tmp/verification/sanitizer.py`) and verification engine (`tmp/verification/verifier.py`) calling `P-VERIFY-THREAT` via `LLMGateway`, enforcing `propagate_min_confidence`, setting `verified`/`plausible`/`needs_info`, and opening deduplicated open `GateItemORM` rows when contradicted.
+- Wired `execute_verifying_stage` (`tmp/verification/stage.py`) into `workers/tasks.py` and verified across unit (`test_FR_V_1_V_3_V_6_V_7_verification.py`, including all 6 `tests/fixtures/injection/` fixtures) and PostgreSQL integration (`test_FR_V_verifying_stage_pipeline.py`) tests; full `./ci/all` + `pip-audit` passed (`131 passed in 142.83s`, `89.41%` backend coverage with `verifier.py` 95%, `sanitizer.py` 87%, `evidence_checker.py` 84%, `stage.py` 80%, `tasks.py` 98%; `7` Vitest passed; `eval/smoke.py` passed; `0` vulnerabilities).
 
 ### Step 16 (B) — Threat reasoning and merge (`2026-11-28`)
 - Authored versioned prompt bundles `backend/prompts/P-THREAT-CONTEXT/{meta.yaml,schema.json,v1.md}` and `backend/prompts/P-ABUSE-CASE/{meta.yaml,schema.json,v1.md}` (`09-LLM-PROMPTS.md`).

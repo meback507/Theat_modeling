@@ -247,6 +247,14 @@ def test_NFR_6_worker_tasks_dispatch_pre_and_post_gate(
             counts={"threats_total": 3},
         ),
     )
+    monkeypatch.setattr(
+        tasks_mod,
+        "execute_verifying_stage",
+        lambda **_kwargs: tasks_mod.StageExecutionResult(
+            outcome=StageExecutionOutcome.COMPLETED,
+            counts={"threats_checked": 3},
+        ),
+    )
     handler = tasks_mod._make_worker_stage_handler(load_settings(), fake_factory, tid, rid)
     acq_res = handler("acquire", "h1")
     inv_res = handler("inventory", "h1")
@@ -257,6 +265,7 @@ def test_NFR_6_worker_tasks_dispatch_pre_and_post_gate(
     asm_res = handler("assemble", "h1")
     q_res = handler("gap_questions", "h1")
     tg_res = handler("threat_generation", "h1")
+    ver_res = handler("verifying", "h1")
     other_res = handler("scoring", "h1")
     assert acq_res.counts == {"files": 3}
     assert inv_res.counts == {"dependencies": 2}
@@ -267,6 +276,7 @@ def test_NFR_6_worker_tasks_dispatch_pre_and_post_gate(
     assert asm_res.counts == {"total_entry_points": 4}
     assert q_res.counts == {"questions_generated": 1}
     assert tg_res.counts == {"threats_total": 3}
+    assert ver_res.counts == {"threats_checked": 3}
     assert other_res.outcome == StageExecutionOutcome.COMPLETED
 
 
