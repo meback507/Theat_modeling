@@ -752,10 +752,21 @@ def evaluate_rules_on_graph(
                 )
         elif "node_type" in applies:
             node_sel = applies["node_type"]
+            project_defaults = (
+                facts_by_subject.get(("project", project_id), {}) if project_id is not None else {}
+            )
+            app_env_defaults: dict[str, list[_EvalFact]] = {}
+            for scope_key in ("component:application", "env_item:runtime"):
+                scope_node = next((n for n in eval_nodes if n.stable_key == scope_key), None)
+                if scope_node is not None:
+                    for k, v in facts_by_subject.get(("node", scope_node.id), {}).items():
+                        if k.startswith(("deploy.", "env.", "secrets.store", "tls.")):
+                            app_env_defaults.setdefault(k, v)
             for node in sorted(eval_nodes, key=lambda n: n.stable_key):
                 if not _node_matches_type(node.type, node_sel):
                     continue
-                nfacts = facts_by_subject.get(("node", node.id), {})
+                node_only_facts = facts_by_subject.get(("node", node.id), {})
+                nfacts = {**project_defaults, **app_env_defaults, **node_only_facts}
                 where_facts = []
                 where_ok = True
                 for wp in where_preds:

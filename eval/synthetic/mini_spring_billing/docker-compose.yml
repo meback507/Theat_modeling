@@ -1,0 +1,5 @@
+services:
+  billing-api:
+    image: billing-api:local
+    ports:
+      - "8080:8080"

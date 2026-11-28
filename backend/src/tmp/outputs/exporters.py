@@ -18,11 +18,39 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from tmp.core.common.exceptions import ValidationError
+from tmp.core.common.redaction import Redactor
 from tmp.core.model.enums import Layer, Severity, ThreatState, VerificationState
 
 ExportFormat = Literal["csv", "json", "md"]
 
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+_EXPORT_REDACTOR = Redactor()
+
+
+def _redact_text(text: str) -> str:
+    return _EXPORT_REDACTOR.redact(text).text
+
+
+def _sanitize_meta(meta: ExportBundleMetadata) -> ExportBundleMetadata:
+    return meta.model_copy(
+        update={
+            "project_name": _redact_text(meta.project_name),
+            "version_label": _redact_text(meta.version_label) if meta.version_label else None,
+        }
+    )
+
+
+def _sanitize_row(row: ExportThreatRow) -> ExportThreatRow:
+    return row.model_copy(
+        update={
+            "threat_key": _redact_text(row.threat_key),
+            "title": _redact_text(row.title),
+            "scenario": _redact_text(row.scenario),
+            "controls": [_redact_text(c) for c in row.controls],
+            "tags": [_redact_text(t) for t in row.tags],
+            "evidence_refs": [_redact_text(e) for e in row.evidence_refs],
+        }
+    )
 
 
 class ExportBundleMetadata(BaseModel):
@@ -252,12 +280,14 @@ def render_export_bytes(
     meta: ExportBundleMetadata,
     rows: Sequence[ExportThreatRow],
 ) -> tuple[bytes, str, str]:
-    """Render export bytes and return `(payload_bytes, media_type, file_extension)`."""
+    """Render redacted export bytes and return `(payload_bytes, media_type, file_extension)`."""
+    safe_meta = _sanitize_meta(meta)
+    safe_rows = [_sanitize_row(r) for r in rows]
     norm = fmt.strip().lower()
     if norm == "json":
-        return render_json_export(meta, rows), "application/json", "json"
+        return render_json_export(safe_meta, safe_rows), "application/json", "json"
     if norm == "csv":
-        return render_csv_export(meta, rows), "text/csv; charset=utf-8", "csv"
+        return render_csv_export(safe_meta, safe_rows), "text/csv; charset=utf-8", "csv"
     if norm == "md":
-        return render_markdown_export(meta, rows), "text/markdown; charset=utf-8", "md"
+        return render_markdown_export(safe_meta, safe_rows), "text/markdown; charset=utf-8", "md"
     raise ValidationError(f"Unsupported or unimplemented export format '{fmt}' (use csv, json, md)")

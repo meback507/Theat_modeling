@@ -16,7 +16,7 @@ rules:
       - pattern: $CUR.execute(f"...")
       - pattern: $STMT.executeQuery($Q + $X)
     match_regex:
-      - '\.(?:execute|executemany|raw|executeQuery|executeUpdate|createNativeQuery)\(\s*(?:f["'']|[^"'')]+(?:\+|%|\.format\())'
+      - '\.(?:execute|executemany|raw|executeQuery|executeUpdate|createNativeQuery)\(\s*(?:f["\x27]|"[^"]*"\s*\+|\x27[^\x27]*\x27\s*\+|[^"\x27)]+(?:\+|%|\.format\())'
     exclude_regex:
       - 'execute\(\s*["''][^"'']*["'']\s*,\s*[\(\[]'
 

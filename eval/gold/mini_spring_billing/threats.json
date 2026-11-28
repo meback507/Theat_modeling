@@ -1,0 +1,19 @@
+{
+  "app": "mini_spring_billing",
+  "threats": [
+    {
+      "target": "app.http_endpoint:GET /api/billing/invoices/{invoiceId}",
+      "weakness_class": "CWE-639",
+      "threat_key": "app.http_endpoint:GET /api/billing/invoices/{invoiceId}|CWE-639|network",
+      "attack_vector": "network",
+      "title": "Broken Object-Level Authorization on Invoice Retrieval"
+    },
+    {
+      "target": "app.http_endpoint:GET /api/billing/invoices/{invoiceId}",
+      "weakness_class": "CWE-89",
+      "threat_key": "app.http_endpoint:GET /api/billing/invoices/{invoiceId}|CWE-89|network",
+      "attack_vector": "network",
+      "title": "SQL Injection in Invoice Query"
+    }
+  ]
+}

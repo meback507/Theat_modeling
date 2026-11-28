@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Phase 1 Exit — Evaluation Benchmarks, `plain_llm` Baseline Proof & Self-Security Checklist
+
+- **Shared Redaction, Log-Safety & Prompt Hardening (`tmp.core.common.redaction`, `logging.py`, `prompts.py`, `outputs/exporters.py`):**
+  - Centralized `Redactor` / `RedactionResult` in `tmp.core.common.redaction` (`detect-secrets` + regex secret/PII patterns), enforced redaction + `metadata_only` field filtering inside `JsonFormatter`, neutralized `<data>` / `</data>` tags across template variables in `assemble_prompt`, and scrubbed exported JSON/CSV/Markdown bundles via `render_export_bytes`.
+- **End-to-End Rule & Pipeline Calibration (`assembler.py`, `fastapi.py`, `evaluator.py`, `rules/semgrep/sinks.yaml`):**
+  - Persisted canonical `input.object_id_param` facts for all app entry points in `assembler.py`, expanded `FastAPIAdapter` object-ID detection to handler `*_id` arguments, propagated deployment/env default facts to child nodes in `evaluator.py`, and extended `tmp-sink-sql` regex matching to handle Java string-concatenated SQL queries with embedded quotes (`DEC-0037`).
+- **Evaluation Benchmarks & `plain_llm` Comparison (`eval/synthetic/mini_spring_billing`, `eval/gold/mini_spring_billing`, `eval/baselines/plain_llm.py`, `eval/runner.py`, `eval/smoke.py`):**
+  - Added synthetic Java Spring Boot billing benchmark (`mini_spring_billing` + gold suite) alongside `mini_payments` Python FastAPI benchmark and verified `eval/smoke.py` + full 11-stage PostgreSQL pipeline execution beat `plain_llm.py` on `evidence_validity_rate`, `stability`, and `threat_precision` while meeting all `12-TEST-EVAL.md` thresholds.
+- **Self-Security Checklist & Operational Recovery (`deploy/scripts/{backup.sh,restore.sh}`, `docs/security/self-threat-model-phase1.{json,md}`, `tests/**/test_phase1_exit_*`):**
+  - Produced and reviewed the platform's own self-threat model over its API/ingestion/LLM/deployment tree (`docs/security/self-threat-model-phase1.{json,md}`, `5` reviewed & mitigated findings citing verified repo evidence).
+  - Added PostgreSQL `pg_dump` / grant-preserving `pg_restore` scripts (`deploy/scripts/`), verified live backup -> wipe -> restore -> RLS preservation via `testcontainers`, verified RLS dynamically across every `tenant_id` table, verified all 7 prompts against all 6 prompt-injection fixtures, verified role-matrix HTTP enforcement, verified executable build-script non-execution, and audited all dependencies against `THIRD_PARTY.md`.
+
 ### Step F6 — Overview (`S4`), Coverage (`S10`), Reports & Exports (`S12`) + Phase 1 Playwright E2E
 
 - **Outputs & Requirements Typed API Client (`frontend/src/api/outputs.ts`, `frontend/src/api/threats.ts`):**

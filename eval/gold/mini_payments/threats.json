@@ -9,9 +9,9 @@
       "title": "Broken Object-Level Authorization on Payment Submission"
     },
     {
-      "target": "datastore:payments-db",
+      "target": "app.http_endpoint:POST /payments",
       "weakness_class": "CWE-89",
-      "threat_key": "datastore:payments-db|CWE-89|network",
+      "threat_key": "app.http_endpoint:POST /payments|CWE-89|network",
       "attack_vector": "network",
       "title": "SQL Injection in Payment Record Persistence"
     }

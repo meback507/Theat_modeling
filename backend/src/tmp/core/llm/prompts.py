@@ -115,8 +115,16 @@ _PLACEHOLDER_RE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 
 def _render_template(template: str, variables: dict[str, Any]) -> str:
-    """Substitute only simple `{identifier}` placeholders, leaving JSON braces intact."""
-    return _PLACEHOLDER_RE.sub(lambda m: str(variables.get(m.group(1), "")), template)
+    """Substitute only simple `{identifier}` placeholders with tag-neutralized text."""
+
+    def _sub(match: re.Match[str]) -> str:
+        key = match.group(1)
+        val = str(variables.get(key, ""))
+        if key == "data_blocks":
+            return val
+        return _neutralize_data_tags(val)
+
+    return _PLACEHOLDER_RE.sub(_sub, template)
 
 
 def assemble_prompt(

@@ -321,5 +321,23 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Preserves permissive/weak-copyleft compliance (`EPL-2.0` is file-scoped weak copyleft, avoiding `GPL` contamination), delivers offline hierarchical ELK layout without separate WebAssembly/worker CDN assets, and satisfies `NFR-9` WCAG keyboard accessibility.
 
+## DEC-0036: Shared Common Redactor, Redacted `metadata_only` Logging, and Export Scrubbing
+- **Step:** Phase 1 Exit (`11-BUILD-PLAN.md` Self-security checklist, `12-TEST-EVAL.md` §4)
+- **Problem:** `12-TEST-EVAL.md` §4 requires secret/PII patterns to be redacted across prompts, logs, AND exports, while `import-linter` forbids `tmp.core.common` from importing `tmp.core.llm`. Previously `Redactor` lived under `tmp.core.llm`, leaving `JsonFormatter` and `outputs/exporters.py` without shared secret/PII scrubbing.
+- **Options:**
+  1. Duplicate secret/PII regex patterns independently inside `core/common/logging.py` and `outputs/exporters.py`.
+  2. Move the canonical `Redactor` / `RedactionResult` implementation to `tmp.core.common.redaction`, keep `tmp.core.llm.redaction` as a thin backwards-compatible re-export, enforce redaction + metadata-only field filtering inside `JsonFormatter`, and sanitize export metadata/threat text fields in `render_export_bytes`.
+- **Choice:** Option 2.
+- **Reason:** Eliminates duplicated pattern definitions, satisfies every `import-linter` architecture contract, and guarantees secret/PII hygiene uniformly across LLM calls, structured JSON logs, and CSV/JSON/Markdown exports.
+
+## DEC-0037: Entry-Point `input.object_id_param` Fact Persistence, Environment-Fact Propagation & Grant-Preserving Restore
+- **Step:** Phase 1 Exit (Full-pipeline benchmark evaluation & PostgreSQL backup/restore check)
+- **Problem:** Full-pipeline evaluation across Python FastAPI (`mini_payments`) and Java Spring Boot (`mini_spring_billing`) revealed three real gaps: (a) `assembler.py` stored `has_object_id_param` only on `node.attrs` rather than as an `input.object_id_param` fact required by `API-BOLA-001.yaml`, (b) `evaluator.py` looked up `deploy.exposure` strictly on `entry_point` nodes rather than inheriting deployment/env defaults from `component:application` / `env_item:runtime`, and (c) `pg_restore --no-acl` stripped `tmp_runtime` table grants required by RLS sessions (`permission denied for table projects`). Additionally, `sinks.yaml` failed to match Java SQL concatenations containing single quotes (`"SELECT ... '" + id`), and `FastAPIAdapter` checked path `{id}` templates without checking `*_id` handler parameters.
+- **Options:**
+  1. Work around these in test fixtures or grant superuser to runtime connections.
+  2. Fix the root causes cleanly: persist `input.object_id_param` facts for all non-port entry points in `assembler.py`, detect `*_id` handler arguments in `FastAPIAdapter`, inherit `deploy.*`/`env.*`/`secrets.store`/`tls.*` defaults in `evaluator.py`, support inner SQL quotes in `tmp-sink-sql` (`sinks.yaml`), and omit `--no-acl` in `deploy/scripts/restore.sh` while keeping `tmp_runtime` non-bypass RLS grants intact.
+- **Choice:** Option 2.
+- **Reason:** Fixes real end-to-end rule triggering, adapter recall, and disaster-recovery correctness without compromising `AGENTS.md` evidence or RLS invariants.
+
 
 

@@ -1,0 +1,5 @@
+services:
+  payments-api:
+    image: payments-api:local
+    ports:
+      - "8000:8000"

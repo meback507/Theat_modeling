@@ -295,6 +295,22 @@ def _upsert_entry_point_graph(
         evidence=ep_ev,
     )
     node_ids[ep_node.stable_key] = ep_node.id
+    if ep.node_type != "entry_point.port":
+        svc.upsert_fact(
+            version_id=version_id,
+            subject_kind="node",
+            subject_id=ep_node.id,
+            key="input.object_id_param",
+            value=bool(ep.has_object_id_param),
+            source_type=SourceType.DETERMINISTIC,
+            confidence=0.95,
+            status=FactStatus.PROPOSED,
+            evidence=ep_ev,
+            searched=None if ep.has_object_id_param else ["route_path", "handler_params"],
+            layer=Layer.DESIGN_CODE,
+            extractor=f"{extraction_tier}:{ep.framework}",
+            extractor_version="1.0",
+        )
 
     c_edge = svc.upsert_edge(
         version_id=version_id,

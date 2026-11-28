@@ -9,6 +9,7 @@ import argparse
 import ast
 import datetime as dt
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -102,8 +103,114 @@ def _function_contains_raw_sql_pattern(fn: ast.FunctionDef | ast.AsyncFunctionDe
     return False
 
 
+def _analyze_java_tree(
+    *,
+    app_dir: Path,
+    entry_points: list[str],
+    facts: list[PredictedFact],
+    threats: list[PredictedThreat],
+    supplied_ids: set[str],
+    ev_seq: int,
+) -> tuple[int, int]:
+    """Static Spring Boot Java controller extractor without executing benchmark code."""
+    loc_added = 0
+    mapping_re = re.compile(
+        r'@(GetMapping|PostMapping|PutMapping|PatchMapping|DeleteMapping)\(\s*"([^"]*)"\s*\)'
+    )
+    class_prefix_re = re.compile(r'@RequestMapping\(\s*"([^"]*)"\s*\)')
+    method_map = {
+        "GetMapping": "GET",
+        "PostMapping": "POST",
+        "PutMapping": "PUT",
+        "PatchMapping": "PATCH",
+        "DeleteMapping": "DELETE",
+    }
+    for java_file in sorted(app_dir.rglob("*.java")):
+        rel_ref = java_file.relative_to(app_dir).as_posix()
+        text = java_file.read_text(encoding="utf-8", errors="replace")
+        lines = text.splitlines()
+        loc_added += len(lines)
+        prefix_match = class_prefix_re.search(text)
+        prefix = prefix_match.group(1) if prefix_match else ""
+        if "@RestController" not in text and "@Controller" not in text:
+            continue
+
+        for idx, line in enumerate(lines, start=1):
+            m = mapping_re.search(line)
+            if not m:
+                continue
+            http_method = method_map[m.group(1)]
+            sub_path = m.group(2)
+            full_path = f"{prefix.rstrip('/')}/{sub_path.lstrip('/')}".replace("//", "/")
+            ep_key = f"app.http_endpoint:{http_method} {full_path}"
+            entry_points.append(ep_key)
+
+            end_idx = min(len(lines), idx + 8)
+            window_lines = "\n".join(lines[max(0, idx - 3) : end_idx])
+            ev_seq += 1
+            ev_id = f"ev-{ev_seq}"
+            supplied_ids.add(ev_id)
+            ev = EvidenceRef(
+                kind="file",
+                ref=rel_ref,
+                start_line=idx,
+                end_line=end_idx,
+                evidence_id=ev_id,
+            )
+            has_authn = "@PermitAll" not in window_lines and (
+                "@PreAuthorize" in window_lines or "anyRequest().authenticated()" in text
+            )
+            facts.append(
+                PredictedFact(
+                    subject_key=ep_key,
+                    key="authn.required",
+                    value=has_authn,
+                    status="confirmed",
+                    searched=["spring_annotations", "security_config"] if not has_authn else None,
+                    evidence=[ev],
+                )
+            )
+            if has_authn:
+                has_authz = (
+                    "authentication.principal" in window_lines or "principal.id" in window_lines
+                )
+                facts.append(
+                    PredictedFact(
+                        subject_key=ep_key,
+                        key="authz.object_level_check",
+                        value=has_authz,
+                        status="confirmed",
+                        searched=["spring_method_security", "ownership_checks"]
+                        if not has_authz
+                        else None,
+                        evidence=[ev],
+                    )
+                )
+                if not has_authz:
+                    threats.append(
+                        PredictedThreat(
+                            threat_key=f"{ep_key}|CWE-639|network",
+                            target=ep_key,
+                            weakness_class="CWE-639",
+                            evidence=[ev],
+                        )
+                    )
+            if "executeQuery(" in window_lines and (
+                "SELECT " in window_lines or "INSERT " in window_lines
+            ):
+                threats.append(
+                    PredictedThreat(
+                        threat_key=f"{ep_key}|CWE-89|network",
+                        target=ep_key,
+                        weakness_class="CWE-89",
+                        evidence=[ev],
+                    )
+                )
+    return ev_seq, loc_added
+
+
 def analyze_benchmark_static(app_dir: Path, benchmark: str) -> PredictedOutput:
-    """Parse Python route files statically via AST without executing benchmark code."""
+    """Parse Python and Java route files statically without executing benchmark code."""
     entry_points: list[str] = []
     facts: list[PredictedFact] = []
     threats: list[PredictedThreat] = []
@@ -124,10 +231,11 @@ def analyze_benchmark_static(app_dir: Path, benchmark: str) -> PredictedOutput:
                 (parsed for d in node.decorator_list if (parsed := _extract_route_decorator(d))),
                 None,
             )
+            current_ep_key: str | None = None
             if route is not None:
                 method, path = route
-                ep_key = f"app.http_endpoint:{method} {path}"
-                entry_points.append(ep_key)
+                current_ep_key = f"app.http_endpoint:{method} {path}"
+                entry_points.append(current_ep_key)
 
                 ev_seq += 1
                 ev_id = f"ev-{ev_seq}"
@@ -143,7 +251,7 @@ def analyze_benchmark_static(app_dir: Path, benchmark: str) -> PredictedOutput:
                 has_authn = _function_has_depends(node)
                 facts.append(
                     PredictedFact(
-                        subject_key=ep_key,
+                        subject_key=current_ep_key,
                         key="authn.required",
                         value=has_authn,
                         status="confirmed",
@@ -157,7 +265,7 @@ def analyze_benchmark_static(app_dir: Path, benchmark: str) -> PredictedOutput:
                     has_authz = _function_uses_object_authz_guard(node)
                     facts.append(
                         PredictedFact(
-                            subject_key=ep_key,
+                            subject_key=current_ep_key,
                             key="authz.object_level_check",
                             value=has_authz,
                             status="confirmed",
@@ -168,8 +276,8 @@ def analyze_benchmark_static(app_dir: Path, benchmark: str) -> PredictedOutput:
                     if not has_authz:
                         threats.append(
                             PredictedThreat(
-                                threat_key=f"{ep_key}|CWE-639|network",
-                                target=ep_key,
+                                threat_key=f"{current_ep_key}|CWE-639|network",
+                                target=current_ep_key,
                                 weakness_class="CWE-639",
                                 evidence=[ev],
                             )
@@ -186,14 +294,25 @@ def analyze_benchmark_static(app_dir: Path, benchmark: str) -> PredictedOutput:
                     end_line=node.end_lineno or node.lineno,
                     evidence_id=ev_id,
                 )
+                sql_target = current_ep_key or "datastore:payments-db"
                 threats.append(
                     PredictedThreat(
-                        threat_key="datastore:payments-db|CWE-89|network",
-                        target="datastore:payments-db",
+                        threat_key=f"{sql_target}|CWE-89|network",
+                        target=sql_target,
                         weakness_class="CWE-89",
                         evidence=[ev_sql],
                     )
                 )
+
+    ev_seq, java_loc = _analyze_java_tree(
+        app_dir=app_dir,
+        entry_points=entry_points,
+        facts=facts,
+        threats=threats,
+        supplied_ids=supplied_ids,
+        ev_seq=ev_seq,
+    )
+    loc_count += java_loc
 
     threat_keys = [t.threat_key for t in threats]
     return PredictedOutput(

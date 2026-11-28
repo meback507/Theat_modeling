@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **27 / 40 itemized steps complete** (all 7 Phase 0 steps + `20 / 20` Phase 1 steps; `Phase 1 Exit` next, Phases 3–5 remain outlines).
+- **Completion:** **27 / 40 itemized steps + Phase 1 Exit complete** (Phase 0 & Phase 1 100% done; Phase 2 Step 21 next, Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** Step F6 complete (`eslint` 0 errors, `tsc` clean, `26` Vitest tests passed, `3` Playwright Chromium E2E specs passed with live `axe-core` audit, `vite build` clean with zero CDN URLs; full `./ci/all` + `pip-audit` verifying monorepo parity).
+- **Latest Verified Baseline:** **Phase 1 Exit Complete** (all `12-TEST-EVAL.md` thresholds met across FastAPI + Spring Boot full-pipeline runs, beats `plain_llm.py` on evidence validity/stability/precision, all 8 Self-security checklist items verified with automated tests & reviewed self-threat model, `./ci/all` + `pip-audit` + `npm audit` clean).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
-| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Exit Pending | **20 / 20 steps done** (`Steps 6..20, F2..F6` done; next: **Phase 1 Exit**) |
-| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Not started | 7 steps + exit gate |
+| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
+| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | In progress | Next: **Step 21 (B): Structured artifact parsers** (`FR-D-1`, `FR-D-2`) |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** Step F6 complete — ready to run **Phase 1 Exit** (`12-TEST-EVAL.md` thresholds + baseline beats `plain_llm.py` + `11-BUILD-PLAN.md` Self-security checklist).
+**Current Step:** Phase 1 Complete (including Phase 1 Exit) — ready to start **Phase 2 / Step 21 (B): Structured artifact parsers** (`FR-D-1`, `FR-D-2`, `docs/spec/11-BUILD-PLAN.md`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-11-28`)
 
@@ -27,18 +27,18 @@
 
 | Milestone | Remaining Scope | Solo Engineer (Hrs) | AI-Assisted + Review (Hrs) |
 |---|---|---:|---:|
-| **Phase 1 MVP Remaining** | Phase 1 Exit (eval benchmarks + security checklist) | 6 – 10 | 1.5 – 2.5 |
+| **Phase 1 MVP Remaining** | **0 steps remaining (Phase 1 Exit complete)** | 0 | 0 |
 | **Phase 2 (Artifacts/Outputs/CI)** | Steps `21..26`, `F7`, Phase 2 Exit | 132 – 190 | 27 – 40 |
 | **Phase 2b (Vulnerability Context)** | Steps `27..31`, `F8` | 96 – 138 | 19.5 – 30 |
-| **Phases 1–2b Subtotal (Detailed)** | **13 itemized steps + 2 exit gates** | **234 – 338** | **48 – 72.5** |
+| **Phases 2–2b Subtotal (Detailed)** | **13 itemized steps + Phase 2 exit gate** | **228 – 328** | **46.5 – 70** |
 | **Phases 3–5 (Outlines)** | Cloud/AI/Adapters, IT Estate, Hardening + pentest | 240 – 370 | 50 – 79 |
-| **Grand Total (All Phases 1–5)** | **Full platform roadmap** | **474 – 708** | **98 – 151.5** |
+| **Grand Total (All Phases 2–5)** | **Remaining platform roadmap** | **468 – 698** | **96.5 – 149** |
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
 2. Pull latest `origin/dev` if switching machines (`git pull origin dev`).
-3. Execute **Phase 1 Exit** (`docs/spec/11-BUILD-PLAN.md` lines 176–241 & `docs/spec/12-TEST-EVAL.md`):
-   - Verify benchmark precision/recall/faithfulness/calibration/leakage thresholds vs `plain_llm.py` baseline and verify all Phase 1 Self-security checklist items.
+3. Start **Step 21 (B): Structured artifact parsers** (`FR-D-1`, `FR-D-2`, `docs/spec/11-BUILD-PLAN.md`, `01-SRS.md`, `08-API-SPEC.md`):
+   - Mermaid flowchart/sequence parser, draw.io XML parser, OpenAPI/AsyncAPI spec ingestion, generic structured artifact normalization, and invalid-file/entity rejection tests.
 
 ---
 
@@ -89,7 +89,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step F4 (F):** Model graph with React Flow + inspector (`S8`)
 - [x] **Step F5 (F):** Threat register + keyboard review + inspector (`S9`)
 - [x] **Step F6 (F):** Overview, coverage, reports & exports + P1 Playwright E2E (`S4`, `S10`, `S12`)
-- [ ] **Phase 1 Exit:** Eval thresholds + baseline beats `plain_llm.py` + Self-security checklist
+- [x] **Phase 1 Exit:** Eval thresholds + baseline beats `plain_llm.py` + Self-security checklist
 
 ### Phase 2: Artifacts, Environment, Diffs, Outputs, CI
 - [ ] **Step 21 (B):** Structured artifact parsers (`FR-D-1`, `FR-D-2`)
@@ -117,6 +117,12 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Phase 1 Exit — Evaluation Thresholds, `plain_llm` Baseline Comparison & Self-Security Checklist (`2026-11-28`)
+- Hardened redaction & logging via shared `tmp.core.common.redaction`, secret/PII-scrubbing `JsonFormatter(metadata_only=True)` in `tmp.core.common.logging`, `<data>` tag neutralization for template variables in `tmp.core.llm.prompts`, and secret/PII sanitization across JSON/CSV/Markdown exports in `tmp.outputs.exporters` (`DEC-0036`).
+- Fixed end-to-end rule triggering (`input.object_id_param` canonical persistence in `assembler.py`, `*_id` handler argument matching in `FastAPIAdapter`, deployment/env fact inheritance in `evaluator.py`, quote-safe Java SQL sink matching in `backend/rules/semgrep/sinks.yaml`, `DEC-0037`).
+- Added Java Spring Boot benchmark (`eval/synthetic/mini_spring_billing` + `eval/gold/mini_spring_billing`), extended `eval/runner.py` and `eval/smoke.py`, calibrated `eval/baselines/plain_llm.py`, and executed full 11-stage PostgreSQL evaluation proving all `12-TEST-EVAL.md` thresholds pass cleanly and beat `plain_llm.py` on `evidence_validity_rate`, `stability`, and `threat_precision`.
+- Produced and reviewed the platform's own self-threat model (`docs/security/self-threat-model-phase1.{json,md}`), added grant-preserving PostgreSQL `deploy/scripts/{backup.sh,restore.sh}` verified in `testcontainers`, verified all 7 prompts × all 6 prompt-injection fixtures, dynamic per-table RLS isolation, role matrix enforcement, executable build-file isolation, and `THIRD_PARTY.md` dependency audit via `test_phase1_exit_security.py`, `test_phase1_exit_eval_and_rls.py`, `./ci/all`, `pip-audit`, and `npm audit`.
 
 ### Step F6 (F) — Overview, coverage, reports & exports + P1 Playwright E2E (`2026-11-28`)
 - Implemented `frontend/src/api/outputs.ts` (`getVersionCoverage`, `createVersionExport`, `getExportStatus`) and extended `frontend/src/api/threats.ts` (`listProjectRequirements`, `patchProjectRequirement`) matching `08-API-SPEC.md` §§6–7.

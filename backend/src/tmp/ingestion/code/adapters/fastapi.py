@@ -6,6 +6,7 @@ Requirements: FR-C-5, FR-M-2.
 from __future__ import annotations
 
 import ast
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -35,6 +36,14 @@ from tmp.ingestion.code.python_ast import (
 
 _HTTP_METHODS = {"get", "post", "put", "patch", "delete", "options", "head"}
 _AUTHZ_MARKERS = ("assert_owner", "current_user.id", "require_role", "has_role", "authorize")
+_OBJ_ARG_RE = re.compile(r"^(?:[a-z0-9_]+_(?:id|uuid|pk|key)|id|uuid)$", re.IGNORECASE)
+
+
+def _has_object_id_arg(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    for arg in [*fn.args.posonlyargs, *fn.args.args, *fn.args.kwonlyargs]:
+        if _OBJ_ARG_RE.match(arg.arg):
+            return True
+    return False
 
 
 def _extract_depends_names(expr: ast.AST | None) -> list[str]:
@@ -224,7 +233,9 @@ class FastAPIAdapter:
                             stable_key=stable_key,
                             framework=self.name,
                             evidence=ev,
-                            has_object_id_param=has_object_id_param(full_path),
+                            has_object_id_param=(
+                                has_object_id_param(full_path) or _has_object_id_arg(node)
+                            ),
                             meta={
                                 "depends": merged_depends,
                                 "has_authz_guard": signals.has_authz_guard,

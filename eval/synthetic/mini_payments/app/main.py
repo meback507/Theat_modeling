@@ -1,4 +1,4 @@
-"""Synthetic FastAPI-style payments mini application for Step 5 evaluation smoke.
+"""Synthetic FastAPI-style payments mini application for Step 5 & Phase 1 evaluation.
 
 SECURITY NOTE: Intentionally vulnerable synthetic benchmark fixture used strictly for static AST
 analysis tests. Never executed, deployed, or imported at runtime.
@@ -16,6 +16,11 @@ def Depends(dependency: Any) -> Any:
     return dependency
 
 
+class _FakeDB:
+    def execute(self, query: str) -> None:
+        _ = query
+
+
 class FakeApp:
     def get(self, path: str) -> Callable[[_F], _F]:
         return lambda fn: fn
@@ -25,6 +30,7 @@ class FakeApp:
 
 
 app = FakeApp()
+db = _FakeDB()
 
 
 def require_user() -> dict[str, str]:
@@ -45,8 +51,5 @@ def submit_payment(
 ) -> dict[str, Any]:
     """Authenticated endpoint intentionally lacking object ownership check & parameterized SQL."""
     _ = user
-    sql = (
-        f"INSERT INTO payments (account_id, amount_cents) "  # noqa: S608
-        f"VALUES ('{account_id}', {amount_cents})"
-    )
-    return {"queued": True, "query_preview": sql}
+    db.execute(f"INSERT INTO payments VALUES ('{account_id}', {amount_cents})")  # noqa: S608
+    return {"queued": True}
