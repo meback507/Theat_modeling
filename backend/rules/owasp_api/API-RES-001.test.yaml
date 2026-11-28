@@ -1,0 +1,25 @@
+cases:
+  - name: unpaginated unthrottled list endpoint emits candidate
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "GET /orders", stable_key: "app.http_endpoint:GET /orders"}
+      facts:
+        - {subject: "app.http_endpoint:GET /orders", key: rate_limit.present, value: false, confidence: 0.85}
+        - {subject: "app.http_endpoint:GET /orders", key: input.pagination_limit, value: false, confidence: 0.85}
+    expect: {emitted: 1, needs_info: false}
+  - name: unthrottled list endpoint with unknown pagination emits needs_info
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "GET /orders", stable_key: "app.http_endpoint:GET /orders"}
+      facts:
+        - {subject: "app.http_endpoint:GET /orders", key: rate_limit.present, value: false, confidence: 0.85}
+        - {subject: "app.http_endpoint:GET /orders", key: input.pagination_limit, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 1, needs_info: true}
+  - name: list endpoint with pagination limit emits nothing
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "GET /orders", stable_key: "app.http_endpoint:GET /orders"}
+      facts:
+        - {subject: "app.http_endpoint:GET /orders", key: rate_limit.present, value: false, confidence: 0.85}
+        - {subject: "app.http_endpoint:GET /orders", key: input.pagination_limit, value: true, confidence: 0.95}
+    expect: {emitted: 0}

@@ -249,5 +249,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Delivers persistent, crash-safe single-use undo within PostgreSQL RLS with zero schema divergence from `03-DATA-MODEL.md` and strict endpoint parity with `08-API-SPEC.md` Section 5.
 
+## DEC-0028: Knowledge Base Seed Indexing, `api.spec_mismatch` Catalog Addition, and Declarative Rule Engine
+- **Step:** Step 15 (Knowledge base, rule engine, candidate generation)
+- **Problem:** `10-KNOWLEDGE-RULES.md` Section 1 requires importing versioned KB catalogs (`CWE`, `CAPEC`, `ATT&CK`, `ATLAS`, `OWASP Top 10 / API / LLM / ASVS`, `LINDDUN`, `NIST SP 800-53`, `CIS`, `CSA CCM`, and `mitigations`) with strict license tracking and no pasted copyrighted text; `10-KNOWLEDGE-RULES.md` Section 3 includes `API-INV-001` referencing `api.spec_mismatch`, which was emitted in Step 10 but not yet listed in `03-DATA-MODEL.md` Section 6.
+- **Options:**
+  1. Download and mirror full upstream KB XML/JSON archives or hardcode threat rules directly in Python functions.
+  2. Store curated, compact identifier-and-title KB seed manifests under `backend/kb/` (with short original summaries <= 500 chars, explicit version and license metadata validated by `tmp.core.kb.importer`, and full source attribution in `THIRD_PARTY.md`), add `api.spec_mismatch` to `03-DATA-MODEL.md` Section 6, validate all declarative YAML rules under `backend/rules/` against `backend/rules/rule.schema.json`, and execute `GRAPH-*` rules over restricted traversal helpers backed by `GraphQueryService` / in-memory equivalents.
+- **Choice:** Option 2.
+- **Reason:** Honors copyright/license rules (`FR-K-4`, `AGENTS.md`), satisfies deterministic schema-validated rule packs (`FR-K-2`, `FR-T-1`), keeps KB subpackages independent per `import-linter`, and records deterministic SHA-256 rule pack hashes into `rule_packs` and `runs.config`.
+
 
 

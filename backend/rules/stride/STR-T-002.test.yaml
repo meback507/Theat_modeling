@@ -1,0 +1,25 @@
+cases:
+  - name: sql sink with ad_hoc validation emits candidate
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "GET /search", stable_key: "app.http_endpoint:GET /search"}
+      facts:
+        - {subject: "app.http_endpoint:GET /search", key: input.reaches_sink, value: [{sink_type: sql}], confidence: 0.85}
+        - {subject: "app.http_endpoint:GET /search", key: input.validation, value: ad_hoc, confidence: 0.8}
+    expect: {emitted: 1, needs_info: false}
+  - name: sql sink with unknown input validation emits needs_info
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "GET /search", stable_key: "app.http_endpoint:GET /search"}
+      facts:
+        - {subject: "app.http_endpoint:GET /search", key: input.reaches_sink, value: [{sink_type: sql}], confidence: 0.85}
+        - {subject: "app.http_endpoint:GET /search", key: input.validation, value: {unknown: true}, status: unknown, confidence: 0.35}
+    expect: {emitted: 1, needs_info: true}
+  - name: sql sink with schema validation emits nothing
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "GET /search", stable_key: "app.http_endpoint:GET /search"}
+      facts:
+        - {subject: "app.http_endpoint:GET /search", key: input.reaches_sink, value: [{sink_type: sql}], confidence: 0.85}
+        - {subject: "app.http_endpoint:GET /search", key: input.validation, value: schema, confidence: 0.95}
+    expect: {emitted: 0}

@@ -1,0 +1,28 @@
+cases:
+  - name: unknown object level authz check emits needs-info candidate
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "GET /orders/{id}", stable_key: "app.http_endpoint:GET /orders/{id}"}
+      facts:
+        - {subject: "app.http_endpoint:GET /orders/{id}", key: deploy.exposure, value: internet, confidence: 0.9}
+        - {subject: "app.http_endpoint:GET /orders/{id}", key: input.object_id_param, value: true, confidence: 0.9}
+        - {subject: "app.http_endpoint:GET /orders/{id}", key: authz.object_level_check, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 1, needs_info: true}
+  - name: missing authz.object_level_check absent on object endpoint emits candidate
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "GET /orders/{id}", stable_key: "app.http_endpoint:GET /orders/{id}"}
+      facts:
+        - {subject: "app.http_endpoint:GET /orders/{id}", key: deploy.exposure, value: internet, confidence: 0.9}
+        - {subject: "app.http_endpoint:GET /orders/{id}", key: input.object_id_param, value: true, confidence: 0.9}
+        - {subject: "app.http_endpoint:GET /orders/{id}", key: authz.object_level_check, value: false, confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: confirmed authz check present emits nothing
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "GET /orders/{id}", stable_key: "app.http_endpoint:GET /orders/{id}"}
+      facts:
+        - {subject: "app.http_endpoint:GET /orders/{id}", key: deploy.exposure, value: internet, confidence: 0.9}
+        - {subject: "app.http_endpoint:GET /orders/{id}", key: input.object_id_param, value: true, confidence: 0.9}
+        - {subject: "app.http_endpoint:GET /orders/{id}", key: authz.object_level_check, value: true, confidence: 0.95}
+    expect: {emitted: 0}

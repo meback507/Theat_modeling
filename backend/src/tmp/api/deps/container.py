@@ -11,6 +11,7 @@ from typing import Any
 from tmp.core.common.config import AppSettings, load_settings, resolve_secret_key
 from tmp.core.common.db import create_db_engine, create_session_factory
 from tmp.core.common.storage import ArtifactStore, FilesystemArtifactStore
+from tmp.core.kb.service import KBQueryService
 from tmp.core.model.auth import FixedWindowRateLimiter, SessionRevocationStore
 from tmp.core.model.auth_service import (
     AuditService,
@@ -42,6 +43,7 @@ class AppRuntime:
     project_service: ProjectService
     run_service: RunService
     gate_service: GateService
+    kb_service: KBQueryService
 
 
 def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
@@ -71,6 +73,7 @@ def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
         settings=cfg,
         dispatcher_provider=run_service.get_dispatcher,
     )
+    kb_service = KBQueryService(session_factory=session_factory)
     return AppRuntime(
         settings=cfg,
         engine=engine,
@@ -95,4 +98,5 @@ def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
         ),
         run_service=run_service,
         gate_service=gate_service,
+        kb_service=kb_service,
     )

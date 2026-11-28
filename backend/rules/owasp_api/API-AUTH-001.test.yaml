@@ -1,0 +1,22 @@
+cases:
+  - name: login endpoint without rate limit emits candidate
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "POST /auth/login", stable_key: "app.http_endpoint:POST /auth/login"}
+      facts:
+        - {subject: "app.http_endpoint:POST /auth/login", key: rate_limit.present, value: false, confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: login endpoint unknown rate limit emits needs_info
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "POST /auth/login", stable_key: "app.http_endpoint:POST /auth/login"}
+      facts:
+        - {subject: "app.http_endpoint:POST /auth/login", key: rate_limit.present, value: {unknown: true}, status: unknown, confidence: 0.35}
+    expect: {emitted: 1, needs_info: true}
+  - name: login endpoint rate limited emits nothing
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "POST /auth/login", stable_key: "app.http_endpoint:POST /auth/login"}
+      facts:
+        - {subject: "app.http_endpoint:POST /auth/login", key: rate_limit.present, value: true, confidence: 0.95}
+    expect: {emitted: 0}

@@ -1,0 +1,28 @@
+id: STR-T-001
+version: 1
+pack: stride
+title: Sensitive data flow lacks confirmed transport encryption
+layer: data
+applies_to:
+  edge_type: data_flow
+  where:
+    - fact: data.classes
+      contains_any: [pii, financial, health, credentials, secrets]
+requires_facts:
+  - transport.encrypted
+condition:
+  all:
+    - fact: transport.encrypted
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: high
+weakness_class: cleartext_transmission
+attack_vector: network_interception_tampering
+tags:
+  - {scheme: STRIDE, code: T}
+  - {scheme: STRIDE, code: I}
+  - {scheme: CWE, code: "319"}
+scenario_template: >
+  Sensitive traffic along {target.name} may be intercepted or modified in transit without verified TLS.
+mitigation_refs: [MIT-TLS, ASVS-9.1, NIST-SC-8]
+test_hints: [tls_enforced_on_flow]

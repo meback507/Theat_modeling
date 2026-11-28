@@ -1,0 +1,31 @@
+id: API-BOLA-001
+version: 1
+pack: owasp_api
+title: Object-level authorization may be missing on endpoint that takes an object id
+layer: identity_access
+applies_to:
+  node_type: entry_point
+  where:
+    - fact: deploy.exposure
+      in: [internet, partner]
+    - fact: input.object_id_param
+      equals: true
+requires_facts:
+  - authz.object_level_check
+condition:
+  all:
+    - fact: authz.object_level_check
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: high
+weakness_class: broken_object_level_authorization
+attack_vector: parameter_tampering
+tags:
+  - {scheme: OWASP-API, code: API1}
+  - {scheme: CWE, code: "639"}
+  - {scheme: STRIDE, code: I}
+  - {scheme: STRIDE, code: E}
+scenario_template: >
+  An authenticated user changes the object identifier in {target.name} to another user's value and receives or modifies data they do not own.
+mitigation_refs: [MIT-AUTHZ-OBJ, ASVS-4.2.1, NIST-AC-3]
+test_hints: [authorization_test_other_user_object]

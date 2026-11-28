@@ -1,0 +1,24 @@
+id: SUP-001
+version: 1
+pack: supply_chain
+title: Software dependencies are not strictly pinned to immutable versions or hashes
+layer: supply_chain
+applies_to:
+  node_type: component
+requires_facts:
+  - deps.pinned
+condition:
+  all:
+    - fact: deps.pinned
+      is: false
+unknown_handling: skip
+severity_hint: medium
+weakness_class: unpinned_dependencies
+attack_vector: upstream_package_substitution
+tags:
+  - {scheme: CWE, code: "1357"}
+  - {scheme: STRIDE, code: T}
+scenario_template: >
+  Unpinned third-party dependencies in {target.name} allow floating resolution of modified or malicious upstream package releases.
+mitigation_refs: [MIT-PIN-DEPS, ASVS-14.2, NIST-SA-12]
+test_hints: [lockfile_hashes_verified_in_ci]

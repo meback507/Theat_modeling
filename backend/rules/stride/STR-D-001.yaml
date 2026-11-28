@@ -1,0 +1,27 @@
+id: STR-D-001
+version: 1
+pack: stride
+title: Internet-facing entry point lacks verified rate limiting
+layer: operations
+applies_to:
+  node_type: entry_point
+  where:
+    - fact: deploy.exposure
+      in: [internet, partner]
+requires_facts:
+  - rate_limit.present
+condition:
+  all:
+    - fact: rate_limit.present
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: medium
+weakness_class: missing_rate_limiting
+attack_vector: request_flood_exhaustion
+tags:
+  - {scheme: STRIDE, code: D}
+  - {scheme: CWE, code: "770"}
+scenario_template: >
+  Unthrottled traffic to internet-facing {target.name} enables automated brute force or service exhaustion.
+mitigation_refs: [MIT-RATE-LIMIT, ASVS-2.2, NIST-SC-5]
+test_hints: [burst_requests_return_429]

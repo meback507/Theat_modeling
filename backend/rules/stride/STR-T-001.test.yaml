@@ -1,0 +1,34 @@
+cases:
+  - name: sensitive flow unencrypted emits candidate
+    graph:
+      nodes:
+        - {type: component, name: api, stable_key: "component:api"}
+        - {type: datastore, name: db, stable_key: "datastore:db"}
+      edges:
+        - {type: data_flow, src: "component:api", dst: "datastore:db", stable_key: "data_flow:component:api->datastore:db"}
+      facts:
+        - {subject_kind: edge, subject: "data_flow:component:api->datastore:db", key: data.classes, value: [pii], confidence: 0.9}
+        - {subject_kind: edge, subject: "data_flow:component:api->datastore:db", key: transport.encrypted, value: false, confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: sensitive flow unknown encryption emits needs_info
+    graph:
+      nodes:
+        - {type: component, name: api, stable_key: "component:api"}
+        - {type: datastore, name: db, stable_key: "datastore:db"}
+      edges:
+        - {type: data_flow, src: "component:api", dst: "datastore:db", stable_key: "data_flow:component:api->datastore:db"}
+      facts:
+        - {subject_kind: edge, subject: "data_flow:component:api->datastore:db", key: data.classes, value: [financial], confidence: 0.85}
+        - {subject_kind: edge, subject: "data_flow:component:api->datastore:db", key: transport.encrypted, value: {unknown: true}, status: unknown, confidence: 0.4}
+    expect: {emitted: 1, needs_info: true}
+  - name: sensitive flow encrypted emits nothing
+    graph:
+      nodes:
+        - {type: component, name: api, stable_key: "component:api"}
+        - {type: datastore, name: db, stable_key: "datastore:db"}
+      edges:
+        - {type: data_flow, src: "component:api", dst: "datastore:db", stable_key: "data_flow:component:api->datastore:db"}
+      facts:
+        - {subject_kind: edge, subject: "data_flow:component:api->datastore:db", key: data.classes, value: [pii], confidence: 0.9}
+        - {subject_kind: edge, subject: "data_flow:component:api->datastore:db", key: transport.encrypted, value: true, confidence: 0.95}
+    expect: {emitted: 0}

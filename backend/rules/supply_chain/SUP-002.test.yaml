@@ -1,0 +1,22 @@
+cases:
+  - name: unprotected pipeline emits candidate
+    graph:
+      nodes:
+        - {type: env_item, name: github-actions-ci, stable_key: "env_item:github-actions-ci"}
+      facts:
+        - {subject: "env_item:github-actions-ci", key: build.pipeline_protected, value: false, confidence: 0.85}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown pipeline protection emits needs_info
+    graph:
+      nodes:
+        - {type: env_item, name: github-actions-ci, stable_key: "env_item:github-actions-ci"}
+      facts:
+        - {subject: "env_item:github-actions-ci", key: build.pipeline_protected, value: {unknown: true}, status: unknown, confidence: 0.4}
+    expect: {emitted: 1, needs_info: true}
+  - name: protected pipeline emits nothing
+    graph:
+      nodes:
+        - {type: env_item, name: github-actions-ci, stable_key: "env_item:github-actions-ci"}
+      facts:
+        - {subject: "env_item:github-actions-ci", key: build.pipeline_protected, value: true, confidence: 0.95}
+    expect: {emitted: 0}

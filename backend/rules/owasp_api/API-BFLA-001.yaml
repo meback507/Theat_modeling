@@ -1,0 +1,27 @@
+id: API-BFLA-001
+version: 1
+pack: owasp_api
+title: Privileged API function lacks verified function-level authorization
+layer: identity_access
+applies_to:
+  node_type: entry_point
+  where:
+    - name_matches: "(?i)(admin|manage|role|settings|audit|export|delete)"
+requires_facts:
+  - authz.function_level_check
+condition:
+  all:
+    - fact: authz.function_level_check
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: high
+weakness_class: broken_function_level_authorization
+attack_vector: vertical_privilege_escalation
+tags:
+  - {scheme: OWASP-API, code: API5}
+  - {scheme: CWE, code: "285"}
+  - {scheme: STRIDE, code: E}
+scenario_template: >
+  Unprivileged API callers invoke administrative action {target.name} when function-level role enforcement is absent or unverified.
+mitigation_refs: [MIT-AUTHZ-FUNC, ASVS-4.1, NIST-AC-6]
+test_hints: [privileged_route_enforces_role_matrix]

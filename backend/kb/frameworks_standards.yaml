@@ -1,0 +1,196 @@
+bundles:
+  - source:
+      id: owasp_top10
+      name: OWASP Top 10
+      version: "2021"
+      license: "CC-BY-SA-4.0 (codes and short titles only)"
+    items:
+      - code: A01
+        title: Broken Access Control
+        body: {summary: "Bypassing ownership or role boundaries."}
+      - code: A02
+        title: Cryptographic Failures
+        body: {summary: "Missing encryption at rest or in transit."}
+      - code: A03
+        title: Injection
+        body: {summary: "Untrusted input reaching query or command interpreters."}
+      - code: A05
+        title: Security Misconfiguration
+        body: {summary: "Unsafe defaults, verbose errors, or privileged containers."}
+    mappings: []
+
+  - source:
+      id: owasp_api
+      name: OWASP API Security Top 10
+      version: "2023"
+      license: "CC-BY-SA-4.0 (codes and short titles only)"
+    items:
+      - code: API1
+        title: Broken Object Level Authorization
+        body: {summary: "APIs failing to verify object ownership per ID parameter."}
+      - code: API2
+        title: Broken Authentication
+        body: {summary: "Weak or unthrottled authentication flows."}
+      - code: API3
+        title: Broken Object Property Level Authorization
+        body: {summary: "Excessive property exposure in API serialization."}
+      - code: API4
+        title: Unrestricted Resource Consumption
+        body: {summary: "Missing rate limits or pagination bounds on API calls."}
+      - code: API5
+        title: Broken Function Level Authorization
+        body: {summary: "Privileged routes lacking role enforcement."}
+      - code: API7
+        title: Server Side Request Forgery
+        body: {summary: "API endpoints fetching user-supplied URLs unvalidated."}
+      - code: API8
+        title: Security Misconfiguration
+        body: {summary: "Unsafe runtime settings or missing HTTP security headers."}
+      - code: API9
+        title: Improper Inventory Management
+        body: {summary: "Undocumented or shadow endpoints drifting from API specs."}
+    mappings: []
+
+  - source:
+      id: owasp_llm
+      name: OWASP Top 10 for LLM Applications
+      version: "2025"
+      license: "CC-BY-SA-4.0 (codes and short titles only)"
+    items:
+      - code: LLM01
+        title: Prompt Injection
+        body: {summary: "Untrusted inputs alter model instructions or behavior."}
+      - code: LLM02
+        title: Sensitive Information Disclosure
+        body: {summary: "Unfiltered model output leaking protected context."}
+    mappings: []
+
+  - source:
+      id: owasp_asvs
+      name: OWASP ASVS
+      version: "4.0.3"
+      license: "CC-BY-SA-4.0 (control IDs and short titles only)"
+    items:
+      - code: ASVS-2.2
+        title: General Authenticator Security and Throttling
+        body: {summary: "Anti-automation and rate limits on auth endpoints."}
+      - code: ASVS-2.10
+        title: Service Authentication Secret Storage
+        body: {summary: "Store service secrets outside code repositories."}
+      - code: ASVS-4.1
+        title: General Access Control Design
+        body: {summary: "Deny-by-default function access enforcement."}
+      - code: ASVS-4.2.1
+        title: Operation Level Object Access Control
+        body: {summary: "Verify caller authorization on every object reference."}
+      - code: ASVS-5.3
+        title: Output Encoding and Injection Prevention
+        body: {summary: "Use parameterized queries and strict input validation."}
+      - code: ASVS-6.1
+        title: Data Classification and At-Rest Protection
+        body: {summary: "Encrypt sensitive stored data with managed keys."}
+      - code: ASVS-7.1
+        title: Log Content and Integrity
+        body: {summary: "Record security-relevant events safely."}
+      - code: ASVS-9.1
+        title: Client Communications Security
+        body: {summary: "Require TLS across network trust boundaries."}
+      - code: ASVS-14.2
+        title: Dependency Management
+        body: {summary: "Pin and verify third-party components."}
+    mappings: []
+
+  - source:
+      id: linddun
+      name: LINDDUN Privacy Threat Framework
+      version: "2.0"
+      license: "CC-BY-4.0 (codes and short titles only)"
+    items:
+      - code: LINDDUN-Ndo
+        title: Non-compliance / Excess Data Retention
+        body: {summary: "Personal data retained without an enforced lifecycle policy."}
+      - code: LINDDUN-D
+        title: Disclosure of Information
+        body: {summary: "Unauthorized exposure of personal data."}
+    mappings: []
+
+  - source:
+      id: nist_800_53
+      name: NIST SP 800-53 Controls
+      version: "Rev 5.1.1"
+      license: "NIST Public Domain (control IDs and short titles only)"
+    items:
+      - code: NIST-AC-3
+        title: Access Enforcement
+        body: {summary: "Enforce approved authorizations for logical access."}
+      - code: NIST-AC-6
+        title: Least Privilege
+        body: {summary: "Restrict execution and admin privileges to minimum needed."}
+      - code: NIST-AU-2
+        title: Event Logging
+        body: {summary: "Define and record auditable security events."}
+      - code: NIST-CP-9
+        title: System Backup
+        body: {summary: "Maintain isolated and periodically tested backups."}
+      - code: NIST-IA-2
+        title: Identification and Authentication
+        body: {summary: "Authenticate organizational users and enforce MFA where required."}
+      - code: NIST-IA-5
+        title: Authenticator Management
+        body: {summary: "Manage credentials and secrets via approved vaults."}
+      - code: NIST-SA-10
+        title: Developer Configuration Management
+        body: {summary: "Protect build and release pipelines against tampering."}
+      - code: NIST-SA-12
+        title: Supply Chain Protection
+        body: {summary: "Verify provenance and pinning of third-party dependencies."}
+      - code: NIST-SC-5
+        title: Denial-of-Service Protection
+        body: {summary: "Apply throttling and bounds against resource exhaustion."}
+      - code: NIST-SC-7
+        title: Boundary Protection
+        body: {summary: "Segment networks at trust boundaries."}
+      - code: NIST-SC-8
+        title: Transmission Confidentiality and Integrity
+        body: {summary: "Protect boundary traffic with TLS encryption."}
+      - code: NIST-SC-28
+        title: Protection of Information at Rest
+        body: {summary: "Encrypt sensitive stored data at rest."}
+      - code: NIST-SI-10
+        title: Information Input Validation
+        body: {summary: "Validate input syntax and semantics prior to processing."}
+    mappings: []
+
+  - source:
+      id: cis_controls
+      name: CIS Critical Security Controls
+      version: "8.1"
+      license: "CIS Terms (safeguard IDs and short titles only)"
+    items:
+      - code: CIS-5
+        title: Account Management
+        body: {summary: "Govern accounts and constrain privileged permissions."}
+      - code: CIS-11
+        title: Data Recovery
+        body: {summary: "Automate isolated backups and verify restore integrity."}
+      - code: CIS-12
+        title: Network Infrastructure Management
+        body: {summary: "Enforce segmented network zones across workloads."}
+      - code: CIS-16
+        title: Application Software Security
+        body: {summary: "Protect build pipelines and dependency integrity."}
+    mappings: []
+
+  - source:
+      id: csa_ccm
+      name: CSA Cloud Controls Matrix
+      version: "4.0"
+      license: "CC-BY-4.0 (control IDs and short titles only)"
+    items:
+      - code: CCM-IAM-02
+        title: Strong Identity and Access Governance
+        body: {summary: "Govern cloud runtime identities with least privilege."}
+      - code: CCM-IVS-06
+        title: Network Segmentation
+        body: {summary: "Isolate cloud tiers across security zones."}
+    mappings: []

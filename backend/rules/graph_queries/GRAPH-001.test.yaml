@@ -1,0 +1,40 @@
+cases:
+  - name: path from internet via unauthenticated endpoint to pii db emits candidate
+    graph:
+      nodes:
+        - {type: trust_boundary, name: Internet, stable_key: "trust_boundary:internet"}
+        - {type: app.http_endpoint, name: "GET /dump", stable_key: "app.http_endpoint:GET /dump"}
+        - {type: datastore, name: pii_db, stable_key: "datastore:pii_db"}
+      edges:
+        - {type: data_flow, src: "trust_boundary:internet", dst: "app.http_endpoint:GET /dump"}
+        - {type: data_flow, src: "app.http_endpoint:GET /dump", dst: "datastore:pii_db"}
+      facts:
+        - {subject: "app.http_endpoint:GET /dump", key: authn.required, value: false, confidence: 0.9}
+        - {subject: "datastore:pii_db", key: data.classes, value: [pii], confidence: 0.95}
+    expect: {emitted: 1, needs_info: false}
+  - name: path with unknown authn emits needs_info candidate
+    graph:
+      nodes:
+        - {type: trust_boundary, name: Internet, stable_key: "trust_boundary:internet"}
+        - {type: app.http_endpoint, name: "GET /dump", stable_key: "app.http_endpoint:GET /dump"}
+        - {type: datastore, name: pii_db, stable_key: "datastore:pii_db"}
+      edges:
+        - {type: data_flow, src: "trust_boundary:internet", dst: "app.http_endpoint:GET /dump"}
+        - {type: data_flow, src: "app.http_endpoint:GET /dump", dst: "datastore:pii_db"}
+      facts:
+        - {subject: "app.http_endpoint:GET /dump", key: authn.required, value: {unknown: true}, status: unknown, confidence: 0.35}
+        - {subject: "datastore:pii_db", key: data.classes, value: [pii], confidence: 0.95}
+    expect: {emitted: 1, needs_info: true}
+  - name: authenticated path to pii db emits nothing
+    graph:
+      nodes:
+        - {type: trust_boundary, name: Internet, stable_key: "trust_boundary:internet"}
+        - {type: app.http_endpoint, name: "GET /dump", stable_key: "app.http_endpoint:GET /dump"}
+        - {type: datastore, name: pii_db, stable_key: "datastore:pii_db"}
+      edges:
+        - {type: data_flow, src: "trust_boundary:internet", dst: "app.http_endpoint:GET /dump"}
+        - {type: data_flow, src: "app.http_endpoint:GET /dump", dst: "datastore:pii_db"}
+      facts:
+        - {subject: "app.http_endpoint:GET /dump", key: authn.required, value: true, confidence: 0.95}
+        - {subject: "datastore:pii_db", key: data.classes, value: [pii], confidence: 0.95}
+    expect: {emitted: 0}

@@ -1,0 +1,82 @@
+bundles:
+  - source:
+      id: mitigations
+      name: Threat Modeling Platform Mitigation Library
+      version: "1.0.0"
+      license: "Apache-2.0 (Project-authored control library)"
+    items:
+      - code: MIT-AUTHZ-OBJ
+        title: Enforce server-side object-level authorization on every request
+        body: {summary: "Check caller ownership before reading or mutating any object ID."}
+      - code: MIT-AUTHZ-FUNC
+        title: Enforce function-level authorization with deny by default
+        body: {summary: "Require role or permission checks on privileged handlers."}
+      - code: MIT-AUTHN-STRONG
+        title: Strong authentication, MFA for privileged roles
+        body: {summary: "Require verified session, JWT, or mTLS authentication on endpoints."}
+      - code: MIT-RATE-LIMIT
+        title: Rate limiting and lockout on authentication and costly endpoints
+        body: {summary: "Apply throttling and pagination caps on public/auth routes."}
+      - code: MIT-INPUT-PARAM
+        title: Parameterized queries and validated input schemas
+        body: {summary: "Use strict schemas and bind parameters before sink execution."}
+      - code: MIT-TLS
+        title: TLS for all flows crossing a boundary
+        body: {summary: "Enforce authenticated TLS across all boundary-crossing traffic."}
+      - code: MIT-ENC-REST
+        title: Encrypt sensitive data at rest with managed keys
+        body: {summary: "Enable KMS-backed at-rest encryption on sensitive datastores."}
+      - code: MIT-SECRETS
+        title: Secrets in a vault or KMS, none in code or images
+        body: {summary: "Remove hardcoded secrets and manage credentials in a vault/KMS."}
+      - code: MIT-AUDIT-LOG
+        title: Audit logging of security events with integrity protection
+        body: {summary: "Emit immutable audit logs for critical security actions."}
+      - code: MIT-SEGMENT
+        title: Network segmentation and least-privilege network policy
+        body: {summary: "Restrict East-West and datastore access via network policies."}
+      - code: MIT-LEAST-PRIV
+        title: Least-privilege runtime identities
+        body: {summary: "Eliminate root execution and wildcard cloud IAM roles."}
+      - code: MIT-PIN-DEPS
+        title: Pin and verify dependencies, scan for vulnerabilities
+        body: {summary: "Lock dependency versions and verify hashes during build."}
+      - code: MIT-PIPELINE
+        title: Protect build and deploy pipeline, signed artifacts
+        body: {summary: "Enforce protected branches, CI checks, and artifact signing."}
+      - code: MIT-BACKUP
+        title: Isolated, tested backups
+        body: {summary: "Maintain isolated backups and verify periodic restore tests."}
+      - code: MIT-LLM-GUARD
+        title: Treat model input as untrusted, constrain tool use, filter output
+        body: {summary: "Isolate prompt data, restrict tools, and validate model outputs."}
+    mappings:
+      - {from_source: mitigations, from_code: MIT-AUTHZ-OBJ, to_source: owasp_asvs, to_code: ASVS-4.2.1, kind: implements}
+      - {from_source: mitigations, from_code: MIT-AUTHZ-OBJ, to_source: nist_800_53, to_code: NIST-AC-3, kind: implements}
+      - {from_source: mitigations, from_code: MIT-AUTHZ-FUNC, to_source: owasp_asvs, to_code: ASVS-4.1, kind: implements}
+      - {from_source: mitigations, from_code: MIT-AUTHZ-FUNC, to_source: nist_800_53, to_code: NIST-AC-6, kind: implements}
+      - {from_source: mitigations, from_code: MIT-AUTHN-STRONG, to_source: nist_800_53, to_code: NIST-IA-2, kind: implements}
+      - {from_source: mitigations, from_code: MIT-RATE-LIMIT, to_source: owasp_asvs, to_code: ASVS-2.2, kind: implements}
+      - {from_source: mitigations, from_code: MIT-RATE-LIMIT, to_source: nist_800_53, to_code: NIST-SC-5, kind: implements}
+      - {from_source: mitigations, from_code: MIT-INPUT-PARAM, to_source: owasp_asvs, to_code: ASVS-5.3, kind: implements}
+      - {from_source: mitigations, from_code: MIT-INPUT-PARAM, to_source: nist_800_53, to_code: NIST-SI-10, kind: implements}
+      - {from_source: mitigations, from_code: MIT-TLS, to_source: owasp_asvs, to_code: ASVS-9.1, kind: implements}
+      - {from_source: mitigations, from_code: MIT-TLS, to_source: nist_800_53, to_code: NIST-SC-8, kind: implements}
+      - {from_source: mitigations, from_code: MIT-ENC-REST, to_source: owasp_asvs, to_code: ASVS-6.1, kind: implements}
+      - {from_source: mitigations, from_code: MIT-ENC-REST, to_source: nist_800_53, to_code: NIST-SC-28, kind: implements}
+      - {from_source: mitigations, from_code: MIT-SECRETS, to_source: owasp_asvs, to_code: ASVS-2.10, kind: implements}
+      - {from_source: mitigations, from_code: MIT-SECRETS, to_source: nist_800_53, to_code: NIST-IA-5, kind: implements}
+      - {from_source: mitigations, from_code: MIT-AUDIT-LOG, to_source: owasp_asvs, to_code: ASVS-7.1, kind: implements}
+      - {from_source: mitigations, from_code: MIT-AUDIT-LOG, to_source: nist_800_53, to_code: NIST-AU-2, kind: implements}
+      - {from_source: mitigations, from_code: MIT-SEGMENT, to_source: nist_800_53, to_code: NIST-SC-7, kind: implements}
+      - {from_source: mitigations, from_code: MIT-SEGMENT, to_source: cis_controls, to_code: CIS-12, kind: implements}
+      - {from_source: mitigations, from_code: MIT-LEAST-PRIV, to_source: nist_800_53, to_code: NIST-AC-6, kind: implements}
+      - {from_source: mitigations, from_code: MIT-LEAST-PRIV, to_source: cis_controls, to_code: CIS-5, kind: implements}
+      - {from_source: mitigations, from_code: MIT-PIN-DEPS, to_source: owasp_asvs, to_code: ASVS-14.2, kind: implements}
+      - {from_source: mitigations, from_code: MIT-PIN-DEPS, to_source: nist_800_53, to_code: NIST-SA-12, kind: implements}
+      - {from_source: mitigations, from_code: MIT-PIPELINE, to_source: nist_800_53, to_code: NIST-SA-10, kind: implements}
+      - {from_source: mitigations, from_code: MIT-PIPELINE, to_source: cis_controls, to_code: CIS-16, kind: implements}
+      - {from_source: mitigations, from_code: MIT-BACKUP, to_source: nist_800_53, to_code: NIST-CP-9, kind: implements}
+      - {from_source: mitigations, from_code: MIT-BACKUP, to_source: cis_controls, to_code: CIS-11, kind: implements}
+      - {from_source: mitigations, from_code: MIT-LLM-GUARD, to_source: owasp_llm, to_code: LLM01, kind: mitigates}
+      - {from_source: mitigations, from_code: MIT-LLM-GUARD, to_source: owasp_llm, to_code: LLM02, kind: mitigates}

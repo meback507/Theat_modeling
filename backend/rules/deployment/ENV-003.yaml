@@ -1,0 +1,24 @@
+id: ENV-003
+version: 1
+pack: deployment
+title: Network segmentation missing or unverified for deployment workload
+layer: deployment_env
+applies_to:
+  node_type: env_item
+requires_facts:
+  - deploy.network_segmented
+condition:
+  all:
+    - fact: deploy.network_segmented
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: medium
+weakness_class: flat_network_exposure
+attack_vector: lateral_movement_unsegmented_network
+tags:
+  - {scheme: STRIDE, code: E}
+  - {scheme: NIST, code: NIST-SC-7}
+scenario_template: >
+  Absence of verified network policies or subnet isolation around {target.name} permits unrestricted lateral traffic across tiers.
+mitigation_refs: [MIT-SEGMENT, NIST-SC-7, CIS-12]
+test_hints: [network_policy_blocks_unexpected_east_west_traffic]

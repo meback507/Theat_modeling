@@ -1,0 +1,24 @@
+id: ENV-002
+version: 1
+pack: deployment
+title: Runtime secrets stored in plaintext files, env vars, or unmanaged stores
+layer: deployment_env
+applies_to:
+  node_type: env_item
+requires_facts:
+  - secrets.store
+condition:
+  all:
+    - fact: secrets.store
+      in: [env, file, none]
+unknown_handling: skip
+severity_hint: high
+weakness_class: insecure_secret_storage
+attack_vector: plaintext_secret_disclosure
+tags:
+  - {scheme: CWE, code: "522"}
+  - {scheme: STRIDE, code: I}
+scenario_template: >
+  Environment artifact {target.name} supplies secrets via plaintext files or environment variables instead of an encrypted vault or KMS.
+mitigation_refs: [MIT-SECRETS, ASVS-2.10, NIST-IA-5]
+test_hints: [secrets_fetched_from_vault_or_kms]

@@ -1,0 +1,25 @@
+cases:
+  - name: pii datastore without retention emits candidate
+    graph:
+      nodes:
+        - {type: datastore, name: profiles_db, stable_key: "datastore:profiles_db"}
+      facts:
+        - {subject: "datastore:profiles_db", key: data.classes, value: [pii], confidence: 0.95}
+        - {subject: "datastore:profiles_db", key: data.retention_defined, value: false, confidence: 0.85}
+    expect: {emitted: 1, needs_info: false}
+  - name: pii datastore unknown retention emits needs_info
+    graph:
+      nodes:
+        - {type: datastore, name: profiles_db, stable_key: "datastore:profiles_db"}
+      facts:
+        - {subject: "datastore:profiles_db", key: data.classes, value: [pii], confidence: 0.95}
+        - {subject: "datastore:profiles_db", key: data.retention_defined, value: {unknown: true}, status: unknown, confidence: 0.35}
+    expect: {emitted: 1, needs_info: true}
+  - name: pii datastore with retention defined emits nothing
+    graph:
+      nodes:
+        - {type: datastore, name: profiles_db, stable_key: "datastore:profiles_db"}
+      facts:
+        - {subject: "datastore:profiles_db", key: data.classes, value: [pii], confidence: 0.95}
+        - {subject: "datastore:profiles_db", key: data.retention_defined, value: true, confidence: 0.95}
+    expect: {emitted: 0}

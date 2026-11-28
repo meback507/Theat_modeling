@@ -1,0 +1,26 @@
+id: SUP-002
+version: 1
+pack: supply_chain
+title: CI/CD build and deployment pipeline protection missing or unverified
+layer: supply_chain
+applies_to:
+  node_type: env_item
+  where:
+    - name_matches: "(?i)(ci|cd|pipeline|github|gitlab|jenkins|build|workflow)"
+requires_facts:
+  - build.pipeline_protected
+condition:
+  all:
+    - fact: build.pipeline_protected
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: high
+weakness_class: unprotected_build_pipeline
+attack_vector: ci_pipeline_tampering
+tags:
+  - {scheme: CAPEC, code: CAPEC-438}
+  - {scheme: STRIDE, code: T}
+scenario_template: >
+  Pipeline {target.name} lacks confirmed branch protection, approval gates, or signed artifact provenance, risking supply-chain tampering.
+mitigation_refs: [MIT-PIPELINE, NIST-SA-10, CIS-16]
+test_hints: [protected_branch_and_signed_build_enforced]

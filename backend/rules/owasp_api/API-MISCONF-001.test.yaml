@@ -1,0 +1,25 @@
+cases:
+  - name: component running as root emits candidate
+    graph:
+      nodes:
+        - {type: component, name: application, stable_key: "component:application"}
+      facts:
+        - {subject: "component:application", key: deploy.runs_as_root, value: true, confidence: 0.9}
+        - {subject: "component:application", key: http.security_headers, value: {csp: true, hsts: true}, confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown misconfig facts skip safely
+    graph:
+      nodes:
+        - {type: component, name: application, stable_key: "component:application"}
+      facts:
+        - {subject: "component:application", key: deploy.runs_as_root, value: {unknown: true}, status: unknown, confidence: 0.3}
+        - {subject: "component:application", key: http.security_headers, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 0}
+  - name: non-root with hardened headers emits nothing
+    graph:
+      nodes:
+        - {type: component, name: application, stable_key: "component:application"}
+      facts:
+        - {subject: "component:application", key: deploy.runs_as_root, value: false, confidence: 0.95}
+        - {subject: "component:application", key: http.security_headers, value: {csp: true, hsts: true}, confidence: 0.95}
+    expect: {emitted: 0}

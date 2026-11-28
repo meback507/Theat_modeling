@@ -1,0 +1,24 @@
+id: STR-S-002
+version: 1
+pack: stride
+title: Hardcoded credentials or secrets detected in component or store config
+layer: supply_chain
+applies_to:
+  node_type: [component, datastore, env_item]
+requires_facts:
+  - secrets.hardcoded
+condition:
+  all:
+    - fact: secrets.hardcoded
+      non_empty: true
+unknown_handling: skip
+severity_hint: critical
+weakness_class: hardcoded_credentials
+attack_vector: credential_extraction
+tags:
+  - {scheme: STRIDE, code: S}
+  - {scheme: CWE, code: "798"}
+scenario_template: >
+  Static secret values embedded in {target.name} enable unauthorized service impersonation if exposed.
+mitigation_refs: [MIT-SECRETS, ASVS-2.10, NIST-IA-5]
+test_hints: [secret_scan_zero_hardcoded_tokens]

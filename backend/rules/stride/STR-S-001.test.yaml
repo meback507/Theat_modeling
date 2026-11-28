@@ -1,0 +1,25 @@
+cases:
+  - name: exposed entry point without authn emits candidate
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "POST /pay", stable_key: "app.http_endpoint:POST /pay"}
+      facts:
+        - {subject: "app.http_endpoint:POST /pay", key: deploy.exposure, value: internet, status: confirmed, confidence: 0.9}
+        - {subject: "app.http_endpoint:POST /pay", key: authn.required, value: false, status: confirmed, confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: exposed entry point with unknown authn emits needs_info
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "POST /pay", stable_key: "app.http_endpoint:POST /pay"}
+      facts:
+        - {subject: "app.http_endpoint:POST /pay", key: deploy.exposure, value: internet, status: confirmed, confidence: 0.9}
+        - {subject: "app.http_endpoint:POST /pay", key: authn.required, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 1, needs_info: true}
+  - name: exposed entry point with confirmed authn emits nothing
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "POST /pay", stable_key: "app.http_endpoint:POST /pay"}
+      facts:
+        - {subject: "app.http_endpoint:POST /pay", key: deploy.exposure, value: internet, status: confirmed, confidence: 0.9}
+        - {subject: "app.http_endpoint:POST /pay", key: authn.required, value: true, status: confirmed, confidence: 0.95}
+    expect: {emitted: 0}

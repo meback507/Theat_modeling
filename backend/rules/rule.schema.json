@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://threat-modeling-platform.local/schemas/rule.schema.json",
+  "title": "ThreatRule",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "pack",
+    "title",
+    "layer",
+    "applies_to",
+    "requires_facts",
+    "condition",
+    "unknown_handling",
+    "severity_hint",
+    "weakness_class",
+    "attack_vector",
+    "tags",
+    "scenario_template",
+    "mitigation_refs"
+  ],
+  "properties": {
+    "id": {"type": "string", "minLength": 3, "pattern": "^[A-Z0-9-]+$"},
+    "version": {"type": "integer", "minimum": 1},
+    "pack": {
+      "type": "string",
+      "enum": [
+        "stride",
+        "owasp_api",
+        "supply_chain",
+        "deployment",
+        "operations",
+        "graph_queries",
+        "llm",
+        "linddun",
+        "cwe_patterns"
+      ]
+    },
+    "title": {"type": "string", "minLength": 5},
+    "layer": {
+      "type": "string",
+      "enum": [
+        "business_context",
+        "design_code",
+        "identity_access",
+        "data",
+        "supply_chain",
+        "deployment_env",
+        "operations",
+        "apis_integrations",
+        "ai_components"
+      ]
+    },
+    "applies_to": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "node_type": {
+          "oneOf": [
+            {"type": "string", "minLength": 1},
+            {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1}
+          ]
+        },
+        "edge_type": {
+          "oneOf": [
+            {"type": "string", "minLength": 1},
+            {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1}
+          ]
+        },
+        "subject_kind": {"type": "string", "enum": ["node", "edge", "project"]},
+        "where": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/predicate"}
+        },
+        "query": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name"],
+          "properties": {
+            "name": {
+              "type": "string",
+              "enum": [
+                "internet_to_datastore_without_authn",
+                "boundary_crossing_flow",
+                "reachable_path"
+              ]
+            },
+            "data_classes_any": {
+              "type": "array",
+              "items": {"type": "string"}
+            },
+            "max_depth": {"type": "integer", "minimum": 1, "maximum": 30}
+          }
+        }
+      }
+    },
+    "requires_facts": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    },
+    "condition": {"$ref": "#/$defs/conditionNode"},
+    "unknown_handling": {
+      "type": "string",
+      "enum": ["emit", "skip", "emit_with_needs_info"]
+    },
+    "severity_hint": {
+      "type": "string",
+      "enum": ["critical", "high", "medium", "low", "info"]
+    },
+    "weakness_class": {"type": "string", "minLength": 2},
+    "attack_vector": {"type": "string", "minLength": 2},
+    "tags": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scheme", "code"],
+        "properties": {
+          "scheme": {"type": "string", "minLength": 1},
+          "code": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "scenario_template": {"type": "string", "minLength": 5},
+    "mitigation_refs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "test_hints": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    }
+  },
+  "$defs": {
+    "conditionNode": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["all"],
+          "properties": {
+            "all": {
+              "type": "array",
+              "minItems": 1,
+              "items": {"$ref": "#/$defs/conditionNode"}
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["any"],
+          "properties": {
+            "any": {
+              "type": "array",
+              "minItems": 1,
+              "items": {"$ref": "#/$defs/conditionNode"}
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["none"],
+          "properties": {
+            "none": {
+              "type": "array",
+              "minItems": 1,
+              "items": {"$ref": "#/$defs/conditionNode"}
+            }
+          }
+        },
+        {"$ref": "#/$defs/predicate"}
+      ]
+    },
+    "predicate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fact": {"type": "string", "minLength": 1},
+        "attr": {"type": "string", "minLength": 1},
+        "name_matches": {"type": "string", "minLength": 1},
+        "is": {},
+        "equals": {},
+        "not_equals": {},
+        "in": {"type": "array"},
+        "not_in": {"type": "array"},
+        "contains": {},
+        "contains_any": {"type": "array"},
+        "contains_sink": {"type": "string", "minLength": 1},
+        "matches_regex": {"type": "string", "minLength": 1},
+        "non_empty": {"type": "boolean"},
+        "exists": {"type": "boolean"},
+        "dict_any_false": {"type": "boolean"},
+        "wildcard_privilege": {"type": "boolean"},
+        "always_true": {"type": "boolean"}
+      }
+    }
+  }
+}

@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 15 — Knowledge base, rule engine, candidate generation (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`)
+
+- **Spec & License Bookkeeping (`03-DATA-MODEL.md`, `DECISIONS.md`, `THIRD_PARTY.md`):**
+  - Added `api.spec_mismatch` to `03-DATA-MODEL.md` §6 Fact Key Catalog (`DEC-0028`) and recorded licenses/versions for all 14 starter Knowledge Base catalogs (`cwe`, `capec`, `attack_enterprise`, `attack_cloud`, `atlas`, `owasp_top10`, `owasp_api`, `owasp_llm`, `owasp_asvs`, `linddun`, `nist_800_53`, `cis_controls`, `csa_ccm`, `mitigations`) in `THIRD_PARTY.md`.
+- **Knowledge Base Seed Bundles, Importer & Rule Loader (`backend/kb/`, `backend/rules/rule.schema.json`, `tmp/core/kb/`):**
+  - Added concise identifier-and-title KB seed manifests (`weaknesses_patterns.yaml`, `frameworks_standards.yaml`, `mitigations.yaml` with cross-framework mappings and all 15 starter controls from `10-KNOWLEDGE-RULES.md` §5), idempotent `KBRepository`/`importer.py` enforcing non-empty license/version and length guards against pasted prose, and `KBQueryService`.
+  - Authored JSON Schema `rule.schema.json`, schema-validating loader (`rules_loader.py`), deterministic SHA-256 `RulePackManifestSet`, and DB persistence (`rule_packs`).
+- **27 Starter Rules & Rule Engine (`backend/rules/*/*.yaml`, `tmp/engine/evaluator.py`, `tmp/engine/candidates.py`):**
+  - Authored all 27 starter rules across 8 packs (`stride`, `owasp_api`, `supply_chain`, `deployment`, `operations`, `graph_queries`, `llm`, `linddun`), each paired with `.test.yaml` cases covering positive hits, negative controls, and explicit unknown handling.
+  - Implemented deterministic rule and restricted graph-query DSL evaluator (`evaluate_rules_on_graph`, `generate_candidates_for_run`) enforcing verified-absence `searched[]` checks, minimum confidence propagation, tag/mitigation attachment, canonical threat key generation (`canonical_threat_key_for`), and recording `rule_pack_hash` / `rule_packs` in `runs.config`.
+- **API Endpoints (`tmp/api/schemas/kb.py`, `tmp/api/routers/kb.py`, `container.py`, `app.py`):**
+  - Exposed `GET /api/v1/kb/sources`, `GET /api/v1/kb/items`, and `GET /api/v1/rules/packs` (`08-API-SPEC.md` §8) with OpenAPI parity and authentication checks.
+- **Verification:**
+  - Added unit (`test_FR_K_1_K_2_K_4_T_1_kb_and_rules.py`) and PostgreSQL integration (`test_FR_K_1_K_2_T_1_kb_rules_and_api.py`) tests covering KB license validation, all 27 starter rule `.test.yaml` suites, graph CTE execution, `runs.config` hashing, and API endpoints.
+
 ### Step 14 — Confirmation gate (`FR-G-1`..`FR-G-5`, `FR-M-3`)
 
 - **Confirmation Gate & Model Inspection Service (`tmp/core/model/gate_service.py`, `tmp/core/common/config.py`, `backend/config/defaults.yaml`):**

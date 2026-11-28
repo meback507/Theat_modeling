@@ -1,0 +1,30 @@
+id: API-RES-001
+version: 1
+pack: owasp_api
+title: Collection or list endpoint lacks rate limiting and pagination caps
+layer: operations
+applies_to:
+  node_type: entry_point
+  where:
+    - name_matches: "(?i)(list|search|items|orders|users|events)"
+requires_facts:
+  - rate_limit.present
+  - input.pagination_limit
+condition:
+  all:
+    - fact: rate_limit.present
+      equals: false
+    - fact: input.pagination_limit
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: medium
+weakness_class: unrestricted_resource_consumption
+attack_vector: unbounded_pagination_exhaustion
+tags:
+  - {scheme: OWASP-API, code: API4}
+  - {scheme: CWE, code: "770"}
+  - {scheme: STRIDE, code: D}
+scenario_template: >
+  Callers request arbitrary result sizes on collection endpoint {target.name} without pagination caps or rate limits, exhausting CPU or memory.
+mitigation_refs: [MIT-RATE-LIMIT, ASVS-2.2, NIST-SC-5]
+test_hints: [list_endpoint_caps_max_limit]

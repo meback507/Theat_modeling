@@ -1,0 +1,24 @@
+id: OPS-001
+version: 1
+pack: operations
+title: Datastore lacks tested and isolated backup recovery verification
+layer: operations
+applies_to:
+  node_type: datastore
+requires_facts:
+  - ops.backup.tested
+condition:
+  all:
+    - fact: ops.backup.tested
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: medium
+weakness_class: untested_backup_recovery
+attack_vector: destructive_data_loss_ransomware
+tags:
+  - {scheme: STRIDE, code: D}
+  - {scheme: NIST, code: NIST-CP-9}
+scenario_template: >
+  Datastore {target.name} lacks confirmed backup restore drills, creating prolonged availability loss after corruption or ransomware.
+mitigation_refs: [MIT-BACKUP, NIST-CP-9, CIS-11]
+test_hints: [backup_restore_drill_verified]

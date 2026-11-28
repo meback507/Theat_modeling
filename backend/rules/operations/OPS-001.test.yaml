@@ -1,0 +1,22 @@
+cases:
+  - name: untested backup emits candidate
+    graph:
+      nodes:
+        - {type: datastore, name: main_db, stable_key: "datastore:main_db"}
+      facts:
+        - {subject: "datastore:main_db", key: ops.backup.tested, value: false, confidence: 0.85}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown backup status emits needs_info
+    graph:
+      nodes:
+        - {type: datastore, name: main_db, stable_key: "datastore:main_db"}
+      facts:
+        - {subject: "datastore:main_db", key: ops.backup.tested, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 1, needs_info: true}
+  - name: tested backup emits nothing
+    graph:
+      nodes:
+        - {type: datastore, name: main_db, stable_key: "datastore:main_db"}
+      facts:
+        - {subject: "datastore:main_db", key: ops.backup.tested, value: true, confidence: 0.95}
+    expect: {emitted: 0}

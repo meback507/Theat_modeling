@@ -1,0 +1,25 @@
+id: API-INV-001
+version: 1
+pack: owasp_api
+title: Undocumented or mismatched API endpoint detected against specification
+layer: apis_integrations
+applies_to:
+  node_type: entry_point
+requires_facts:
+  - api.spec_mismatch
+condition:
+  all:
+    - fact: api.spec_mismatch
+      non_empty: true
+unknown_handling: skip
+severity_hint: medium
+weakness_class: improper_api_inventory
+attack_vector: shadow_endpoint_discovery
+tags:
+  - {scheme: OWASP-API, code: API9}
+  - {scheme: CWE, code: "16"}
+  - {scheme: STRIDE, code: I}
+scenario_template: >
+  Endpoint {target.name} diverges between runtime routing code and documented OpenAPI inventory, exposing unreviewed shadow surfaces.
+mitigation_refs: [MIT-PIPELINE, MIT-AUTHZ-OBJ, ASVS-4.2.1]
+test_hints: [openapi_spec_matches_implemented_routes]

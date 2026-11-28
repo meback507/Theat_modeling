@@ -75,4 +75,23 @@ Lockfiles: `backend/requirements.lock` and `frontend/package-lock.json`.
 
 ## Knowledge Base & Rule Packs
 
-*(None imported in Step 0. CWE, CAPEC, ATT&CK, ATLAS, OWASP, ASVS, LINDDUN, NIST, CIS, EPSS, and KEV entries will be recorded here in Step 15 / Step 29 before import.)*
+All starter Knowledge Base seed records in `backend/kb/` contain **codes, short official titles, and brief original paraphrased descriptions only** (no copied upstream prose), and all starter YAML threat rules under `backend/rules/` are authored originally for the Threat Modeling Platform.
+
+| Source ID | Standard / Catalog | Version | License / Terms | Scope / Use |
+|---|---|---|---|---|
+| `cwe` | MITRE CWE Identifiers & Titles | 4.16 (curated index) | CWE Terms / BSD-style identifier index | Weakness classification tags (`FR-K-1`) |
+| `capec` | MITRE CAPEC Identifiers & Titles | 3.9 (curated index) | CAPEC Terms / identifier index | Attack pattern tags (`FR-K-1`) |
+| `attack_enterprise` | MITRE ATT&CK Enterprise Techniques | v16 (curated index) | Apache-2.0 (MITRE ATT&CK) | Enterprise adversary technique tags (`FR-K-1`) |
+| `attack_cloud` | MITRE ATT&CK Cloud Matrix | v16 (curated index) | Apache-2.0 (MITRE ATT&CK) | Cloud adversary technique tags (`FR-K-1`) |
+| `atlas` | MITRE ATLAS AI Threat Matrix | 4.7 (curated index) | Apache-2.0 (MITRE ATLAS) | AI/ML adversarial technique tags (`FR-K-1`) |
+| `owasp_top10` | OWASP Top 10 Web Application Risks | 2021 (curated index) | CC-BY-SA-4.0 (codes/titles only) | Web application risk taxonomy tags (`FR-K-1`) |
+| `owasp_api` | OWASP API Security Top 10 | 2023 (curated index) | CC-BY-SA-4.0 (codes/titles only) | API security taxonomy tags and rule group (`FR-K-1`) |
+| `owasp_llm` | OWASP Top 10 for LLM Applications | 2025 (curated index) | CC-BY-SA-4.0 (codes/titles only) | LLM security taxonomy tags (`FR-K-1`) |
+| `owasp_asvs` | OWASP Application Security Verification Standard | 4.0.3 (curated index) | CC-BY-SA-4.0 (control IDs/titles only) | Verification requirement and control refs (`FR-K-1`) |
+| `linddun` | LINDDUN Privacy Threat Taxonomy | v2.0 (curated index) | CC-BY-4.0 (KU Leuven DistriNet, codes/titles only) | Privacy threat category tags (`FR-K-1`) |
+| `nist_800_53` | NIST SP 800-53 Security & Privacy Controls | Rev 5.1.1 (curated index) | Public Domain (NIST, control IDs/titles only) | Control mapping references (`FR-K-1`) |
+| `cis_controls` | CIS Critical Security Controls | v8.1 (curated index) | CIS Terms (safeguard IDs/titles only) | Control mapping references (`FR-K-1`) |
+| `csa_ccm` | CSA Cloud Controls Matrix | v4.0 (curated index) | CC-BY-4.0 (control IDs/titles only) | Cloud control mapping references (`FR-K-1`) |
+| `mitigations` | Threat Modeling Platform Starter Mitigations | 1.0.0 | Project-authored (Apache-2.0 / internal) | Canonical control library linked to ASVS/NIST/CIS (`10-KNOWLEDGE-RULES.md` §5) |
+
+*(Exploit intelligence imports such as EPSS and CISA KEV remain user-imported in Step 29 / Vulnerability Context.)*

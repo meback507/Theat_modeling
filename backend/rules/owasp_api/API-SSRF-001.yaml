@@ -1,0 +1,25 @@
+id: API-SSRF-001
+version: 1
+pack: owasp_api
+title: Request parameter reaches server-side HTTP client sink (SSRF risk)
+layer: apis_integrations
+applies_to:
+  node_type: entry_point
+requires_facts:
+  - input.reaches_sink
+condition:
+  all:
+    - fact: input.reaches_sink
+      contains_sink: ssrf
+unknown_handling: skip
+severity_hint: high
+weakness_class: server_side_request_forgery
+attack_vector: untrusted_url_outbound_fetch
+tags:
+  - {scheme: OWASP-API, code: API7}
+  - {scheme: CWE, code: "918"}
+  - {scheme: CAPEC, code: CAPEC-664}
+scenario_template: >
+  Caller-controlled URL parameters in {target.name} trigger backend outbound fetches to internal metadata or private services.
+mitigation_refs: [MIT-INPUT-PARAM, MIT-SEGMENT, ASVS-5.3, NIST-SI-10]
+test_hints: [ssrf_private_ip_allowlist_blocked]

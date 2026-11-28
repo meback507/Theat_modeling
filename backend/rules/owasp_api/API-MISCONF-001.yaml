@@ -1,0 +1,28 @@
+id: API-MISCONF-001
+version: 1
+pack: owasp_api
+title: Component runs as root or omits HTTP security hardening headers
+layer: deployment_env
+applies_to:
+  node_type: component
+requires_facts:
+  - deploy.runs_as_root
+  - http.security_headers
+condition:
+  any:
+    - fact: deploy.runs_as_root
+      is: true
+    - fact: http.security_headers
+      dict_any_false: true
+unknown_handling: skip
+severity_hint: medium
+weakness_class: security_misconfiguration
+attack_vector: insecure_runtime_defaults
+tags:
+  - {scheme: OWASP-API, code: API8}
+  - {scheme: CWE, code: "16"}
+  - {scheme: STRIDE, code: E}
+scenario_template: >
+  Component {target.name} runs with root privileges or missing browser security headers, expanding impact on compromise or clickjacking/XSS.
+mitigation_refs: [MIT-LEAST-PRIV, NIST-AC-6, CIS-5]
+test_hints: [non_root_uid_and_security_headers_verified]

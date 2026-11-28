@@ -1,0 +1,131 @@
+bundles:
+  - source:
+      id: cwe
+      name: MITRE Common Weakness Enumeration
+      version: "4.16"
+      license: "CWE Terms (codes and short titles only)"
+    items:
+      - code: "16"
+        title: Configuration Weakness
+        body: {summary: "Insecure default or platform runtime configuration."}
+      - code: "89"
+        title: SQL Injection
+        body: {summary: "Unsanitized user input concatenated into a SQL query."}
+      - code: "209"
+        title: Error Message Sensitive Information Exposure
+        body: {summary: "Detailed stack traces or internal errors returned to callers."}
+      - code: "213"
+        title: Exposure of Sensitive Information Due to Incompatible Policies
+        body: {summary: "Unfiltered response fields exposing restricted object properties."}
+      - code: "250"
+        title: Execution with Unnecessary Privileges
+        body: {summary: "Workload runs with wildcard or elevated IAM/OS permissions."}
+      - code: "285"
+        title: Improper Authorization
+        body: {summary: "Missing function-level or administrative access verification."}
+      - code: "306"
+        title: Missing Authentication for Critical Function
+        body: {summary: "Exposed operation lacks identity verification before execution."}
+      - code: "307"
+        title: Improper Restriction of Excessive Authentication Attempts
+        body: {summary: "Login or token endpoints lack throttling or lockout protections."}
+      - code: "311"
+        title: Missing Encryption of Sensitive Data
+        body: {summary: "Stored sensitive records lack managed encryption at rest."}
+      - code: "319"
+        title: Cleartext Transmission of Sensitive Information
+        body: {summary: "Sensitive boundary flow omits transport encryption (TLS)."}
+      - code: "522"
+        title: Insufficiently Protected Credentials
+        body: {summary: "Secrets stored in plain environment files or disk rather than a vault."}
+      - code: "639"
+        title: Authorization Bypass Through User-Controlled Key
+        body: {summary: "Object identifier tampering allows accessing another actor's resource."}
+      - code: "770"
+        title: Allocation of Resources Without Limits or Throttling
+        body: {summary: "Unbounded endpoint calls or unpaginated lists risk exhaustion."}
+      - code: "778"
+        title: Insufficient Logging
+        body: {summary: "Security-relevant state changes are not logged for traceability."}
+      - code: "798"
+        title: Use of Hard-coded Credentials
+        body: {summary: "Static tokens, passwords, or keys embedded in source artifacts."}
+      - code: "918"
+        title: Server-Side Request Forgery (SSRF)
+        body: {summary: "Untrusted URL parameter drives server-side outbound network requests."}
+      - code: "1357"
+        title: Reliance on Insufficiently Trustworthy Component
+        body: {summary: "Unpinned dependency resolution enables unexpected upstream packages."}
+    mappings:
+      - {from_source: cwe, from_code: "639", to_source: owasp_api, to_code: API1, kind: relates_to}
+      - {from_source: cwe, from_code: "307", to_source: owasp_api, to_code: API2, kind: relates_to}
+      - {from_source: cwe, from_code: "213", to_source: owasp_api, to_code: API3, kind: relates_to}
+      - {from_source: cwe, from_code: "770", to_source: owasp_api, to_code: API4, kind: relates_to}
+      - {from_source: cwe, from_code: "285", to_source: owasp_api, to_code: API5, kind: relates_to}
+      - {from_source: cwe, from_code: "918", to_source: owasp_api, to_code: API7, kind: relates_to}
+      - {from_source: cwe, from_code: "16", to_source: owasp_api, to_code: API8, kind: relates_to}
+
+  - source:
+      id: capec
+      name: MITRE CAPEC Attack Patterns
+      version: "3.9"
+      license: "CAPEC Terms (codes and short titles only)"
+    items:
+      - code: CAPEC-66
+        title: SQL Injection Attack
+        body: {summary: "Crafting query syntax through untrusted request inputs."}
+      - code: CAPEC-438
+        title: Modification During Manufacture / CI Compromise
+        body: {summary: "Tampering with unprotected build or deployment pipelines."}
+      - code: CAPEC-664
+        title: Server Side Request Forgery
+        body: {summary: "Coercing a backend host into issuing unauthorized HTTP calls."}
+    mappings:
+      - {from_source: capec, from_code: CAPEC-66, to_source: cwe, to_code: "89", kind: exploits}
+      - {from_source: capec, from_code: CAPEC-664, to_source: cwe, to_code: "918", kind: exploits}
+
+  - source:
+      id: attack_enterprise
+      name: MITRE ATT&CK Enterprise
+      version: "16.0"
+      license: "Apache-2.0"
+    items:
+      - code: T1190
+        title: Exploit Public-Facing Application
+        body: {summary: "Adversary leverages internet-facing application flaws."}
+      - code: T1552
+        title: Unsecured Credentials
+        body: {summary: "Adversary retrieves credentials stored in code or plain config."}
+      - code: T1195
+        title: Supply Chain Compromise
+        body: {summary: "Manipulation of build pipelines or unpinned dependencies."}
+    mappings: []
+
+  - source:
+      id: attack_cloud
+      name: MITRE ATT&CK Cloud
+      version: "16.0"
+      license: "Apache-2.0"
+    items:
+      - code: T1078.004
+        title: Valid Accounts Cloud Accounts
+        body: {summary: "Abuse of overly permissive cloud workload identities."}
+      - code: T1530
+        title: Data from Cloud Storage
+        body: {summary: "Unauthorized retrieval of unencrypted or exposed storage."}
+    mappings: []
+
+  - source:
+      id: atlas
+      name: MITRE ATLAS
+      version: "4.7"
+      license: "Apache-2.0"
+    items:
+      - code: AML.T0051
+        title: LLM Prompt Injection
+        body: {summary: "Malicious instructions embedded in untrusted prompt text."}
+      - code: AML.T0054
+        title: LLM Jailbreak
+        body: {summary: "Bypassing system safety instructions using crafted inputs."}
+    mappings:
+      - {from_source: atlas, from_code: AML.T0051, to_source: owasp_llm, to_code: LLM01, kind: relates_to}

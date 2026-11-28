@@ -1,0 +1,25 @@
+cases:
+  - name: llm app with untrusted prompt input emits candidate
+    graph:
+      nodes:
+        - {type: component, name: support-bot, stable_key: "component:support-bot"}
+      facts:
+        - {subject: "component:support-bot", key: ai.component.type, value: llm_app, confidence: 0.95}
+        - {subject: "component:support-bot", key: ai.prompt_input_untrusted, value: true, confidence: 0.85}
+    expect: {emitted: 1, needs_info: false}
+  - name: llm app unknown prompt untrusted skips cleanly
+    graph:
+      nodes:
+        - {type: component, name: support-bot, stable_key: "component:support-bot"}
+      facts:
+        - {subject: "component:support-bot", key: ai.component.type, value: llm_app, confidence: 0.95}
+        - {subject: "component:support-bot", key: ai.prompt_input_untrusted, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 0}
+  - name: llm app isolated trusted input emits nothing
+    graph:
+      nodes:
+        - {type: component, name: support-bot, stable_key: "component:support-bot"}
+      facts:
+        - {subject: "component:support-bot", key: ai.component.type, value: llm_app, confidence: 0.95}
+        - {subject: "component:support-bot", key: ai.prompt_input_untrusted, value: false, confidence: 0.95}
+    expect: {emitted: 0}

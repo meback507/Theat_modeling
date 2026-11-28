@@ -1,0 +1,22 @@
+cases:
+  - name: non-empty hardcoded secrets emits critical candidate
+    graph:
+      nodes:
+        - {type: component, name: payments-api, stable_key: "component:payments-api"}
+      facts:
+        - {subject: "component:payments-api", key: secrets.hardcoded, value: [{type: aws_key, location: "cfg.py:4"}], status: confirmed, confidence: 0.95}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown hardcoded secret scan skips safely
+    graph:
+      nodes:
+        - {type: component, name: payments-api, stable_key: "component:payments-api"}
+      facts:
+        - {subject: "component:payments-api", key: secrets.hardcoded, value: {unknown: true}, status: unknown, confidence: 0.2}
+    expect: {emitted: 0}
+  - name: empty hardcoded secret list emits nothing
+    graph:
+      nodes:
+        - {type: component, name: payments-api, stable_key: "component:payments-api"}
+      facts:
+        - {subject: "component:payments-api", key: secrets.hardcoded, value: [], status: confirmed, confidence: 0.95}
+    expect: {emitted: 0}

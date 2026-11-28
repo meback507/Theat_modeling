@@ -1,0 +1,28 @@
+id: AI-001
+version: 1
+pack: llm
+title: LLM component consumes untrusted user or external text in prompts (prompt injection)
+layer: ai_components
+applies_to:
+  node_type: component
+  where:
+    - fact: ai.component.type
+      in: [llm_app, agent, rag]
+requires_facts:
+  - ai.prompt_input_untrusted
+condition:
+  all:
+    - fact: ai.prompt_input_untrusted
+      is: true
+unknown_handling: skip
+severity_hint: high
+weakness_class: prompt_injection
+attack_vector: untrusted_prompt_control_hijack
+tags:
+  - {scheme: OWASP-LLM, code: LLM01}
+  - {scheme: ATLAS, code: AML.T0051}
+  - {scheme: STRIDE, code: T}
+scenario_template: >
+  Untrusted data interpolated into prompts sent to {target.name} overrides instructions or abuses downstream tools.
+mitigation_refs: [MIT-LLM-GUARD, MIT-INPUT-PARAM]
+test_hints: [prompt_injection_delimiters_and_schema_enforced]

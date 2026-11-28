@@ -1,0 +1,22 @@
+cases:
+  - name: audit events absent emits candidate
+    graph:
+      nodes:
+        - {type: component, name: ledger, stable_key: "component:ledger"}
+      facts:
+        - {subject: "component:ledger", key: ops.logging.audit_events, value: false, confidence: 0.85}
+    expect: {emitted: 1, needs_info: false}
+  - name: audit events unknown emits needs_info
+    graph:
+      nodes:
+        - {type: component, name: ledger, stable_key: "component:ledger"}
+      facts:
+        - {subject: "component:ledger", key: ops.logging.audit_events, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 1, needs_info: true}
+  - name: audit events confirmed emits nothing
+    graph:
+      nodes:
+        - {type: component, name: ledger, stable_key: "component:ledger"}
+      facts:
+        - {subject: "component:ledger", key: ops.logging.audit_events, value: true, confidence: 0.95}
+    expect: {emitted: 0}

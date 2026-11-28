@@ -1,0 +1,22 @@
+cases:
+  - name: verbose errors true emits candidate
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "GET /item", stable_key: "app.http_endpoint:GET /item"}
+      facts:
+        - {subject: "app.http_endpoint:GET /item", key: output.verbose_errors, value: true, confidence: 0.85}
+    expect: {emitted: 1, needs_info: false}
+  - name: verbose errors unknown skips safely
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "GET /item", stable_key: "app.http_endpoint:GET /item"}
+      facts:
+        - {subject: "app.http_endpoint:GET /item", key: output.verbose_errors, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 0}
+  - name: verbose errors false emits nothing
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "GET /item", stable_key: "app.http_endpoint:GET /item"}
+      facts:
+        - {subject: "app.http_endpoint:GET /item", key: output.verbose_errors, value: false, confidence: 0.95}
+    expect: {emitted: 0}

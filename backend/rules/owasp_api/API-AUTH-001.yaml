@@ -1,0 +1,27 @@
+id: API-AUTH-001
+version: 1
+pack: owasp_api
+title: Login or token authentication endpoint lacks verified rate limiting
+layer: identity_access
+applies_to:
+  node_type: entry_point
+  where:
+    - name_matches: "(?i)(login|signin|auth|token|oauth|session)"
+requires_facts:
+  - rate_limit.present
+condition:
+  all:
+    - fact: rate_limit.present
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: high
+weakness_class: broken_authentication_brute_force
+attack_vector: credential_stuffing_brute_force
+tags:
+  - {scheme: OWASP-API, code: API2}
+  - {scheme: CWE, code: "307"}
+  - {scheme: STRIDE, code: S}
+scenario_template: >
+  Automated credential stuffing targets authentication endpoint {target.name} without verified lockout or rate throttling.
+mitigation_refs: [MIT-RATE-LIMIT, MIT-AUTHN-STRONG, ASVS-2.2, NIST-SC-5]
+test_hints: [login_throttle_returns_429]

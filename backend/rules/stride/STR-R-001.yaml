@@ -1,0 +1,24 @@
+id: STR-R-001
+version: 1
+pack: stride
+title: Audit event logging absent or unverified on core component
+layer: operations
+applies_to:
+  node_type: component
+requires_facts:
+  - ops.logging.audit_events
+condition:
+  all:
+    - fact: ops.logging.audit_events
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: medium
+weakness_class: insufficient_logging
+attack_vector: unattributed_actions
+tags:
+  - {scheme: STRIDE, code: R}
+  - {scheme: CWE, code: "778"}
+scenario_template: >
+  Security-sensitive transactions handled by {target.name} lack verified tamper-resistant audit logs.
+mitigation_refs: [MIT-AUDIT-LOG, ASVS-7.1, NIST-AU-2]
+test_hints: [audit_log_emitted_for_mutations]

@@ -1,0 +1,31 @@
+id: STR-T-002
+version: 1
+pack: stride
+title: Unvalidated input reaching SQL execution sink on entry point
+layer: design_code
+applies_to:
+  node_type: entry_point
+  where:
+    - fact: input.reaches_sink
+      contains_sink: sql
+requires_facts:
+  - input.reaches_sink
+  - input.validation
+condition:
+  all:
+    - fact: input.reaches_sink
+      contains_sink: sql
+    - fact: input.validation
+      not_equals: schema
+unknown_handling: emit_with_needs_info
+severity_hint: high
+weakness_class: sql_injection
+attack_vector: untrusted_input_query_injection
+tags:
+  - {scheme: STRIDE, code: T}
+  - {scheme: CWE, code: "89"}
+  - {scheme: CAPEC, code: CAPEC-66}
+scenario_template: >
+  Request input on {target.name} reaches a SQL execution sink without strict schema or parameterized binding.
+mitigation_refs: [MIT-INPUT-PARAM, ASVS-5.3, NIST-SI-10]
+test_hints: [sql_injection_payload_blocked]

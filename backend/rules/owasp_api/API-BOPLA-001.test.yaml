@@ -1,0 +1,22 @@
+cases:
+  - name: field filtering false emits candidate
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "GET /users/profile", stable_key: "app.http_endpoint:GET /users/profile"}
+      facts:
+        - {subject: "app.http_endpoint:GET /users/profile", key: output.field_filtering, value: false, confidence: 0.85}
+    expect: {emitted: 1, needs_info: false}
+  - name: field filtering unknown emits needs_info
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "GET /users/profile", stable_key: "app.http_endpoint:GET /users/profile"}
+      facts:
+        - {subject: "app.http_endpoint:GET /users/profile", key: output.field_filtering, value: {unknown: true}, status: unknown, confidence: 0.4}
+    expect: {emitted: 1, needs_info: true}
+  - name: field filtering true emits nothing
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "GET /users/profile", stable_key: "app.http_endpoint:GET /users/profile"}
+      facts:
+        - {subject: "app.http_endpoint:GET /users/profile", key: output.field_filtering, value: true, confidence: 0.95}
+    expect: {emitted: 0}

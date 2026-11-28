@@ -1,0 +1,24 @@
+id: STR-I-002
+version: 1
+pack: stride
+title: Verbose internal error details leaked on entry point responses
+layer: design_code
+applies_to:
+  node_type: [entry_point, component]
+requires_facts:
+  - output.verbose_errors
+condition:
+  all:
+    - fact: output.verbose_errors
+      is: true
+unknown_handling: skip
+severity_hint: medium
+weakness_class: verbose_error_disclosure
+attack_vector: error_oracle_enumeration
+tags:
+  - {scheme: STRIDE, code: I}
+  - {scheme: CWE, code: "209"}
+scenario_template: >
+  Exceptions on {target.name} expose internal stack traces, file paths, or SQL fragments to untrusted callers.
+mitigation_refs: [MIT-INPUT-PARAM, ASVS-5.3, NIST-SI-10]
+test_hints: [exception_handler_strips_stack_traces]

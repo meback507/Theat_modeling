@@ -1,0 +1,22 @@
+cases:
+  - name: wildcard privilege triggers candidate
+    graph:
+      nodes:
+        - {type: component, name: worker, stable_key: "component:worker"}
+      facts:
+        - {subject: "component:worker", key: deploy.runtime_identity_privileges, value: ["s3:*"], confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown privileges skip safely
+    graph:
+      nodes:
+        - {type: component, name: worker, stable_key: "component:worker"}
+      facts:
+        - {subject: "component:worker", key: deploy.runtime_identity_privileges, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 0}
+  - name: scoped privileges emit nothing
+    graph:
+      nodes:
+        - {type: component, name: worker, stable_key: "component:worker"}
+      facts:
+        - {subject: "component:worker", key: deploy.runtime_identity_privileges, value: ["s3:GetObject"], confidence: 0.95}
+    expect: {emitted: 0}

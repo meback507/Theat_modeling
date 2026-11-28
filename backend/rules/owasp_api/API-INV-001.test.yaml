@@ -1,0 +1,22 @@
+cases:
+  - name: spec mismatch on route emits inventory candidate
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "POST /internal/debug", stable_key: "app.http_endpoint:POST /internal/debug"}
+      facts:
+        - {subject: "app.http_endpoint:POST /internal/debug", key: api.spec_mismatch, value: {kind: undocumented_in_spec}, confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown spec mismatch skips safely
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "POST /internal/debug", stable_key: "app.http_endpoint:POST /internal/debug"}
+      facts:
+        - {subject: "app.http_endpoint:POST /internal/debug", key: api.spec_mismatch, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 0}
+  - name: synchronized endpoint emits nothing
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "POST /internal/debug", stable_key: "app.http_endpoint:POST /internal/debug"}
+      facts:
+        - {subject: "app.http_endpoint:POST /internal/debug", key: api.spec_mismatch, value: false, confidence: 0.95}
+    expect: {emitted: 0}

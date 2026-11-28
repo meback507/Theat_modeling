@@ -1,0 +1,22 @@
+cases:
+  - name: ssrf sink triggers candidate
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "POST /webhooks/preview", stable_key: "app.http_endpoint:POST /webhooks/preview"}
+      facts:
+        - {subject: "app.http_endpoint:POST /webhooks/preview", key: input.reaches_sink, value: [{sink_type: ssrf}], confidence: 0.85}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown sink data skips cleanly
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "POST /webhooks/preview", stable_key: "app.http_endpoint:POST /webhooks/preview"}
+      facts:
+        - {subject: "app.http_endpoint:POST /webhooks/preview", key: input.reaches_sink, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 0}
+  - name: non-ssrf endpoint emits nothing
+    graph:
+      nodes:
+        - {type: app.http_endpoint, name: "POST /webhooks/preview", stable_key: "app.http_endpoint:POST /webhooks/preview"}
+      facts:
+        - {subject: "app.http_endpoint:POST /webhooks/preview", key: input.reaches_sink, value: [], confidence: 0.9}
+    expect: {emitted: 0}

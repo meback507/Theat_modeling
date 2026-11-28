@@ -1,0 +1,25 @@
+id: API-BOPLA-001
+version: 1
+pack: owasp_api
+title: Entry point omits verified output property filtering (excessive data exposure)
+layer: design_code
+applies_to:
+  node_type: entry_point
+requires_facts:
+  - output.field_filtering
+condition:
+  all:
+    - fact: output.field_filtering
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: medium
+weakness_class: broken_object_property_level_authorization
+attack_vector: excessive_property_serialization
+tags:
+  - {scheme: OWASP-API, code: API3}
+  - {scheme: CWE, code: "213"}
+  - {scheme: STRIDE, code: I}
+scenario_template: >
+  Endpoint {target.name} serializes full internal model objects without explicit property allowlisting, exposing sensitive fields or allowing mass-assignment overrides.
+mitigation_refs: [MIT-AUTHZ-OBJ, ASVS-4.2.1, NIST-AC-3]
+test_hints: [response_schema_excludes_internal_fields]

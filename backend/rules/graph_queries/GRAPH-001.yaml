@@ -1,0 +1,24 @@
+id: GRAPH-001
+version: 1
+pack: graph_queries
+title: Unauthenticated path connects internet exposure to sensitive PII datastore
+layer: identity_access
+applies_to:
+  query:
+    name: internet_to_datastore_without_authn
+    data_classes_any: [pii, financial, health, credentials, secrets]
+    max_depth: 10
+requires_facts: []
+condition:
+  always_true: true
+unknown_handling: emit_with_needs_info
+severity_hint: critical
+weakness_class: unauthenticated_sensitive_data_path
+attack_vector: direct_path_to_pii_datastore
+tags:
+  - {scheme: STRIDE, code: I}
+  - {scheme: CWE, code: "306"}
+scenario_template: >
+  A directed data path reaches sensitive datastore {target.name} from internet exposure without verified authentication along the chain.
+mitigation_refs: [MIT-AUTHN-STRONG, MIT-AUTHZ-OBJ, MIT-SEGMENT, NIST-IA-2]
+test_hints: [all_internet_paths_to_pii_require_authn]

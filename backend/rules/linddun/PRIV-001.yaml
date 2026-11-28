@@ -1,0 +1,27 @@
+id: PRIV-001
+version: 1
+pack: linddun
+title: Personal data (PII) datastore lacks defined retention and deletion lifecycle
+layer: data
+applies_to:
+  node_type: datastore
+  where:
+    - fact: data.classes
+      contains_any: [pii, health]
+requires_facts:
+  - data.retention_defined
+condition:
+  all:
+    - fact: data.retention_defined
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: medium
+weakness_class: excessive_data_retention
+attack_vector: indefinite_pii_retention_exposure
+tags:
+  - {scheme: LINDDUN, code: Ndo}
+  - {scheme: CWE, code: "213"}
+scenario_template: >
+  Personal data stored in {target.name} lacks a verified retention and purge schedule, increasing breach blast radius and compliance risk.
+mitigation_refs: [MIT-ENC-REST, MIT-AUDIT-LOG, NIST-AU-2]
+test_hints: [pii_retention_job_deletes_expired_records]

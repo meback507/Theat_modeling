@@ -250,6 +250,7 @@ Fact keys are dotted and namespaced. Each rule in `10-KNOWLEDGE-RULES.md` declar
 | `output.encoding` | entry_point | boolean | design_code |
 | `output.verbose_errors` | entry_point / component | boolean | design_code |
 | `output.field_filtering` | entry_point | boolean | design_code |
+| `api.spec_mismatch` | entry_point / project | {kind, method, path, source} | apis_integrations |
 | `authn.password_hashing` | component | enum: argon2, bcrypt, scrypt, pbkdf2, weak | identity_access |
 | `http.security_headers` | component | {csp, hsts, x_frame_options, x_content_type_options} | deployment_env |
 | `session.cookie_flags` | component | {secure, httponly, samesite} | identity_access |

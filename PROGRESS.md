@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **16 / 40 itemized steps complete** (all 7 Phase 0 steps + 9/20 Phase 1 steps; Phases 3–5 remain outlines).
-- **Remote Repository:** Committed on `dev` and pushed to `https://github.com/meback507/Theat_modeling.git`.
-- **Latest Verified Baseline (`./ci/all` + `pip-audit` after Step 14):** `113` backend tests passed (`90.01%` total coverage), `7` frontend Vitest tests passed, `13/13` `import-linter` contracts kept, `ruff`/`bandit`/`mypy --strict`/`eslint`/`tsc -b`/`vite build` passed, `eval/smoke.py` passed, `0` known Python package vulnerabilities.
+- **Completion:** **17 / 40 itemized steps complete** (all 7 Phase 0 steps + `10 / 20` Phase 1 steps; Phases 3–5 remain outlines).
+- **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
+- **Latest Verified Baseline (`./ci/all` + `pip-audit` after Step 15):** `118` backend tests passed (`89.75%` total coverage), `7` frontend Vitest tests passed, `13/13` `import-linter` contracts kept, `ruff`/`bandit`/`mypy --strict`/`eslint`/`tsc -b`/`vite build` passed, `eval/smoke.py` passed, `0` known Python package vulnerabilities.
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
-| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **9 / 20 steps done** (Step 14 complete; next: Step 15 `FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`) |
+| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **10 / 20 steps done** (Step 15 complete; next: Step 16 `FR-T-2`..`FR-T-5`) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Not started | 7 steps + exit gate |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** Step 14 complete — ready to start **Step 15 (B): Knowledge base, rule engine, candidate generation** (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`).
+**Current Step:** Step 15 complete — ready to start **Step 16 (B): Threat reasoning and merge** (`FR-T-2`..`FR-T-5`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-11-27`)
 
@@ -37,9 +37,8 @@
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
 2. Pull latest `origin/dev` if switching machines (`git pull origin dev`).
-3. Start **Step 15 (B): Knowledge base, rule engine, candidate generation** (`docs/spec/11-BUILD-PLAN.md`, `10-KNOWLEDGE-RULES.md`) with TDD tests first:
-   - Versioned knowledge base loader (`CWE`/`STRIDE`/mitigations/requirements) and initial deterministic threat rules.
-   - Graph/fact rule engine producing `ThreatCandidate` items with evidence propagation and `confidence = min(fact confidences)` (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`).
+3. Start **Step 16 (B): Threat reasoning and merge** (`FR-T-2`..`FR-T-5`, `docs/spec/11-BUILD-PLAN.md`):
+   - Graph/boundary slicer, `P-THREAT-CONTEXT`, `P-ABUSE-CASE`, canonical threat key merge, methodology/taxonomy selection, and deterministic-only fallback.
 
 ---
 
@@ -79,7 +78,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 12 (B):** Deployment artifacts and environment profile (`FR-C-9`, `FR-E-1`..`FR-E-3`)
 - [x] **Step 13 (B):** Gap fill, coverage report, gap questions (`FR-C-10`..`FR-C-12`, `FR-P-6`)
 - [x] **Step 14 (B):** Confirmation gate (`FR-G-1`..`FR-G-5`)
-- [ ] **Step 15 (B):** Knowledge base, rule engine, candidate generation (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`)
+- [x] **Step 15 (B):** Knowledge base, rule engine, candidate generation (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`)
 - [ ] **Step 16 (B):** Threat reasoning and merge (`FR-T-2`..`FR-T-5`)
 - [ ] **Step 17 (B):** Verification layer (`FR-V-1`..`FR-V-3`, `FR-V-6`, `FR-V-7`)
 - [ ] **Step 18 (B):** Risk, controls, 360 coverage (`FR-T-6`, `FR-T-7`, `FR-T-10`)
@@ -118,6 +117,11 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 15 (B) — Knowledge base, rule engine, candidate generation (`2026-11-28`)
+- Added `api.spec_mismatch` to `03-DATA-MODEL.md` §6 (`DEC-0028`) and recorded 14 starter KB catalogs (`cwe`, `capec`, `attack_*`, `atlas`, `owasp_*`, `linddun`, `nist_800_53`, `cis_controls`, `csa_ccm`, `mitigations`) in `THIRD_PARTY.md` and `backend/kb/*.yaml`.
+- Implemented schema-validating rule loader (`rule.schema.json`, `rules_loader.py`), idempotent KB importer (`importer.py`, `repositories.py`), `KBQueryService` (`service.py`), 27 starter YAML rules + `.test.yaml` suites across 8 packs, deterministic evaluator (`evaluator.py`, `candidates.py`) with GraphQuery CTE execution + `runs.config.rule_pack_hash`, and `/api/v1/kb/*` + `/api/v1/rules/packs` routes.
+- Verified Step 15 modules (84%–100% coverage) with unit and PostgreSQL integration tests covering license checks, unknown handling across all 27 rules, graph queries, and OpenAPI parity.
 
 ### Step 14 (B) — Confirmation gate (`2026-11-27`)
 - Implemented priority-scored Confirmation Gate planning and transactional service (`tmp/core/model/gate_service.py`), configurable `model.gate_undo_window_seconds` (`600`s, `DEC-0027`), and `AppRuntime.gate_service` dispatcher synchronization.

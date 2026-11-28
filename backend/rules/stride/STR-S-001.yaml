@@ -1,0 +1,27 @@
+id: STR-S-001
+version: 1
+pack: stride
+title: Authentication missing or unverified on exposed entry point
+layer: identity_access
+applies_to:
+  node_type: entry_point
+  where:
+    - fact: deploy.exposure
+      in: [internet, partner]
+requires_facts:
+  - authn.required
+condition:
+  all:
+    - fact: authn.required
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: high
+weakness_class: missing_authentication
+attack_vector: unauthenticated_access
+tags:
+  - {scheme: STRIDE, code: S}
+  - {scheme: CWE, code: "306"}
+scenario_template: >
+  An external caller reaches exposed entry point {target.name} without confirmed caller authentication.
+mitigation_refs: [MIT-AUTHN-STRONG, ASVS-2.2, NIST-IA-2]
+test_hints: [unauthenticated_request_rejected_401]

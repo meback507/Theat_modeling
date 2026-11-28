@@ -1,0 +1,25 @@
+cases:
+  - name: pii datastore not encrypted emits candidate
+    graph:
+      nodes:
+        - {type: datastore, name: users_db, stable_key: "datastore:users_db"}
+      facts:
+        - {subject: "datastore:users_db", key: data.classes, value: [pii], confidence: 0.9}
+        - {subject: "datastore:users_db", key: data.encrypted_at_rest, value: false, confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: pii datastore unknown encryption emits needs_info
+    graph:
+      nodes:
+        - {type: datastore, name: users_db, stable_key: "datastore:users_db"}
+      facts:
+        - {subject: "datastore:users_db", key: data.classes, value: [financial], confidence: 0.9}
+        - {subject: "datastore:users_db", key: data.encrypted_at_rest, value: {unknown: true}, status: unknown, confidence: 0.4}
+    expect: {emitted: 1, needs_info: true}
+  - name: pii datastore encrypted emits nothing
+    graph:
+      nodes:
+        - {type: datastore, name: users_db, stable_key: "datastore:users_db"}
+      facts:
+        - {subject: "datastore:users_db", key: data.classes, value: [pii], confidence: 0.9}
+        - {subject: "datastore:users_db", key: data.encrypted_at_rest, value: true, confidence: 0.95}
+    expect: {emitted: 0}

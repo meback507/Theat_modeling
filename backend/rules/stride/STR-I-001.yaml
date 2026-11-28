@@ -1,0 +1,27 @@
+id: STR-I-001
+version: 1
+pack: stride
+title: Sensitive datastore lacks confirmed encryption at rest
+layer: data
+applies_to:
+  node_type: datastore
+  where:
+    - fact: data.classes
+      contains_any: [pii, financial, health, credentials, secrets]
+requires_facts:
+  - data.encrypted_at_rest
+condition:
+  all:
+    - fact: data.encrypted_at_rest
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: high
+weakness_class: unencrypted_data_at_rest
+attack_vector: storage_compromise_disclosure
+tags:
+  - {scheme: STRIDE, code: I}
+  - {scheme: CWE, code: "311"}
+scenario_template: >
+  Sensitive records persisted in {target.name} may be exposed from snapshots or disks without managed encryption at rest.
+mitigation_refs: [MIT-ENC-REST, ASVS-6.1, NIST-SC-28]
+test_hints: [kms_encryption_verified_on_datastore]

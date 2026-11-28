@@ -1,0 +1,26 @@
+id: STR-E-001
+version: 1
+pack: stride
+title: Privileged or admin function lacks confirmed authorization check
+layer: identity_access
+applies_to:
+  node_type: entry_point
+  where:
+    - name_matches: "(?i)(admin|role|privilege|grant|delete|config)"
+requires_facts:
+  - authz.function_level_check
+condition:
+  all:
+    - fact: authz.function_level_check
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: high
+weakness_class: broken_function_level_authorization
+attack_vector: privileged_endpoint_abuse
+tags:
+  - {scheme: STRIDE, code: E}
+  - {scheme: CWE, code: "285"}
+scenario_template: >
+  A low-privilege user invokes privileged operation {target.name} due to missing or unverified role checks.
+mitigation_refs: [MIT-AUTHZ-FUNC, ASVS-4.1, NIST-AC-6]
+test_hints: [non_admin_caller_denied_403]
