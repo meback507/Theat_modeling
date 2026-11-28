@@ -26,6 +26,9 @@ from tmp.api.routers import (
 from tmp.api.routers import (
     settings as settings_router,
 )
+from tmp.api.routers import (
+    threats as threats_router,
+)
 from tmp.core.common.config import AppSettings
 
 
@@ -66,6 +69,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     v1.include_router(versions.router)
     v1.include_router(kb.router)
     v1.include_router(settings_router.router)
+    v1.include_router(threats_router.router)
     app.include_router(v1)
     return app
 

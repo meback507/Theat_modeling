@@ -9,6 +9,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
+from tmp.api.deps.audit import audited
 from tmp.api.deps.auth import RuntimeDep, require_roles
 from tmp.api.schemas.risk import RiskSettingsPayload
 from tmp.core.model.auth_service import Principal
@@ -31,6 +32,7 @@ def get_risk_settings(
 
 
 @router.put("/risk", response_model=RiskSettingsPayload)
+@audited(action="settings.risk.updated", target_kind="settings")
 def update_risk_settings(
     body: RiskSettingsPayload,
     principal: AdminPrincipal,

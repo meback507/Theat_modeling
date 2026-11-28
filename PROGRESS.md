@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **20 / 40 itemized steps complete** (all 7 Phase 0 steps + `13 / 20` Phase 1 steps; Phases 3–5 remain outlines).
+- **Completion:** **21 / 40 itemized steps complete** (all 7 Phase 0 steps + `14 / 20` Phase 1 steps; Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** Step 18 complete and verified (`./ci/all` + `pip-audit`: `137` backend tests passed, `89.37%` total backend coverage; `7` Vitest passed; `vite build` passed; `eval/smoke.py` passed; `0` `pip-audit` vulnerabilities).
+- **Latest Verified Baseline:** Step 19 complete and verified (`./ci/all` + `pip-audit`: `141` backend tests passed, `89.47%` total backend coverage; `7` Vitest passed; `vite build` passed; `eval/smoke.py` passed; `0` `pip-audit` vulnerabilities).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
-| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **13 / 20 steps done** (Step 18 complete; next: Step 19 `FR-R-1`, `FR-R-2`, `FR-R-6`) |
+| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **14 / 20 steps done** (Step 19 complete; next: Step 20 `FR-O-1`, `FR-O-9`, `FR-I-1`) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Not started | 7 steps + exit gate |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** Step 18 complete — ready to start **Step 19 (B): Review lifecycle and requirements** (`FR-R-1`, `FR-R-2`, `FR-R-6`).
+**Current Step:** Step 19 complete — ready to start **Step 20 (B): Basic exports and CLI** (`FR-O-1`, `FR-O-9`, `FR-I-1`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-11-27`)
 
@@ -82,7 +82,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 16 (B):** Threat reasoning and merge (`FR-T-2`..`FR-T-5`)
 - [x] **Step 17 (B):** Verification layer (`FR-V-1`..`FR-V-3`, `FR-V-6`, `FR-V-7`)
 - [x] **Step 18 (B):** Risk, controls, 360 coverage (`FR-T-6`, `FR-T-7`, `FR-T-10`)
-- [ ] **Step 19 (B):** Review lifecycle and requirements (`FR-R-1`, `FR-R-2`, `FR-R-6`)
+- [x] **Step 19 (B):** Review lifecycle and requirements (`FR-R-1`, `FR-R-2`, `FR-R-6`)
 - [ ] **Step 20 (B):** Basic exports and `tmp` CLI (`FR-O-1`, `FR-O-9`, `FR-I-1`)
 - [ ] **Step F2 (F):** Projects list, wizard, inputs + gap questions (`S2`, `S3`, `S5`)
 - [ ] **Step F3 (F):** Run detail and confirmation gate + Monaco evidence (`S6`, `S7`)
@@ -117,6 +117,11 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 19 (B) — Review lifecycle and requirements (`2026-11-28`)
+- Implemented threat review transition state machine and `@mention` extraction (`tmp/review/state_machine.py`) enforcing valid transitions (`ConflictError` on illegal jumps), required reasons on `rejected`/`risk_accepted`, and `Role.SECURITY_LEAD` RBAC + valid non-past `expires_on` on `risk_accepted`.
+- Implemented `ReviewService` (`tmp/review/service.py`, `DEC-0031`), review API schemas (`tmp/api/schemas/review.py`), and all `08-API-SPEC.md` §6 endpoints (`tmp/api/routers/threats.py`) wrapped in `@audited` (`FR-A-5`): `/versions/{vid}/threats`, `/threats/{tid}`, `/threats/{tid}/risk-accept`, `/threats/{tid}/comments`, `/threats/bulk`, `/projects/{pid}/requirements`, and `/threats/{tid}/tests`.
+- Verified via unit (`test_FR_R_1_R_2_R_6_review_state_machine.py`) and PostgreSQL integration (`test_FR_R_1_R_2_R_6_threats_api_and_requirements.py`) tests; full `./ci/all` + `pip-audit` passed (`141 passed in 150.89s`, `89.47%` backend coverage with `routers/threats.py` 100%, `schemas/review.py` 100%, `state_machine.py` 94%, `review/service.py` 86%; `7` Vitest passed; `eval/smoke.py` passed; `0` vulnerabilities).
 
 ### Step 18 (B) — Risk, controls, 360 coverage (`2026-11-28`)
 - Authored `backend/prompts/P-RISK-FACTORS/{meta.yaml,schema.json,v1.md}` (`09-LLM-PROMPTS.md`) proposing bounded `1..5` likelihood/impact factor values without letting LLM compute final scores.

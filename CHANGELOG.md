@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 19 — Review lifecycle and requirements (`FR-R-1`, `FR-R-2`, `FR-R-6`)
+
+- **Threat State Machine & Mentions (`tmp/review/state_machine.py`):**
+  - Implemented `ALLOWED_THREAT_TRANSITIONS` and `validate_threat_transition` enforcing legal review transitions (`ConflictError` on illegal jumps such as `proposed/needs_info/rejected -> mitigated`), required non-empty reasons on `rejected` and `risk_accepted`, `Role.SECURITY_LEAD` RBAC + valid non-past `expires_on` on `risk_accepted`, and `extract_mentions` for `@handle` / `@email` parsing.
+- **Review Lifecycle Service (`tmp/review/service.py`, `DEC-0031`):**
+  - Implemented `ReviewService` with filtered/sorted/paginated register listing (`filter[state|risk|layer|tag|verification|assignee]` and flat aliases), full threat dossier aggregation (`evidence`, `facts`, `controls` + KB standard refs, `requirements`, `test_cases`, `comments`), atomic `bulk_update_threats`, audited `patch_threat` / risk override / risk acceptance, tenant-scoped `@mention` comment resolution, and security requirements tracking (`open`, `in_progress`, `done`, `wont_fix`).
+- **API Endpoints & Verification (`api/routers/threats.py`, `api/schemas/review.py`):**
+  - Exposed all `08-API-SPEC.md` §6 endpoints (`/versions/{vid}/threats`, `/threats/{tid}`, `/threats/{tid}/risk-accept`, `/threats/{tid}/comments`, `/threats/bulk`, `/projects/{pid}/requirements`, `/threats/{tid}/tests`) wrapped with `@audited` (`FR-A-5`) and added unit + PostgreSQL integration tests.
+
 ### Step 18 — Risk, controls, 360 coverage (`FR-T-6`, `FR-T-7`, `FR-T-10`)
 
 - **Prompt Bundle & Risk Scoring (`backend/prompts/P-RISK-FACTORS/`, `tmp/core/model/risk.py`):**

@@ -276,5 +276,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Strictly honors `AGENTS.md` Rule #3 (deterministic scoring always), Rule #2 (never count unconfirmed facts as present controls), `NFR-12` API contract parity, and preserves all existing extraction-tier reporting.
 
+## DEC-0031: Review Register Filter Aliases & Project Requirements Patch Payload
+- **Step:** Step 19 (Review lifecycle and requirements)
+- **Problem:** `08-API-SPEC.md` Section 1 illustrates bracketed filter parameters (`?filter[state]=proposed&filter[risk]=high&sort=-risk_score`), Section 6 defines `GET/POST/PATCH /projects/{id}/requirements` on a single collection URL without a separate `{requirement_id}` path segment, and `threats` stores `risk_override` JSONB without dedicated `risk_accepted_*` columns.
+- **Options:**
+  1. Support only unbracketed query keys, add an undocumented `/requirements/{rid}` URL path, or alter `threats` DDL columns without necessity.
+  2. Support both `filter[field]` (`filter[state]`, `filter[risk]`, `filter[layer]`, `filter[tag]`, `filter[verification]`, `filter[assignee]`) and clean flat aliases on `GET /versions/{vid}/threats`, accept `requirement_id` cleanly in `PATCH /projects/{id}/requirements`, store structured `risk_acceptance` metadata (`expires_on`, `reason`, `accepted_by`, `accepted_at`) alongside `assignee` (owner) and `due_date` inside `threats`, and enforce `Role.SECURITY_LEAD` on `RISK_ACCEPTED` transitions.
+- **Choice:** Option 2.
+- **Reason:** Matches `08-API-SPEC.md` route paths literally with zero schema divergence, satisfies `FR-R-1` (owner, expiry, mandatory rejection reason), `FR-R-2`, and `FR-R-6`, and prevents `12-TEST-EVAL.md` endpoint mismatches.
+
 
 
