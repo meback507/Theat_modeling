@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step F2 — Projects list, wizard, inputs + gap questions (`S2`, `S3`, `S5`)
+
+- **Typed Project & Inputs API Client (`frontend/src/api/client.ts`, `auth.ts`, `projects.ts`):**
+  - Extracted shared HTTP/CSRF helper into `frontend/src/api/client.ts` (supporting JSON and `FormData` multipart uploads cleanly) and added typed client bindings for `/api/v1/projects/*` (`list`, `get`, `create`, `update`, `archive`, `inputs`, `completeness`, `questions`, `business-rules`, `runs`).
+- **Design-System Project Primitives (`frontend/src/components/projects/ProjectPrimitives.tsx`):**
+  - Implemented `WizardStepper`, `RepoSourceForm`, `FileDropzone`, `CompletenessPanel` (mandatory/recommended checklists + 9-layer readiness with hatched `"Not assessed"` markers), and inline `GapQuestionForm` (`boolean`, `choice`, `text` locking answers as `Human`-sourced with `ProvenanceGlyph`).
+- **Screens S2, S3, S5 & App Routing (`frontend/src/features/projects/*`, `App.tsx`):**
+  - Implemented `ProjectsListScreen` (`S2`) with search, `Kind`/`Status`/`Owner` filters, saved view presets, client clone `Duplicate` (`DEC-0033`), `ConfirmDialog` archival, RBAC gating, plus loading/empty/error/permission-denied states.
+  - Implemented 5-step `NewProjectWizard` (`S3`: Basics -> Approach -> Inputs -> Context -> Review) creating/updating project drafts and blocking Step 3 `Continue` whenever mandatory inputs are missing (`FR-P-2`).
+  - Implemented `ProjectInputsScreen` (`S5`) with `[Add input type]` switcher, registered inputs table, inline `GapQuestionForm`, completeness meter, and `[Start run]` (`Idempotency-Key`) wired into `App.tsx` (`/projects`, `/projects/new`, `/projects/:id/inputs`, `/projects/:id/runs/:runId`).
+  - Verified via 12 Vitest + `axe-core` tests (`ProjectsFlow.test.tsx`), `eslint`, `tsc -b --noEmit`, and `vite build`.
+
 ### Step 20 — Basic exports and CLI (`FR-O-1`, `FR-O-9`, `FR-I-1`)
 
 - **Database Schema & Model (`alembic/versions/0005_exports.py`, `03-DATA-MODEL.md`, `tmp/core/model/orm.py`):**

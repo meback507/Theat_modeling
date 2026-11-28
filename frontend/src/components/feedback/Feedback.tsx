@@ -205,15 +205,17 @@ export function EmptyState({
   sentence,
   actionLabel,
   onAction,
+  actionDisabled = false,
 }: {
   sentence: string;
   actionLabel: string;
   onAction?: () => void;
+  actionDisabled?: boolean;
 }) {
   return (
     <div className="flex flex-col items-start gap-3 rounded-[var(--radius-control)] border border-rule bg-surface p-6">
       <p className="tmp-prose m-0 text-sm text-ink-2">{sentence}</p>
-      <Button variant="primary" onClick={onAction}>
+      <Button variant="primary" disabled={actionDisabled} onClick={onAction}>
         {actionLabel}
       </Button>
     </div>

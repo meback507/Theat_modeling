@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **22 / 40 itemized steps complete** (all 7 Phase 0 steps + `15 / 20` Phase 1 steps; Phases 3–5 remain outlines).
+- **Completion:** **23 / 40 itemized steps complete** (all 7 Phase 0 steps + `16 / 20` Phase 1 steps; Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** Step 20 complete and verified (`./ci/all` + `pip-audit`: `144` backend tests passed, `89.34%` total backend coverage; `7` Vitest passed; `vite build` passed; `eval/smoke.py` passed; `0` `pip-audit` vulnerabilities).
+- **Latest Verified Baseline:** Step F2 complete (`eslint` 0 errors, `tsc` clean, `12` Vitest + `axe-core` tests passed, `vite build` clean; full `./ci/all` + `pip-audit` verifying monorepo parity).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
-| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **15 / 20 steps done** (all backend steps 6..20 complete; next: Step F2 `S2`, `S3`, `S5`) |
+| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **16 / 20 steps done** (`Steps 6..20, F2` done; next: Step F3 `S6`, `S7`) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Not started | 7 steps + exit gate |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** Step 20 complete — ready to start **Step F2 (F): Projects list, wizard, inputs + gap questions** (`S2`, `S3`, `S5`).
+**Current Step:** Step F2 complete — ready to start **Step F3 (F): Run detail and confirmation gate + Monaco evidence** (`S6`, `S7`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-11-27`)
 
@@ -37,8 +37,8 @@
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
 2. Pull latest `origin/dev` if switching machines (`git pull origin dev`).
-3. Start **Step 17 (B): Verification layer** (`FR-V-1`..`FR-V-3`, `FR-V-6`, `FR-V-7`, `docs/spec/11-BUILD-PLAN.md`):
-   - Evidence existence/range resolution, `P-VERIFY-THREAT` integration, `verified`/`plausible`/`needs_info` states, minimum-confidence propagation, output sanitization, and `contradicted` handling creating gate items.
+3. Start **Step F3 (F): Run detail and confirmation gate + Monaco evidence** (`S6`, `S7`, `docs/spec/07-WIREFRAMES.md`, `docs/spec/11-BUILD-PLAN.md`):
+   - Live run timeline (`GET /runs/{runId}`, `/stages`, `/coverage-report`, `/events` SSE, `/cancel`, `/retry-stage`), ranked confirmation gate queue (`j/k/a/r/u`, bulk confirm + undo, skip gate modal with unconfirmed-model warning), and Monaco evidence viewer.
 
 ---
 
@@ -84,7 +84,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 18 (B):** Risk, controls, 360 coverage (`FR-T-6`, `FR-T-7`, `FR-T-10`)
 - [x] **Step 19 (B):** Review lifecycle and requirements (`FR-R-1`, `FR-R-2`, `FR-R-6`)
 - [x] **Step 20 (B):** Basic exports and `tmp` CLI (`FR-O-1`, `FR-O-9`, `FR-I-1`)
-- [ ] **Step F2 (F):** Projects list, wizard, inputs + gap questions (`S2`, `S3`, `S5`)
+- [x] **Step F2 (F):** Projects list, wizard, inputs + gap questions (`S2`, `S3`, `S5`)
 - [ ] **Step F3 (F):** Run detail and confirmation gate + Monaco evidence (`S6`, `S7`)
 - [ ] **Step F4 (F):** Model graph with React Flow + inspector (`S8`)
 - [ ] **Step F5 (F):** Threat register + keyboard review + inspector (`S9`)
@@ -117,6 +117,12 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step F2 (F) — Projects list, wizard, inputs + gap questions (`2026-11-28`)
+- Extracted shared CSRF/multipart-capable HTTP helper (`frontend/src/api/client.ts`) and implemented typed API bindings for `/api/v1/projects/*` (`frontend/src/api/projects.ts`).
+- Implemented design-system project components (`WizardStepper`, `RepoSourceForm`, `FileDropzone`, `CompletenessPanel` with 9-layer hatched `"Not assessed"` state, and `GapQuestionForm` locking human-sourced answers with `ProvenanceGlyph`) with zero inline hex/pixel styles.
+- Implemented screens `ProjectsListScreen` (`S2`), 5-step `NewProjectWizard` (`S3`, blocking Continue when `missing_mandatory` is non-empty, `FR-P-2`, `DEC-0033`), and `ProjectInputsScreen` (`S5`) with full loading, empty, error, and permission-denied states, wired into `App.tsx`.
+- Verified via `ProjectsFlow.test.tsx` (12 Vitest tests passing across S2/S3/S5/F1 + `axe-core` accessibility checks passing), `eslint`, `tsc -b --noEmit`, `vite build`, and full `./ci/all`.
 
 ### Step 20 (B) — Basic exports and CLI (`2026-11-28`)
 - Added tenant-isolated `exports` table via reversible Alembic migration `0005_exports.py` (`tenant_id`, RLS `tenant_isolation`, `Idempotency-Key` uniqueness, `03-DATA-MODEL.md`, `DEC-0032`) and `ExportORM`.

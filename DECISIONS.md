@@ -294,5 +294,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Gives crash-safe export metadata/download tracking under PostgreSQL RLS with `Idempotency-Key` deduplication and respects every `03-DATA-MODEL.md` and `import-linter` rule.
 
+## DEC-0033: Step F2 S2 Duplicate Action & S3 Draft Persistence Timing
+- **Step:** Step F2 (Projects list, wizard, inputs + gap questions)
+- **Problem:** `07-WIREFRAMES.md` S2 specifies a `Duplicate` action on projects while `FR-P-7` is tagged `P2` in `01-SRS.md` and `08-API-SPEC.md` §3 has no `/projects/{id}/duplicate` endpoint in Phase 1. Additionally, `S3` New Project Wizard Step 3 collects real multipart/repo inputs and checks backend mandatory-input readiness (`FR-P-2`).
+- **Options:**
+  1. Add a new non-spec `/projects/{id}/duplicate` endpoint or mock input readiness solely on the frontend without calling `POST /projects/{id}/inputs` and `GET /projects/{id}/completeness`.
+  2. Keep backend API strictly aligned with `08-API-SPEC.md`: implement S2 `Duplicate` on the client by invoking `POST /api/v1/projects` with `<name> (copy)` and cloned project settings/rules, and persist the draft project when advancing from Step 2 (`Approach`) to Step 3 (`Inputs`) so Step 3 uploads real files/repos and blocks `Continue` strictly from live backend `CompletenessResponse.ready_to_run`.
+- **Choice:** Option 2.
+- **Reason:** Avoids undocumented backend endpoints (`AGENTS.md`), reuses existing `PATCH` (`If-Match`) and `GET /completeness` guarantees, and enforces `FR-P-2` consistently between CLI, API, and UI.
+
 
 
