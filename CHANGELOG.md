@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step F4 — Model graph with React Flow + inspector (`S8`)
+
+- **Model Graph & Node Detail Bindings (`frontend/src/api/runs.ts`):**
+  - Added typed client functions `getVersionSummary`, `getVersionGraph` (`layer`, `min_confidence`, `include_unconfirmed`), and `getVersionNodeDetail` matching `08-API-SPEC.md` §5.
+- **React Flow Canvas, ELK Auto-Layout & Node Inspector (`frontend/src/features/model/*`):**
+  - Added `@xyflow/react@13.0.3` (`MIT`) and `elkjs@0.12.2` (`EPL-2.0` elected per `DEC-0035`) in [THIRD_PARTY.md](THIRD_PARTY.md), bundled locally via `elk.bundled.js` (`elkLayout.ts`) with nested trust-boundary group boxes (`trustBoundary`), token-styled typed entity nodes (`modelEntity`), `ProvenanceGlyph` markers, and dashed edges for unconfirmed assumptions (`ModelGraphCanvas.tsx`).
+  - Implemented `NodeInspector` showing node metadata, facts with `UnknownPattern` (`searched[]`), inline `PATCH /facts/{fid}` editing, evidence chips wired to `EvidenceViewer`, and linked threat navigation.
+  - Implemented `ModelGraphScreen` (`S8`) with `layer` / `min_confidence` / `include_unconfirmed` filters, toggleable minimap, `[Graph view] / [Table view]` accessible toggle, `unconfirmed-model` banner, loading/empty/error/permission-denied states, wired into `App.tsx` (`/projects/:id/model` and `/projects/:id/threats` placeholder).
+  - Verified via `ModelGraphFlow.test.tsx` (`19` Vitest tests passing across F1..F4 + `axe-core`), `eslint`, `tsc -b --noEmit`, `vite build`, and full `./ci/all`.
+
 ### Step F3 — Run detail and confirmation gate + Monaco evidence (`S6`, `S7`)
 
 - **Runs & Gate Typed API Client (`frontend/src/api/runs.ts`):**

@@ -163,6 +163,29 @@ export interface FactListResponse {
   items: GateFactSnapshot[];
 }
 
+export interface EdgeSummaryRecord {
+  id: string;
+  stable_key: string;
+  type: string;
+  src_node_id: string;
+  dst_node_id: string;
+  attrs: Record<string, unknown>;
+}
+
+export interface ModelGraphResponse {
+  version_id: string;
+  nodes: GateNodeSnapshot[];
+  edges: EdgeSummaryRecord[];
+}
+
+export interface NodeDetailResponse {
+  version_id: string;
+  node: GateNodeSnapshot;
+  facts: GateFactSnapshot[];
+  evidence: EvidenceSnapshot[];
+  linked_threat_ids: string[];
+}
+
 export interface RunStatusEvent {
   run_id: string;
   status: string;
@@ -199,6 +222,39 @@ export async function retryRunStage(runId: string, stage: string): Promise<RunRe
 
 export async function listProjectVersions(projectId: string): Promise<ModelVersionListResponse> {
   return apiRequest<ModelVersionListResponse>(`/api/v1/projects/${projectId}/versions`);
+}
+
+export async function getVersionSummary(versionId: string): Promise<ModelVersionSummary> {
+  return apiRequest<ModelVersionSummary>(`/api/v1/versions/${versionId}`);
+}
+
+export async function getVersionGraph(
+  versionId: string,
+  filters?: {
+    layer?: string | null;
+    minConfidence?: number | null;
+    includeUnconfirmed?: boolean;
+  },
+): Promise<ModelGraphResponse> {
+  const params = new URLSearchParams();
+  if (filters?.layer && filters.layer !== "all") {
+    params.set("layer", filters.layer);
+  }
+  if (filters?.minConfidence !== null && filters?.minConfidence !== undefined) {
+    params.set("min_confidence", String(filters.minConfidence));
+  }
+  if (filters?.includeUnconfirmed !== undefined) {
+    params.set("include_unconfirmed", String(filters.includeUnconfirmed));
+  }
+  const qs = params.toString();
+  return apiRequest<ModelGraphResponse>(`/api/v1/versions/${versionId}/graph${qs ? `?${qs}` : ""}`);
+}
+
+export async function getVersionNodeDetail(
+  versionId: string,
+  nodeId: string,
+): Promise<NodeDetailResponse> {
+  return apiRequest<NodeDetailResponse>(`/api/v1/versions/${versionId}/nodes/${nodeId}`);
 }
 
 export async function getGateQueue(versionId: string): Promise<GateQueueResponse> {

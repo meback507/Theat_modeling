@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **24 / 40 itemized steps complete** (all 7 Phase 0 steps + `17 / 20` Phase 1 steps; Phases 3–5 remain outlines).
+- **Completion:** **25 / 40 itemized steps complete** (all 7 Phase 0 steps + `18 / 20` Phase 1 steps; Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** Step F3 complete (`eslint` 0 errors, `tsc` clean, `16` Vitest + `axe-core` tests passed, `vite build` clean with bundled Monaco; full `./ci/all` + `pip-audit` verifying monorepo parity).
+- **Latest Verified Baseline:** Step F4 complete (`eslint` 0 errors, `tsc` clean, `19` Vitest + `axe-core` tests passed, `vite build` clean; full `./ci/all` + `pip-audit` verifying monorepo parity).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
-| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **17 / 20 steps done** (`Steps 6..20, F2, F3` done; next: Step F4 `S8`) |
+| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **18 / 20 steps done** (`Steps 6..20, F2..F4` done; next: Step F5 `S9`) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Not started | 7 steps + exit gate |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** Step F3 complete — ready to start **Step F4 (F): Model graph with React Flow + inspector** (`S8`).
+**Current Step:** Step F4 complete — ready to start **Step F5 (F): Threat register + keyboard review + inspector** (`S9`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-11-28`)
 
@@ -27,18 +27,18 @@
 
 | Milestone | Remaining Scope | Solo Engineer (Hrs) | AI-Assisted + Review (Hrs) |
 |---|---|---:|---:|
-| **Phase 1 MVP Remaining** | Steps `F4..F6`, Phase 1 Exit | 41 – 64 | 9 – 14.5 |
+| **Phase 1 MVP Remaining** | Steps `F5..F6`, Phase 1 Exit | 28 – 44 | 6 – 10 |
 | **Phase 2 (Artifacts/Outputs/CI)** | Steps `21..26`, `F7`, Phase 2 Exit | 132 – 190 | 27 – 40 |
 | **Phase 2b (Vulnerability Context)** | Steps `27..31`, `F8` | 96 – 138 | 19.5 – 30 |
-| **Phases 1–2b Subtotal (Detailed)** | **16 itemized steps + 2 exit gates** | **269 – 392** | **55.5 – 84.5** |
+| **Phases 1–2b Subtotal (Detailed)** | **15 itemized steps + 2 exit gates** | **256 – 372** | **52.5 – 80** |
 | **Phases 3–5 (Outlines)** | Cloud/AI/Adapters, IT Estate, Hardening + pentest | 240 – 370 | 50 – 79 |
-| **Grand Total (All Phases 1–5)** | **Full platform roadmap** | **509 – 762** | **105.5 – 163.5** |
+| **Grand Total (All Phases 1–5)** | **Full platform roadmap** | **496 – 742** | **102.5 – 159** |
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
 2. Pull latest `origin/dev` if switching machines (`git pull origin dev`).
-3. Start **Step F4 (F): Model graph with React Flow + inspector** (`S8`, `docs/spec/07-WIREFRAMES.md`, `docs/spec/11-BUILD-PLAN.md`):
-   - Interactive React Flow / elkjs trust-boundary model canvas (`/projects/:id/model`, `GET /versions/{vid}/graph`, `/versions/{vid}/nodes/{nid}`), provenance glyphs, dashed unconfirmed edges, layer/confidence filters, and node/fact inspector.
+3. Start **Step F5 (F): Threat register + keyboard review + inspector** (`S9`, `docs/spec/07-WIREFRAMES.md`, `docs/spec/11-BUILD-PLAN.md`):
+   - Virtualized threat register (`/projects/:id/threats`, `GET /versions/{vid}/threats`), state/risk/layer/tag/verification filters, bulk actions, keyboard review (`j`/`k`/`a`/`r`), inspector (`EvidenceViewer`, risk override, risk accept, controls, requirements, tests, comments).
 
 ---
 
@@ -86,7 +86,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 20 (B):** Basic exports and `tmp` CLI (`FR-O-1`, `FR-O-9`, `FR-I-1`)
 - [x] **Step F2 (F):** Projects list, wizard, inputs + gap questions (`S2`, `S3`, `S5`)
 - [x] **Step F3 (F):** Run detail and confirmation gate + Monaco evidence (`S6`, `S7`)
-- [ ] **Step F4 (F):** Model graph with React Flow + inspector (`S8`)
+- [x] **Step F4 (F):** Model graph with React Flow + inspector (`S8`)
 - [ ] **Step F5 (F):** Threat register + keyboard review + inspector (`S9`)
 - [ ] **Step F6 (F):** Overview, coverage, reports & exports + P1 Playwright E2E (`S4`, `S10`, `S12`)
 - [ ] **Phase 1 Exit:** Eval thresholds + baseline beats `plain_llm.py` + Self-security checklist
@@ -117,6 +117,12 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step F4 (F) — Model graph with React Flow + inspector (`2026-11-28`)
+- Extended `frontend/src/api/runs.ts` with `getVersionSummary`, `getVersionGraph` (`layer`, `min_confidence`, `include_unconfirmed`), and `getVersionNodeDetail`.
+- Added `@xyflow/react@13.0.3` (`MIT`) and `elkjs@0.12.2` (`EPL-2.0` elected under dual license, `DEC-0035`) in `THIRD_PARTY.md`, bundled locally via `elk.bundled.js` (`elkLayout.ts`) with trust-boundary container groups, token-styled entity nodes, `ProvenanceGlyph` indicators, and dashed edges for unconfirmed assumptions (`ModelGraphCanvas.tsx`).
+- Implemented `NodeInspector` (node metadata, facts with `UnknownPattern` `searched[]`, inline `PATCH /facts/{fid}`, evidence chips + `EvidenceViewer`, and linked threat navigation) and `ModelGraphScreen` (`S8`: layer/confidence/unconfirmed filters, minimap, accessible `[Graph view] / [Table view]`, `unconfirmed-model` banner, loading/empty/error/permission-denied states) wired into `App.tsx`.
+- Verified via `ModelGraphFlow.test.tsx` (`19` Vitest tests passing across F1..F4 + `axe-core` checks passing), `eslint`, `tsc -b --noEmit`, `vite build`, `npm audit` (`0` vulnerabilities), and full `./ci/all` + `pip-audit`.
 
 ### Step F3 (F) — Run detail and confirmation gate + Monaco evidence (`2026-11-28`)
 - Added typed run orchestration, version, fact, and confirmation gate API client (`frontend/src/api/runs.ts`), including live SSE subscription (`subscribeRunEvents`).

@@ -73,6 +73,8 @@ Lockfiles: `backend/requirements.lock` and `frontend/package-lock.json`.
 | axe-core | 4.14.1 | MPL-2.0 | dev | Automated WCAG 2.2 AA accessibility assertions |
 | @playwright/test | 1.65.1 | Apache-2.0 | dev | End-to-end browser test runner |
 | monaco-editor | 0.58.0 | MIT | runtime | Read-only source & artifact evidence viewer (`05-TECH-STACK`, Step F3) |
+| @xyflow/react | 13.0.3 | MIT | runtime | Interactive model graph canvas & trust-boundary groups (`05-TECH-STACK`, Step F4) |
+| elkjs | 0.12.2 | EPL-2.0 (elected over GPL-3.0-or-later) | runtime | Hierarchical layered graph auto-layout via bundled `elk.bundled.js` (`DEC-0035`) |
 
 ## Knowledge Base & Rule Packs
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, fetchMe, logout } from "./api/auth";
 import type { ProjectRecord } from "./api/projects";
@@ -15,6 +16,7 @@ import { AppShell } from "./components/shell/Shell";
 import { applyTheme, getStoredTheme } from "./design/theme";
 import type { CommandItem, MeUser, NavItem, ProjectSummary, ThemeMode } from "./design/types";
 import { LoginScreen } from "./features/auth/LoginScreen";
+import { ModelGraphScreen } from "./features/model/ModelGraphScreen";
 import { NewProjectWizard } from "./features/projects/NewProjectWizard";
 import { ProjectInputsScreen } from "./features/projects/ProjectInputsScreen";
 import { ProjectsListScreen } from "./features/projects/ProjectsListScreen";
@@ -47,7 +49,8 @@ type ParsedRoute =
   | { kind: "project_inputs"; projectId: string }
   | { kind: "project_run"; projectId: string; runId: string }
   | { kind: "project_gate"; projectId: string; versionId: string | null }
-  | { kind: "project_model"; projectId: string };
+  | { kind: "project_model"; projectId: string; versionId: string | null }
+  | { kind: "project_threats"; projectId: string };
 
 function parseAppRoute(locationLike: { pathname: string; search: string }): ParsedRoute {
   const { pathname, search } = locationLike;
@@ -69,7 +72,16 @@ function parseAppRoute(locationLike: { pathname: string; search: string }): Pars
   }
   const modelMatch = /^\/projects\/([^/]+)\/model\/?$/.exec(pathname);
   if (modelMatch?.[1]) {
-    return { kind: "project_model", projectId: modelMatch[1] };
+    const params = new URLSearchParams(search);
+    return {
+      kind: "project_model",
+      projectId: modelMatch[1],
+      versionId: params.get("versionId"),
+    };
+  }
+  const threatsMatch = /^\/projects\/([^/]+)\/threats\/?$/.exec(pathname);
+  if (threatsMatch?.[1]) {
+    return { kind: "project_threats", projectId: threatsMatch[1] };
   }
   const inputsMatch = /^\/projects\/([^/]+)\/inputs\/?$/.exec(pathname);
   if (inputsMatch?.[1]) {
@@ -86,18 +98,16 @@ function isDesignRouteAvailable(): boolean {
   return import.meta.env.DEV || import.meta.env.MODE === "test";
 }
 
-function GateRouteResolver({
+function VersionRouteResolver({
   projectId,
   explicitVersionId,
-  user,
   onBack,
-  onApproved,
+  renderVersion,
 }: {
   projectId: string;
   explicitVersionId: string | null;
-  user: MeUser;
   onBack: () => void;
-  onApproved: (versionId: string, unconfirmedModel: boolean) => void;
+  renderVersion: (versionId: string) => ReactNode;
 }) {
   const [resolvedVersionId, setResolvedVersionId] = useState<string | null>(explicitVersionId);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -135,18 +145,7 @@ function GateRouteResolver({
     return <Skeleton rows={5} />;
   }
 
-  return (
-    <ConfirmationGateScreen
-      key={activeVersionId}
-      projectId={projectId}
-      versionId={activeVersionId}
-      user={user}
-      onBack={onBack}
-      onApproved={(res) => {
-        onApproved(res.version_id, res.unconfirmed_model);
-      }}
-    />
-  );
+  return <>{renderVersion(activeVersionId)}</>;
 }
 
 export function App() {
@@ -157,7 +156,6 @@ export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => getStoredTheme());
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
-  const [unconfirmedModelBanner, setUnconfirmedModelBanner] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [session, setSession] = useState<SessionState>({ status: "loading" });
 
@@ -326,7 +324,9 @@ export function App() {
       ? "runs"
       : route.kind === "project_model"
         ? "models"
-        : "projects";
+        : route.kind === "project_threats"
+          ? "threats"
+          : "projects";
   const activeTab =
     route.kind === "project_inputs"
       ? "inputs"
@@ -334,7 +334,9 @@ export function App() {
         ? "gate"
         : route.kind === "project_model"
           ? "model"
-          : "overview";
+          : route.kind === "project_threats"
+            ? "threats"
+            : "overview";
 
   const commands: CommandItem[] = [
     {
@@ -412,41 +414,66 @@ export function App() {
     }
     if (route.kind === "project_gate") {
       return (
-        <GateRouteResolver
+        <VersionRouteResolver
           projectId={route.projectId}
           explicitVersionId={route.versionId}
-          user={session.user}
           onBack={() => {
             navigateTo(`/projects/${route.projectId}/inputs`);
           }}
-          onApproved={(_versionId, unconfirmed) => {
-            setUnconfirmedModelBanner(unconfirmed);
-            navigateTo(`/projects/${route.projectId}/model`);
-          }}
+          renderVersion={(vid) => (
+            <ConfirmationGateScreen
+              key={vid}
+              projectId={route.projectId}
+              versionId={vid}
+              user={session.user}
+              onBack={() => {
+                navigateTo(`/projects/${route.projectId}/inputs`);
+              }}
+              onApproved={(res) => {
+                navigateTo(`/projects/${route.projectId}/model?versionId=${encodeURIComponent(res.version_id)}`);
+              }}
+            />
+          )}
         />
       );
     }
     if (route.kind === "project_model") {
       return (
-        <section className="flex flex-col gap-3 rounded-[var(--radius-control)] border border-rule bg-surface p-4">
-          <h2 className="m-0 text-base font-semibold text-ink">Model approved</h2>
-          {unconfirmedModelBanner ? (
-            <Banner
-              variant="warn"
-              banner={{
-                type: "unconfirmed-model",
-                message: "Unconfirmed model: confirmation gate was skipped; review open items before sign-off.",
+        <VersionRouteResolver
+          projectId={route.projectId}
+          explicitVersionId={route.versionId}
+          onBack={() => {
+            navigateTo(`/projects/${route.projectId}/inputs`);
+          }}
+          renderVersion={(vid) => (
+            <ModelGraphScreen
+              key={vid}
+              projectId={route.projectId}
+              versionId={vid}
+              user={session.user}
+              onOpenGate={(gateVid) => {
+                navigateTo(`/projects/${route.projectId}/gate?versionId=${encodeURIComponent(gateVid)}`);
+              }}
+              onOpenThreat={(tid) => {
+                navigateTo(`/projects/${route.projectId}/threats?threatId=${encodeURIComponent(tid)}`);
               }}
             />
-          ) : null}
+          )}
+        />
+      );
+    }
+    if (route.kind === "project_threats") {
+      return (
+        <section className="flex flex-col gap-3 rounded-[var(--radius-control)] border border-rule bg-surface p-4">
+          <h2 className="m-0 text-base font-semibold text-ink">Threat register</h2>
           <Banner
             variant="info"
             banner={{
               type: "rules-only-mode",
-              message: "Interactive React Flow model graph and node inspector activate in Step F4.",
-              actionLabel: "Back to inputs",
+              message: "Interactive threat register, keyboard review, and risk inspector activate in Step F5.",
+              actionLabel: "Back to model graph",
               onAction: () => {
-                navigateTo(`/projects/${route.projectId}/inputs`);
+                navigateTo(`/projects/${route.projectId}/model`);
               },
             }}
           />
@@ -531,6 +558,7 @@ export function App() {
               { id: "inputs", label: "Inputs" },
               { id: "gate", label: "Gate" },
               { id: "model", label: "Model" },
+              { id: "threats", label: "Threats" },
             ]
       }
       activeTabId={activeTab}
@@ -542,6 +570,8 @@ export function App() {
           navigateTo(`/projects/${routeProjectId}/gate`);
         } else if (tabId === "model") {
           navigateTo(`/projects/${routeProjectId}/model`);
+        } else if (tabId === "threats") {
+          navigateTo(`/projects/${routeProjectId}/threats`);
         } else {
           navigateTo(`/projects/${routeProjectId}`);
         }
