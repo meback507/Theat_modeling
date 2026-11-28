@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **19 / 40 itemized steps complete** (all 7 Phase 0 steps + `12 / 20` Phase 1 steps; Phases 3–5 remain outlines).
+- **Completion:** **20 / 40 itemized steps complete** (all 7 Phase 0 steps + `13 / 20` Phase 1 steps; Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** Step 17 complete and verified (`./ci/all` + `pip-audit`: `131` backend tests passed, `89.41%` total backend coverage; `7` Vitest passed; `vite build` passed; `eval/smoke.py` passed; `0` `pip-audit` vulnerabilities).
+- **Latest Verified Baseline:** Step 18 complete and verified (`./ci/all` + `pip-audit`: `137` backend tests passed, `89.37%` total backend coverage; `7` Vitest passed; `vite build` passed; `eval/smoke.py` passed; `0` `pip-audit` vulnerabilities).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
-| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **12 / 20 steps done** (Step 17 complete; next: Step 18 `FR-T-6`, `FR-T-7`, `FR-T-10`) |
+| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **13 / 20 steps done** (Step 18 complete; next: Step 19 `FR-R-1`, `FR-R-2`, `FR-R-6`) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Not started | 7 steps + exit gate |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** Step 17 complete — ready to start **Step 18 (B): Risk, controls, 360 coverage** (`FR-T-6`, `FR-T-7`, `FR-T-10`).
+**Current Step:** Step 18 complete — ready to start **Step 19 (B): Review lifecycle and requirements** (`FR-R-1`, `FR-R-2`, `FR-R-6`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-11-27`)
 
@@ -81,7 +81,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 15 (B):** Knowledge base, rule engine, candidate generation (`FR-K-1`, `FR-K-2`, `FR-K-4`, `FR-T-1`)
 - [x] **Step 16 (B):** Threat reasoning and merge (`FR-T-2`..`FR-T-5`)
 - [x] **Step 17 (B):** Verification layer (`FR-V-1`..`FR-V-3`, `FR-V-6`, `FR-V-7`)
-- [ ] **Step 18 (B):** Risk, controls, 360 coverage (`FR-T-6`, `FR-T-7`, `FR-T-10`)
+- [x] **Step 18 (B):** Risk, controls, 360 coverage (`FR-T-6`, `FR-T-7`, `FR-T-10`)
 - [ ] **Step 19 (B):** Review lifecycle and requirements (`FR-R-1`, `FR-R-2`, `FR-R-6`)
 - [ ] **Step 20 (B):** Basic exports and `tmp` CLI (`FR-O-1`, `FR-O-9`, `FR-I-1`)
 - [ ] **Step F2 (F):** Projects list, wizard, inputs + gap questions (`S2`, `S3`, `S5`)
@@ -117,6 +117,12 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 18 (B) — Risk, controls, 360 coverage (`2026-11-28`)
+- Authored `backend/prompts/P-RISK-FACTORS/{meta.yaml,schema.json,v1.md}` (`09-LLM-PROMPTS.md`) proposing bounded `1..5` likelihood/impact factor values without letting LLM compute final scores.
+- Implemented deterministic risk scoring (`qualitative_matrix`, `dread`, `cvss_like`), `RiskService` for tenant risk settings (`GET/PUT /api/v1/settings/risk` restricted to `Role.ADMIN`) and audited `override_threat_risk` enforcing required reasons (`tmp/core/model/risk.py`, `api/routers/settings.py`, `DEC-0030`).
+- Implemented `mitigations` KB catalog seeding & standard mappings, verified control presence evaluation and residual risk calculation (`tmp/engine/controls.py`), 9-layer 360 coverage matrix marking zero-evidence layers `not_assessed` (`hatched: true`, `tmp/engine/coverage360.py`, `GET /api/v1/versions/{version_id}/coverage`), and `execute_scoring_stage` (`tmp/engine/scoring.py`, `workers/tasks.py`).
+- Verified via unit (`test_FR_T_6_T_7_T_10_risk_controls_coverage.py`) and PostgreSQL integration (`test_FR_T_6_T_7_T_10_risk_controls_coverage_pipeline.py`) tests; full `./ci/all` + `pip-audit` passed (`137 passed in 146.35s`, `89.37%` backend coverage with `risk.py` 89%, `controls.py` 89%, `coverage360.py` 100%, `scoring.py` 86%, `settings.py` 100%, `versions.py` 98%; `7` Vitest passed; `eval/smoke.py` passed; `0` vulnerabilities).
 
 ### Step 17 (B) — Verification layer (`2026-11-28`)
 - Implemented standalone evidence existence and line/element resolver (`tmp/verification/evidence_checker.py`, `DEC-0029`) validating workspace files, ZIP/IaC/diagram/document `ArtifactStore` inputs, diagram identifiers, and answers without importing `tmp.ingestion`.

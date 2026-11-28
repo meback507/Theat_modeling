@@ -21,6 +21,7 @@ from tmp.core.model.auth_service import (
 )
 from tmp.core.model.gate_service import GateService
 from tmp.core.model.project_service import ProjectService
+from tmp.core.model.risk import RiskService
 from tmp.core.model.run_service import RunService
 from tmp.workers.dispatcher import CeleryRunDispatcher
 
@@ -44,6 +45,7 @@ class AppRuntime:
     run_service: RunService
     gate_service: GateService
     kb_service: KBQueryService
+    risk_service: RiskService
 
 
 def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
@@ -99,4 +101,5 @@ def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
         run_service=run_service,
         gate_service=gate_service,
         kb_service=kb_service,
+        risk_service=RiskService(session_factory=session_factory, settings=cfg),
     )

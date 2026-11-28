@@ -267,5 +267,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Preserves strict module isolation enforced by `import-linter`, works both when a workspace exists on disk and on stateless workers reading `ArtifactStore` blobs, prevents duplicate gate items on stage retries, and satisfies `FR-V-1..3`, `FR-V-6`, and `FR-V-7`.
 
+## DEC-0030: Risk Scoring Scales, Control-Presence Rules, and 360 Coverage Persistence
+- **Step:** Step 18 (Risk, controls, 360 coverage)
+- **Problem:** `FR-T-6` supports multiple risk scoring methods (`qualitative_matrix`, `dread`, `cvss_like`) configured per tenant while `P-RISK-FACTORS` outputs bounded `1..5` likelihood/impact factor assessments; additionally, `03-DATA-MODEL.md` stores extraction-tier metrics in `model_versions.coverage_report` while `08-API-SPEC.md` §5 exposes `GET /versions/{vid}/coverage` for the 9-layer 360 coverage matrix (`FR-T-10`).
+- **Options:**
+  1. Let the LLM directly output numeric final risk scores and overwrite `coverage_report` with only layer metrics (breaking `GET /runs/{rid}/coverage-report`).
+  2. Compute risk scores deterministically in code (`1..25` product scale for `qualitative_matrix` against configurable thresholds / optional cell overrides; normalized `0..10` scale for `dread` and `cvss_like`), require `status == FactStatus.CONFIRMED` on `control.present` or mapped security facts before lowering `residual_risk`, merge the 9-layer 360 matrix under `coverage_report["layer_matrix"]` while also serving it cleanly at `GET /api/v1/versions/{version_id}/coverage` with explicit `hatched: true` and `status: "not_assessed"` whenever `evidence_count == 0`, and expose `GET/PUT /api/v1/settings/risk` restricted to `Role.ADMIN`.
+- **Choice:** Option 2.
+- **Reason:** Strictly honors `AGENTS.md` Rule #3 (deterministic scoring always), Rule #2 (never count unconfirmed facts as present controls), `NFR-12` API contract parity, and preserves all existing extraction-tier reporting.
+
 
 

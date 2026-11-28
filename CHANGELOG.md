@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 18 — Risk, controls, 360 coverage (`FR-T-6`, `FR-T-7`, `FR-T-10`)
+
+- **Prompt Bundle & Risk Scoring (`backend/prompts/P-RISK-FACTORS/`, `tmp/core/model/risk.py`):**
+  - Authored `P-RISK-FACTORS` (`v1.md`, `meta.yaml`, `schema.json`) per `09-LLM-PROMPTS.md` (`allow_tools: false`, factor bounds `1..5`, explicit `unknown_template`).
+  - Implemented deterministic `compute_deterministic_risk_score` supporting `qualitative_matrix`, `dread`, and `cvss_like` methods (`DEC-0030`), `RiskService` for tenant-scoped `settings` (`GET/PUT /api/v1/settings/risk` restricted to `Role.ADMIN`), and `override_threat_risk` enforcing a non-empty `reason` and recording `AuditLogORM` entries.
+- **Control Mapping & Residual Risk (`tmp/engine/controls.py`, `tmp/engine/scoring.py`):**
+  - Implemented `evaluate_threat_controls` importing built-in `mitigations` KB catalogs (`MIT-*` -> ASVS, NIST SP 800-53, CIS mappings), reading verified control presence from confirmed `control.present` and mapped security facts (`ControlAppliedORM`), and computing deterministic `residual_risk` (`FR-T-7`).
+  - Wired `execute_scoring_stage` (preserving human risk overrides, supporting deterministic-only fallback, and recording `P-RISK-FACTORS` prompt versions) into Celery worker task dispatch.
+- **360 Coverage Matrix & Verification (`tmp/engine/coverage360.py`, `api/routers/versions.py`):**
+  - Added 9-layer 360 coverage matrix (`build_coverage_360`, `GET /api/v1/versions/{version_id}/coverage`) merging into `ModelVersionORM.coverage_report` and explicitly flagging layers without evidence as `not_assessed` (`hatched: true`).
+  - Added unit (`test_FR_T_6_T_7_T_10_risk_controls_coverage.py`) and PostgreSQL integration (`test_FR_T_6_T_7_T_10_risk_controls_coverage_pipeline.py`) tests.
+
 ### Step 17 — Verification layer (`FR-V-1`..`FR-V-3`, `FR-V-6`, `FR-V-7`)
 
 - **Standalone Evidence Checker (`tmp/verification/evidence_checker.py`, `DEC-0029`):**

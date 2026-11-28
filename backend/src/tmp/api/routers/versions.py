@@ -29,6 +29,7 @@ from tmp.api.schemas.gate import (
     ModelVersionSummaryResponse,
     NodeDetailResponse,
 )
+from tmp.api.schemas.risk import Coverage360MatrixResponse
 from tmp.core.common.exceptions import ValidationError
 from tmp.core.model.auth_service import Principal
 from tmp.core.model.enums import FactStatus, Layer, Role, SourceType
@@ -288,3 +289,17 @@ def get_version_environment_profile(
         version_id=version_id,
     )
     return EnvironmentProfileResponse.model_validate(dto.model_dump())
+
+
+@router.get("/versions/{version_id}/coverage", response_model=Coverage360MatrixResponse)
+def get_version_coverage_matrix(
+    version_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+) -> Coverage360MatrixResponse:
+    """Return 9-layer 360 coverage matrix including hatched not-assessed layers (FR-T-10)."""
+    dto = runtime.risk_service.get_version_coverage_360(
+        tenant_id=principal.tenant_id,
+        version_id=version_id,
+    )
+    return Coverage360MatrixResponse.model_validate(dto.model_dump())

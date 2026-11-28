@@ -1,0 +1,21 @@
+prompt_id: P-RISK-FACTORS
+version: v1
+job_class: reasoning
+temperature: 0.2
+max_input_tokens: 4000
+max_retries: 2
+allow_tools: false
+unknown_template:
+  likelihood:
+    value: 3
+    factors:
+      exposure: unknown
+      skill_required: unknown
+      authn_required: unknown
+    rationale: validation_failed_default_factors
+  impact:
+    value: 3
+    factors:
+      data_class: unknown
+      scope: unknown
+    rationale: validation_failed_default_factors

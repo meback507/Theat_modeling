@@ -17,6 +17,7 @@ from tmp.core.model.run_service import (
     StageExecutionResult,
     StageHandler,
 )
+from tmp.engine.scoring import execute_scoring_stage
 from tmp.engine.stage import execute_threat_generation_stage
 from tmp.ingestion.code.stage import (
     execute_acquire_stage,
@@ -129,6 +130,14 @@ def _make_worker_stage_handler(
                 run_id=run_id,
                 input_hash=input_hash,
                 artifact_store=artifact_store,
+            )
+        if stage == "scoring":
+            return execute_scoring_stage(
+                session_factory=typed_factory,
+                settings=settings,
+                tenant_id=tenant_id,
+                run_id=run_id,
+                input_hash=input_hash,
             )
         return StageExecutionResult(outcome=StageExecutionOutcome.COMPLETED)
 
