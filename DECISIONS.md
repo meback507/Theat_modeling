@@ -303,5 +303,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Avoids undocumented backend endpoints (`AGENTS.md`), reuses existing `PATCH` (`If-Match`) and `GET /completeness` guarantees, and enforces `FR-P-2` consistently between CLI, API, and UI.
 
+## DEC-0034: Bundled Local Monaco Evidence Viewer with Accessible Fallback
+- **Step:** Step F3 (Run detail and confirmation gate + Monaco evidence)
+- **Problem:** `05-TECH-STACK.md` and `11-BUILD-PLAN.md` Step F3 specify Monaco editor for read-only code/evidence viewing, whereas `@monaco-editor/react` downloads scripts from `cdn.jsdelivr.net` by default (violating standalone/offline NFR-12 constraints) and full Monaco DOM/canvas initialization is unsupported inside headless `jsdom` Vitest environments.
+- **Options:**
+  1. Allow CDN script loading or disable Monaco in Vite builds.
+  2. Mount `monaco-editor` (`MIT`) directly inside a lazy-loaded `MonacoPane` component using bundled `monaco-editor/esm/vs/editor/editor.worker?worker` (dropping `@monaco-editor/react` whose `@monaco-editor/loader` embeds a `cdn.jsdelivr.net` URL) so Vite emits zero external CDN references, apply `.tmp-evidence-highlight` line decorations for `[start_line..end_line]`, and pair it inside an `ErrorBoundary` + `Suspense` with a line-numbered accessible fallback `<pre>` for `jsdom` and constrained environments.
+- **Choice:** Option 2.
+- **Reason:** Satisfies air-gapped/standalone constraints (`AGENTS.md`), provides real Monaco decorations in Chromium, and enables deterministic `axe-core` and DOM range assertions in Vitest without Worker/Canvas errors.
+
 
 

@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **23 / 40 itemized steps complete** (all 7 Phase 0 steps + `16 / 20` Phase 1 steps; Phases 3–5 remain outlines).
+- **Completion:** **24 / 40 itemized steps complete** (all 7 Phase 0 steps + `17 / 20` Phase 1 steps; Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** Step F2 complete (`eslint` 0 errors, `tsc` clean, `12` Vitest + `axe-core` tests passed, `vite build` clean; full `./ci/all` + `pip-audit` verifying monorepo parity).
+- **Latest Verified Baseline:** Step F3 complete (`eslint` 0 errors, `tsc` clean, `16` Vitest + `axe-core` tests passed, `vite build` clean with bundled Monaco; full `./ci/all` + `pip-audit` verifying monorepo parity).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
-| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **16 / 20 steps done** (`Steps 6..20, F2` done; next: Step F3 `S6`, `S7`) |
+| Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | In progress | **17 / 20 steps done** (`Steps 6..20, F2, F3` done; next: Step F4 `S8`) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Not started | 7 steps + exit gate |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** Step F2 complete — ready to start **Step F3 (F): Run detail and confirmation gate + Monaco evidence** (`S6`, `S7`).
+**Current Step:** Step F3 complete — ready to start **Step F4 (F): Model graph with React Flow + inspector** (`S8`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-11-28`)
 
@@ -27,18 +27,18 @@
 
 | Milestone | Remaining Scope | Solo Engineer (Hrs) | AI-Assisted + Review (Hrs) |
 |---|---|---:|---:|
-| **Phase 1 MVP Remaining** | Steps `F3..F6`, Phase 1 Exit | 55 – 85 | 12 – 19 |
+| **Phase 1 MVP Remaining** | Steps `F4..F6`, Phase 1 Exit | 41 – 64 | 9 – 14.5 |
 | **Phase 2 (Artifacts/Outputs/CI)** | Steps `21..26`, `F7`, Phase 2 Exit | 132 – 190 | 27 – 40 |
 | **Phase 2b (Vulnerability Context)** | Steps `27..31`, `F8` | 96 – 138 | 19.5 – 30 |
-| **Phases 1–2b Subtotal (Detailed)** | **17 itemized steps + 2 exit gates** | **283 – 413** | **58.5 – 89** |
+| **Phases 1–2b Subtotal (Detailed)** | **16 itemized steps + 2 exit gates** | **269 – 392** | **55.5 – 84.5** |
 | **Phases 3–5 (Outlines)** | Cloud/AI/Adapters, IT Estate, Hardening + pentest | 240 – 370 | 50 – 79 |
-| **Grand Total (All Phases 1–5)** | **Full platform roadmap** | **523 – 783** | **108.5 – 168** |
+| **Grand Total (All Phases 1–5)** | **Full platform roadmap** | **509 – 762** | **105.5 – 163.5** |
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
 2. Pull latest `origin/dev` if switching machines (`git pull origin dev`).
-3. Start **Step F3 (F): Run detail and confirmation gate + Monaco evidence** (`S6`, `S7`, `docs/spec/07-WIREFRAMES.md`, `docs/spec/11-BUILD-PLAN.md`):
-   - Live run timeline (`GET /runs/{runId}`, `/stages`, `/coverage-report`, `/events` SSE, `/cancel`, `/retry-stage`), ranked confirmation gate queue (`j/k/a/r/u`, bulk confirm + undo, skip gate modal with unconfirmed-model warning), and Monaco evidence viewer.
+3. Start **Step F4 (F): Model graph with React Flow + inspector** (`S8`, `docs/spec/07-WIREFRAMES.md`, `docs/spec/11-BUILD-PLAN.md`):
+   - Interactive React Flow / elkjs trust-boundary model canvas (`/projects/:id/model`, `GET /versions/{vid}/graph`, `/versions/{vid}/nodes/{nid}`), provenance glyphs, dashed unconfirmed edges, layer/confidence filters, and node/fact inspector.
 
 ---
 
@@ -85,7 +85,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 19 (B):** Review lifecycle and requirements (`FR-R-1`, `FR-R-2`, `FR-R-6`)
 - [x] **Step 20 (B):** Basic exports and `tmp` CLI (`FR-O-1`, `FR-O-9`, `FR-I-1`)
 - [x] **Step F2 (F):** Projects list, wizard, inputs + gap questions (`S2`, `S3`, `S5`)
-- [ ] **Step F3 (F):** Run detail and confirmation gate + Monaco evidence (`S6`, `S7`)
+- [x] **Step F3 (F):** Run detail and confirmation gate + Monaco evidence (`S6`, `S7`)
 - [ ] **Step F4 (F):** Model graph with React Flow + inspector (`S8`)
 - [ ] **Step F5 (F):** Threat register + keyboard review + inspector (`S9`)
 - [ ] **Step F6 (F):** Overview, coverage, reports & exports + P1 Playwright E2E (`S4`, `S10`, `S12`)
@@ -117,6 +117,12 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step F3 (F) — Run detail and confirmation gate + Monaco evidence (`2026-11-28`)
+- Added typed run orchestration, version, fact, and confirmation gate API client (`frontend/src/api/runs.ts`), including live SSE subscription (`subscribeRunEvents`).
+- Added `monaco-editor@0.58.0` (`THIRD_PARTY.md`), mounted directly with local WebWorker bundling and zero CDN requests (`DEC-0034`) in `MonacoPane.tsx` + `EvidenceViewer.tsx` (line range highlighting + line-numbered fallback for `jsdom`).
+- Implemented `RunDetailScreen` (`S6`) and `ConfirmationGateScreen` (`S7`: 3-pane queue/facts/evidence layout, `j`/`k`/`a`/`r`/`u`/`e` keyboard review, `[Confirm]`/`[Edit]`/`[Reject]`/`[Unknown]`, `[Bulk confirm high confidence]` + `[Undo bulk confirm]`, and `[Skip gate]` unconfirmed-model confirmation dialog), wired into `App.tsx`.
+- Verified via `RunsAndGateFlow.test.tsx` (`16` Vitest tests passing across F1..F3 + `axe-core` checks passing), `eslint`, `tsc -b --noEmit`, `vite build`, `npm audit` (`0` vulnerabilities), and full `./ci/all` + `pip-audit`.
 
 ### Step F2 (F) — Projects list, wizard, inputs + gap questions (`2026-11-28`)
 - Extracted shared CSRF/multipart-capable HTTP helper (`frontend/src/api/client.ts`) and implemented typed API bindings for `/api/v1/projects/*` (`frontend/src/api/projects.ts`).

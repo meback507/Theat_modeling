@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, fetchMe, logout } from "./api/auth";
 import type { ProjectRecord } from "./api/projects";
 import { listProjects } from "./api/projects";
+import { listProjectVersions } from "./api/runs";
 import { VerificationBadge } from "./components/badges/RiskBadges";
 import {
   Banner,
@@ -17,6 +18,8 @@ import { LoginScreen } from "./features/auth/LoginScreen";
 import { NewProjectWizard } from "./features/projects/NewProjectWizard";
 import { ProjectInputsScreen } from "./features/projects/ProjectInputsScreen";
 import { ProjectsListScreen } from "./features/projects/ProjectsListScreen";
+import { ConfirmationGateScreen } from "./features/runs/ConfirmationGateScreen";
+import { RunDetailScreen } from "./features/runs/RunDetailScreen";
 import { DesignShowcasePage } from "./routes/DesignShowcasePage";
 
 const NAV_ITEMS: NavItem[] = [
@@ -42,15 +45,31 @@ type ParsedRoute =
   | { kind: "new_project" }
   | { kind: "project_overview"; projectId: string }
   | { kind: "project_inputs"; projectId: string }
-  | { kind: "project_run"; projectId: string; runId: string };
+  | { kind: "project_run"; projectId: string; runId: string }
+  | { kind: "project_gate"; projectId: string; versionId: string | null }
+  | { kind: "project_model"; projectId: string };
 
-function parseAppRoute(pathname: string): ParsedRoute {
+function parseAppRoute(locationLike: { pathname: string; search: string }): ParsedRoute {
+  const { pathname, search } = locationLike;
   if (pathname === "/projects/new") {
     return { kind: "new_project" };
   }
   const runMatch = /^\/projects\/([^/]+)\/runs\/([^/]+)\/?$/.exec(pathname);
   if (runMatch?.[1] && runMatch[2]) {
     return { kind: "project_run", projectId: runMatch[1], runId: runMatch[2] };
+  }
+  const gateMatch = /^\/projects\/([^/]+)\/gate\/?$/.exec(pathname);
+  if (gateMatch?.[1]) {
+    const params = new URLSearchParams(search);
+    return {
+      kind: "project_gate",
+      projectId: gateMatch[1],
+      versionId: params.get("versionId"),
+    };
+  }
+  const modelMatch = /^\/projects\/([^/]+)\/model\/?$/.exec(pathname);
+  if (modelMatch?.[1]) {
+    return { kind: "project_model", projectId: modelMatch[1] };
   }
   const inputsMatch = /^\/projects\/([^/]+)\/inputs\/?$/.exec(pathname);
   if (inputsMatch?.[1]) {
@@ -67,11 +86,78 @@ function isDesignRouteAvailable(): boolean {
   return import.meta.env.DEV || import.meta.env.MODE === "test";
 }
 
+function GateRouteResolver({
+  projectId,
+  explicitVersionId,
+  user,
+  onBack,
+  onApproved,
+}: {
+  projectId: string;
+  explicitVersionId: string | null;
+  user: MeUser;
+  onBack: () => void;
+  onApproved: (versionId: string, unconfirmedModel: boolean) => void;
+}) {
+  const [resolvedVersionId, setResolvedVersionId] = useState<string | null>(explicitVersionId);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (explicitVersionId) {
+      return;
+    }
+    let cancelled = false;
+    void listProjectVersions(projectId)
+      .then((resp) => {
+        if (cancelled) return;
+        const latest = resp.items[0];
+        if (latest) {
+          setResolvedVersionId(latest.id);
+        } else {
+          setLoadError("No model version exists for this project yet. Run analysis from Inputs first.");
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : "Failed to look up project versions.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, explicitVersionId]);
+
+  const activeVersionId = explicitVersionId ?? resolvedVersionId;
+  if (loadError) {
+    return <ErrorState message={loadError} onRetry={onBack} />;
+  }
+  if (!activeVersionId) {
+    return <Skeleton rows={5} />;
+  }
+
+  return (
+    <ConfirmationGateScreen
+      key={activeVersionId}
+      projectId={projectId}
+      versionId={activeVersionId}
+      user={user}
+      onBack={onBack}
+      onApproved={(res) => {
+        onApproved(res.version_id, res.unconfirmed_model);
+      }}
+    />
+  );
+}
+
 export function App() {
-  const [pathname, setPathname] = useState<string>(() => window.location.pathname);
+  const [locationUrl, setLocationUrl] = useState<{ pathname: string; search: string }>(() => ({
+    pathname: window.location.pathname,
+    search: window.location.search,
+  }));
   const [theme, setTheme] = useState<ThemeMode>(() => getStoredTheme());
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+  const [unconfirmedModelBanner, setUnconfirmedModelBanner] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [session, setSession] = useState<SessionState>({ status: "loading" });
 
@@ -81,7 +167,10 @@ export function App() {
 
   useEffect(() => {
     const onPop = () => {
-      setPathname(window.location.pathname);
+      setLocationUrl({
+        pathname: window.location.pathname,
+        search: window.location.search,
+      });
     };
     window.addEventListener("popstate", onPop);
     return () => {
@@ -89,10 +178,13 @@ export function App() {
     };
   }, []);
 
-  const navigateTo = useCallback((nextPath: string) => {
-    if (window.location.pathname !== nextPath) {
-      window.history.pushState({}, "", nextPath);
-      setPathname(nextPath);
+  const navigateTo = useCallback((nextUrl: string) => {
+    const parsed = new URL(nextUrl, window.location.origin);
+    const fullCurrent = `${window.location.pathname}${window.location.search}`;
+    const fullNext = `${parsed.pathname}${parsed.search}`;
+    if (fullCurrent !== fullNext) {
+      window.history.pushState({}, "", fullNext);
+      setLocationUrl({ pathname: parsed.pathname, search: parsed.search });
     }
   }, []);
 
@@ -126,7 +218,7 @@ export function App() {
   }, [applyAuthFailure]);
 
   useEffect(() => {
-    if (pathname === "/design" && isDesignRouteAvailable()) {
+    if (locationUrl.pathname === "/design" && isDesignRouteAvailable()) {
       return;
     }
     let cancelled = false;
@@ -144,7 +236,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [pathname, applyAuthFailure]);
+  }, [locationUrl.pathname, applyAuthFailure]);
 
   useEffect(() => {
     if (session.status !== "authenticated") return;
@@ -163,7 +255,7 @@ export function App() {
     };
   }, [session]);
 
-  if (pathname === "/design" && isDesignRouteAvailable()) {
+  if (locationUrl.pathname === "/design" && isDesignRouteAvailable()) {
     return <DesignShowcasePage />;
   }
 
@@ -218,21 +310,31 @@ export function App() {
     );
   }
 
-  const route = parseAppRoute(pathname);
+  const route = parseAppRoute(locationUrl);
   const routeProjectId =
-    route.kind === "project_inputs" ||
-    route.kind === "project_overview" ||
-    route.kind === "project_run"
-      ? route.projectId
-      : selectedProjectId || projects[0]?.id || "default";
+    route.kind === "projects" || route.kind === "new_project"
+      ? selectedProjectId || projects[0]?.id || "default"
+      : route.projectId;
 
   const projectSummaries: ProjectSummary[] =
     projects.length > 0
       ? projects.map((p) => ({ id: p.id, name: p.name, kind: p.kind }))
       : [{ id: "default", name: "Workspace Projects", kind: "application" }];
 
-  const activeNav = route.kind === "project_run" ? "runs" : "projects";
-  const activeTab = route.kind === "project_inputs" ? "inputs" : "overview";
+  const activeNav =
+    route.kind === "project_run"
+      ? "runs"
+      : route.kind === "project_model"
+        ? "models"
+        : "projects";
+  const activeTab =
+    route.kind === "project_inputs"
+      ? "inputs"
+      : route.kind === "project_gate"
+        ? "gate"
+        : route.kind === "project_model"
+          ? "model"
+          : "overview";
 
   const commands: CommandItem[] = [
     {
@@ -294,16 +396,54 @@ export function App() {
     }
     if (route.kind === "project_run") {
       return (
+        <RunDetailScreen
+          key={route.runId}
+          projectId={route.projectId}
+          runId={route.runId}
+          user={session.user}
+          onBackToInputs={() => {
+            navigateTo(`/projects/${route.projectId}/inputs`);
+          }}
+          onOpenGate={(versionId) => {
+            navigateTo(`/projects/${route.projectId}/gate?versionId=${encodeURIComponent(versionId)}`);
+          }}
+        />
+      );
+    }
+    if (route.kind === "project_gate") {
+      return (
+        <GateRouteResolver
+          projectId={route.projectId}
+          explicitVersionId={route.versionId}
+          user={session.user}
+          onBack={() => {
+            navigateTo(`/projects/${route.projectId}/inputs`);
+          }}
+          onApproved={(_versionId, unconfirmed) => {
+            setUnconfirmedModelBanner(unconfirmed);
+            navigateTo(`/projects/${route.projectId}/model`);
+          }}
+        />
+      );
+    }
+    if (route.kind === "project_model") {
+      return (
         <section className="flex flex-col gap-3 rounded-[var(--radius-control)] border border-rule bg-surface p-4">
-          <h2 className="m-0 text-base font-semibold text-ink">Pipeline run queued</h2>
-          <p className="tmp-mono-tabular m-0 text-sm text-ink-2">
-            Run ID: {route.runId}
-          </p>
+          <h2 className="m-0 text-base font-semibold text-ink">Model approved</h2>
+          {unconfirmedModelBanner ? (
+            <Banner
+              variant="warn"
+              banner={{
+                type: "unconfirmed-model",
+                message: "Unconfirmed model: confirmation gate was skipped; review open items before sign-off.",
+              }}
+            />
+          ) : null}
           <Banner
             variant="info"
             banner={{
               type: "rules-only-mode",
-              message: "Run timeline and live stage inspector will activate in Step F3.",
+              message: "Interactive React Flow model graph and node inspector activate in Step F4.",
               actionLabel: "Back to inputs",
               onAction: () => {
                 navigateTo(`/projects/${route.projectId}/inputs`);
@@ -355,8 +495,8 @@ export function App() {
       onNavigate={(item) => {
         if (item.id === "projects") {
           navigateTo("/projects");
-        } else if (routeProjectId && routeProjectId !== "default" && item.id === "runs") {
-          navigateTo(`/projects/${routeProjectId}/inputs`);
+        } else if (routeProjectId && routeProjectId !== "default" && item.id === "models") {
+          navigateTo(`/projects/${routeProjectId}/model`);
         } else {
           navigateTo("/projects");
         }
@@ -389,6 +529,8 @@ export function App() {
           : [
               { id: "overview", label: "Overview" },
               { id: "inputs", label: "Inputs" },
+              { id: "gate", label: "Gate" },
+              { id: "model", label: "Model" },
             ]
       }
       activeTabId={activeTab}
@@ -396,6 +538,10 @@ export function App() {
         if (!routeProjectId || routeProjectId === "default") return;
         if (tabId === "inputs") {
           navigateTo(`/projects/${routeProjectId}/inputs`);
+        } else if (tabId === "gate") {
+          navigateTo(`/projects/${routeProjectId}/gate`);
+        } else if (tabId === "model") {
+          navigateTo(`/projects/${routeProjectId}/model`);
         } else {
           navigateTo(`/projects/${routeProjectId}`);
         }

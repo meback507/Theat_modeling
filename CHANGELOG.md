@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step F3 — Run detail and confirmation gate + Monaco evidence (`S6`, `S7`)
+
+- **Runs & Gate Typed API Client (`frontend/src/api/runs.ts`):**
+  - Added typed contracts and endpoints for `/projects/{id}/runs`, `/runs/{id}`, `/runs/{id}/coverage-report`, `/runs/{id}/cancel`, `/runs/{id}/retry-stage`, SSE `/runs/{id}/events`, `/projects/{id}/versions`, `/versions/{id}/gate`, `/versions/{id}/facts`, `/gate-items/{id}/resolve`, `/facts/{id}`, `/versions/{id}/gate/bulk-confirm`, and `/versions/{id}/gate/approve`.
+- **Offline Monaco Evidence Viewer (`frontend/src/components/evidence/MonacoPane.tsx`, `EvidenceViewer.tsx`):**
+  - Added `monaco-editor@0.58.0` (`MIT`) in [THIRD_PARTY.md](THIRD_PARTY.md), mounted directly with Vite local WebWorker bundling (`?worker`) and zero external CDN URLs (`DEC-0034`), read-only editor decorations (`.tmp-evidence-highlight`), and an accessible line-numbered fallback for `jsdom`/constrained environments.
+- **Screens S6, S7 & App Routing (`frontend/src/features/runs/*`, `App.tsx`):**
+  - Implemented `RunDetailScreen` (`S6`) with live SSE stage updates, token/cost/warning summaries, extraction coverage breakdown, stage failure messages, `[Retry stage]`, `[Cancel run]` (`ConfirmDialog`), `[Open gate]`, plus loading/empty/error/permission-denied states.
+  - Implemented `ConfirmationGateScreen` (`S7`) 3-pane workspace with priority-ranked queue (`j`/`k`/`a`/`r`/`u`/`e` keyboard review + visible buttons), node facts card + `searched[]` absence badges, `ConfirmDialog` reject reason + `"unconfirmed model"` Skip gate modal, `[Bulk confirm high confidence]` with `[Undo bulk confirm]` token rollback, and side-by-side `EvidenceViewer`.
+  - Wired `/projects/:id/runs/:runId`, `/projects/:id/gate`, and `/projects/:id/model` in `App.tsx`.
+  - Verified via 16 Vitest + `axe-core` tests (`RunsAndGateFlow.test.tsx`), `eslint`, `tsc -b --noEmit`, `vite build`, and full `./ci/all`.
+
 ### Step F2 — Projects list, wizard, inputs + gap questions (`S2`, `S3`, `S5`)
 
 - **Typed Project & Inputs API Client (`frontend/src/api/client.ts`, `auth.ts`, `projects.ts`):**

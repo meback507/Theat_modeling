@@ -37,3 +37,8 @@
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 }
+
+.tmp-evidence-highlight {
+  background-color: var(--accent-weak);
+  border-left: 3px solid var(--accent);
+}

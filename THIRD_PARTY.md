@@ -72,6 +72,7 @@ Lockfiles: `backend/requirements.lock` and `frontend/package-lock.json`.
 | @tailwindcss/vite | 4.3.5 | MIT | dev | Vite integration plugin for Tailwind CSS v4 |
 | axe-core | 4.14.1 | MPL-2.0 | dev | Automated WCAG 2.2 AA accessibility assertions |
 | @playwright/test | 1.65.1 | Apache-2.0 | dev | End-to-end browser test runner |
+| monaco-editor | 0.58.0 | MIT | runtime | Read-only source & artifact evidence viewer (`05-TECH-STACK`, Step F3) |
 
 ## Knowledge Base & Rule Packs
 
