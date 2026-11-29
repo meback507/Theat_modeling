@@ -19,6 +19,7 @@ from tmp.core.model.run_service import (
 )
 from tmp.engine.scoring import execute_scoring_stage
 from tmp.engine.stage import execute_threat_generation_stage
+from tmp.ingestion.artifacts.stage import execute_parse_artifacts_stage
 from tmp.ingestion.code.stage import (
     execute_acquire_stage,
     execute_adapters_stage,
@@ -51,6 +52,15 @@ def _make_worker_stage_handler(
             return StageExecutionResult(outcome=StageExecutionOutcome.COMPLETED)
         if stage == "acquire":
             return execute_acquire_stage(
+                session_factory=typed_factory,
+                artifact_store=artifact_store,
+                settings=settings,
+                tenant_id=tenant_id,
+                run_id=run_id,
+                input_hash=input_hash,
+            )
+        if stage == "parse_artifacts":
+            return execute_parse_artifacts_stage(
                 session_factory=typed_factory,
                 artifact_store=artifact_store,
                 settings=settings,

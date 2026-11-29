@@ -25,6 +25,7 @@ Lockfiles: `backend/requirements.lock` and `frontend/package-lock.json`.
 | jsonschema | 4.26.0 | MIT | runtime | Schema-constrained LLM output validation |
 | detect-secrets | 1.5.0 | Apache-2.0 | runtime | Secret detection and redaction before external LLM calls |
 | python-multipart | 0.0.34 | Apache-2.0 | runtime | Streaming multipart file upload parser for FastAPI |
+| defusedxml | 0.7.1 | PSFL | runtime | XXE-safe XML parser for draw.io diagrams (`FR-D-1`) |
 | redis | 7.4.1 | MIT | runtime | Celery broker/result backend and optional SSE pub/sub transport |
 | tree-sitter | 0.27.0 | MIT | runtime | Incremental multi-language AST parser bindings (`FR-C-3`) |
 | tree-sitter-python | 0.25.0 | MIT | runtime | Python grammar for tree-sitter AST extraction (`FR-C-3`) |

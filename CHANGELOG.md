@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 21 — Structured Artifact Parsers (`FR-D-1`, `FR-D-2`)
+
+- **Structured Diagram & Schema Parsers (`tmp.ingestion.artifacts`):**
+  - Implemented XXE-safe `draw.io` (`mxfile`/`mxGraphModel` including bounded base64+deflate streams via `defusedxml==0.7.1`, `PSFL`), Mermaid (`flowchart`/`graph`/`sequenceDiagram` + Mermaid v11 `@{ shape: ... }` syntax), PlantUML (classic + C4 macros/boundaries), Structurizr DSL (`workspace`/`model`/`group`/`enterprise`/relationships), and Open Threat Model (`otm` YAML/JSON with `attributes.tmp` provenance preservation) parsers extracting typed canonical nodes, `contains` boundary edges, `data_flow` edges with protocol/encryption metadata, and diagram element-ID evidence (`kind="diagram"`, `ref="<filename>#<element_id>"`).
+  - Enforced strict zero-guess handling (`AGENTS.md` Rule 2): unrecognized diagram shapes, stereotypes, Structurizr constructs, and OTM component types become explicit `unresolved` items (`UnresolvedArtifactShape` + `artifact.unresolved_shape` placeholder node + `FactStatus.UNKNOWN` `artifact.element_kind` fact with `searched[]`) instead of being guessed.
+  - Implemented OpenAPI 3.x and GraphQL SDL parsers (`FR-D-2`) extracting `app.http_endpoint` and `entry_point.graphql` nodes, authn facts (`authn.required`, `authn.mechanism` reusing shared `map_openapi_scheme` with `oidc` support, `FactStatus.UNKNOWN` when omitted), `input.object_id_param`, `data_asset` schema/type nodes with sensitive field classification (`pci`/`pii`/`credentials`), and request/response `data_flow` edges with `spec_path` document evidence.
+- **Pipeline Stage & Worker Integration (`tmp.ingestion.artifacts.stage`, `tmp.workers.tasks`):**
+  - Added idempotent `execute_parse_artifacts_stage` and `persist_artifact_parse_results`, persisting canonical graph records and surfacing unresolved/unconfirmed items into `GateItemORM` under PostgreSQL RLS, and wired `"parse_artifacts"` dispatch into `_make_worker_stage_handler`.
+- **Verification & Dependencies (`pyproject.toml`, `THIRD_PARTY.md`, Step 21 Tests):**
+  - Added `defusedxml>=0.7.1,<1.0.0` (`PSFL`) to `backend/pyproject.toml` and `THIRD_PARTY.md`, and verified all 7 structured formats, unresolved routing, XXE/malformed/size rejection, and PostgreSQL RLS persistence via `tests/unit/test_FR_D_1_D_2_structured_artifact_parsers.py` (`11` tests) and `tests/integration/test_FR_D_1_D_2_artifact_stage_pipeline.py` (`85.28%` `ingestion/artifacts` coverage).
+
 ### Phase 1 Exit — Evaluation Benchmarks, `plain_llm` Baseline Proof & Self-Security Checklist
 
 - **Shared Redaction, Log-Safety & Prompt Hardening (`tmp.core.common.redaction`, `logging.py`, `prompts.py`, `outputs/exporters.py`):**

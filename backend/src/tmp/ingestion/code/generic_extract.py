@@ -67,23 +67,31 @@ def _load_structured(entry: FileEntry) -> dict[str, Any] | list[Any] | None:
     return None
 
 
-def _map_openapi_scheme(scheme_obj: Any) -> str | None:
+def map_openapi_scheme(scheme_obj: Any) -> str | None:
+    """Normalize an OpenAPI 3.x / Swagger securityScheme entry to a canonical authn mechanism."""
     if not isinstance(scheme_obj, dict):
         return None
     stype = str(scheme_obj.get("type", "")).lower()
     if stype == "oauth2":
         return "oauth2"
+    if stype == "openidconnect":
+        return "oidc"
     if stype == "apikey":
         return "api_key"
     if stype == "http":
         http_scheme = str(scheme_obj.get("scheme", "")).lower()
         if http_scheme == "bearer":
-            return "jwt"
+            bearer_fmt = str(scheme_obj.get("bearerFormat", "")).lower()
+            return "jwt" if not bearer_fmt or "jwt" in bearer_fmt else bearer_fmt
         if http_scheme == "basic":
             return "basic"
     if stype == "mutualtls":
         return "mtls"
     return None
+
+
+def _map_openapi_scheme(scheme_obj: Any) -> str | None:
+    return map_openapi_scheme(scheme_obj)
 
 
 def _extract_openapi(

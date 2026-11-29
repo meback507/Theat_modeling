@@ -339,5 +339,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Fixes real end-to-end rule triggering, adapter recall, and disaster-recovery correctness without compromising `AGENTS.md` evidence or RLS invariants.
 
+## DEC-0038: Structured Artifact Parsers (`defusedxml`, Unresolved Placeholder Shapes & Evidence Binding)
+- **Step:** Step 21 (Structured artifact parsers — `FR-D-1`, `FR-D-2`)
+- **Problem:** Approach 2 structured artifacts include draw.io XML (including base64+deflate compressed diagrams), Mermaid, PlantUML, Structurizr DSL, OTM YAML/JSON, OpenAPI 3.x, and GraphQL SDL. Untrusted XML carries XXE/billion-laughs risk, compressed diagrams risk zip-bomb decompression, `03-DATA-MODEL.md` limits `node_type` without a built-in `unresolved` core literal (supporting namespaced extensions), and `AGENTS.md` + Step 21 forbid silently guessing unknown shapes as confident components.
+- **Options:**
+  1. Use stdlib `xml.etree.ElementTree` and coerce unknown diagram shapes into generic `component` nodes.
+  2. Declare explicit `defusedxml>=0.7.1,<1.0.0` (`PSFL`, recorded in `THIRD_PARTY.md`) with `forbid_dtd=True`, `forbid_entities=True`, and bounded (`5 MiB`) inflate limits; represent unrecognized diagram/OTM/Structurizr shapes using namespaced extension node type `artifact.unresolved_shape` (`resolved=False`) plus `FactStatus.UNKNOWN` facts (`key="artifact.element_kind"`, non-empty `searched[]`) surfaced automatically in `GateItemORM`; bind every diagram element/edge with `evidence.kind="diagram"` (`ref="<filename>#<element_id>"`) and every OpenAPI/GraphQL item with `evidence.kind="document"` + JSON/SDL pointer `spec_path`; and reuse `map_openapi_scheme` (extended for `openidconnect` -> `oidc`) across `tmp.ingestion.code.generic_extract` and `tmp.ingestion.artifacts.openapi_graphql`.
+- **Choice:** Option 2.
+- **Reason:** Eliminates XML entity/decompression attack surfaces, preserves strict zero-guess integrity (`AGENTS.md` Rules 1 & 2), integrates natively with the Confirmation Gate (`FR-G-1`) and Evidence Verifier (`FR-V-1`), and avoids code duplication across Approach 1 and Approach 2 OpenAPI extraction.
+
 
 
