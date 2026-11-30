@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["components", "actors", "flows", "boundaries", "unresolved"],
+  "properties": {
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "type", "technology", "evidence_ids", "confidence"],
+        "properties": {
+          "name": {"type": "string"},
+          "type": {"enum": ["service", "datastore", "queue", "external_system"]},
+          "technology": {"type": "string"},
+          "evidence_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+          "confidence": {"type": "number", "minimum": 0.0, "maximum": 1.0}
+        }
+      }
+    },
+    "actors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "kind", "evidence_ids"],
+        "properties": {
+          "name": {"type": "string"},
+          "kind": {"enum": ["user_role", "service_identity", "external_party"]},
+          "evidence_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+        }
+      }
+    },
+    "flows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "to", "protocol", "authn", "data_classes", "evidence_ids", "confidence"],
+        "properties": {
+          "from": {"type": "string"},
+          "to": {"type": "string"},
+          "protocol": {"type": "string"},
+          "authn": {"type": "string"},
+          "data_classes": {"type": "array", "items": {"type": "string"}},
+          "evidence_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+          "confidence": {"type": "number", "minimum": 0.0, "maximum": 1.0}
+        }
+      }
+    },
+    "boundaries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "contains", "evidence_ids"],
+        "properties": {
+          "name": {"type": "string"},
+          "contains": {"type": "array", "items": {"type": "string"}},
+          "evidence_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+        }
+      }
+    },
+    "unresolved": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["item", "reason"],
+        "properties": {
+          "item": {"type": "string"},
+          "reason": {"type": "string"}
+        }
+      }
+    }
+  }
+}

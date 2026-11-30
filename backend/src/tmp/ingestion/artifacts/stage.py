@@ -1,6 +1,7 @@
-"""Artifact parser dispatch and canonical model stage persistence (`parse_artifacts`).
+"""Artifact parser dispatch and canonical model stage persistence.
 
-Requirements: FR-D-1, FR-D-2, FR-M-1, FR-M-2, NFR-6.
+Covers `parse_artifacts` (FR-D-1, FR-D-2), `extract_documents` (FR-D-3),
+and `normalize_model` (FR-D-6, FR-D-7).
 """
 
 from __future__ import annotations
@@ -15,28 +16,54 @@ from tmp.core.common.config import AppSettings
 from tmp.core.common.db import tenant_session
 from tmp.core.common.exceptions import NotFoundError, ValidationError
 from tmp.core.common.storage import ArtifactStore
+from tmp.core.llm.gateway import LLMGateway
+from tmp.core.llm.providers import LLMProvider
+from tmp.core.model.entities import Edge
 from tmp.core.model.gate_service import ensure_gate_queue_in_session
 from tmp.core.model.keys import make_node_stable_key
-from tmp.core.model.orm import InputORM, ModelVersionORM, NodeORM, RunInputORM, RunORM
-from tmp.core.model.provenance import EvidenceInput
+from tmp.core.model.orm import (
+    EdgeORM,
+    EvidenceORM,
+    InputORM,
+    ModelVersionORM,
+    NodeORM,
+    RunInputORM,
+    RunORM,
+)
+from tmp.core.model.provenance import EvidenceInput, EvidenceKind
 from tmp.core.model.run_service import StageExecutionOutcome, StageExecutionResult
 from tmp.core.model.service import ModelService
+from tmp.ingestion.artifacts.documents import (
+    DocumentExtractionResult,
+    extract_document_passages,
+    run_document_extraction,
+)
 from tmp.ingestion.artifacts.drawio import parse_drawio_xml
 from tmp.ingestion.artifacts.mermaid import parse_mermaid_diagram
 from tmp.ingestion.artifacts.models import (
     DEFAULT_MAX_ARTIFACT_BYTES,
     ArtifactParseResult,
+    ParsedArtifactEdge,
+    ParsedArtifactFact,
+    ParsedArtifactNode,
     content_sha256,
     detect_artifact_format,
     validate_artifact_bytes,
+)
+from tmp.ingestion.artifacts.normalizer import (
+    evaluate_mvm,
+    persist_normalizer_and_mvm,
+    plan_normalizer_proposals,
 )
 from tmp.ingestion.artifacts.openapi_graphql import parse_graphql_sdl, parse_openapi_spec
 from tmp.ingestion.artifacts.otm_parser import parse_otm_document
 from tmp.ingestion.artifacts.plantuml import parse_plantuml_diagram
 from tmp.ingestion.artifacts.structurizr import parse_structurizr_dsl
-from tmp.ingestion.code.assembler import ensure_run_draft_version
+from tmp.ingestion.code.assembler import ensure_run_draft_version, load_version_graph_inputs
 
 _BINARY_DEFERRED_SUFFIXES = (".png", ".jpg", ".jpeg", ".pdf", ".vsdx", ".vdx", ".docx")
+_DOCUMENT_NON_TEXT_SUFFIXES = (".png", ".jpg", ".jpeg", ".vsdx", ".vdx")
+_DOCUMENT_TEXT_SUFFIXES = (".md", ".markdown", ".txt", ".docx", ".pdf", ".rst", ".adoc")
 
 
 def parse_artifact_bytes(
@@ -330,6 +357,402 @@ def execute_parse_artifacts_stage(
             results=parsed_results,
             input_ids_by_filename=input_ids_by_filename,
             hashes_by_filename=hashes_by_filename,
+        )
+        version_id = version.id
+        session.commit()
+
+    return StageExecutionResult(
+        outcome=StageExecutionOutcome.COMPLETED,
+        counts=counts,
+        result_version_id=version_id,
+        warnings=warnings,
+    )
+
+
+def _load_run_input_rows(session: Session, run: RunORM) -> list[InputORM]:
+    rows = list(
+        session.scalars(
+            select(InputORM)
+            .join(RunInputORM, RunInputORM.input_id == InputORM.id)
+            .where(RunInputORM.run_id == run.id)
+            .order_by(InputORM.created_at.asc())
+        ).all()
+    )
+    if rows:
+        return rows
+    return list(
+        session.scalars(
+            select(InputORM)
+            .where(InputORM.project_id == run.project_id)
+            .order_by(InputORM.created_at.asc())
+        ).all()
+    )
+
+
+def _upsert_bundle_items(
+    *,
+    session: Session,
+    run: RunORM,
+    version: ModelVersionORM,
+    svc: ModelService,
+    filename: str,
+    nodes: Sequence[ParsedArtifactNode],
+    edges: Sequence[ParsedArtifactEdge],
+    facts: Sequence[ParsedArtifactFact],
+    input_id: uuid.UUID | None,
+    content_hash: str | None,
+    merge_by_name: bool,
+) -> tuple[int, int, int]:
+    existing_rows = list(
+        session.scalars(select(NodeORM).where(NodeORM.version_id == version.id)).all()
+    )
+    node_ids_by_key = {row.stable_key: row.id for row in existing_rows}
+    by_name: dict[str, tuple[str, str]] = {}
+    for row in existing_rows:
+        _, _, raw_ident = row.stable_key.partition(":")
+        by_name[row.name.strip().lower()] = (row.type, raw_ident or row.name)
+
+    alias_map: dict[tuple[str, str], tuple[str, str]] = {}
+    nodes_count = 0
+    edges_count = 0
+    facts_count = 0
+
+    for node in nodes:
+        resolved_type, resolved_ident = node.node_type, node.stable_identity
+        if merge_by_name and node.name.strip().lower() in by_name:
+            resolved_type, resolved_ident = by_name[node.name.strip().lower()]
+        alias_map[(node.node_type, node.stable_identity)] = (resolved_type, resolved_ident)
+
+        ev = node.evidence.to_evidence_input(input_id=input_id, content_hash=content_hash)
+        skey = make_node_stable_key(resolved_type, resolved_ident)
+        if skey in node_ids_by_key and merge_by_name:
+            # Preserve existing diagram node attrs and attach new document evidence
+            existing_row = next(r for r in existing_rows if r.stable_key == skey)
+            merged_attrs = {**node.attrs, **existing_row.attrs}
+            row = svc.upsert_node(
+                version_id=version.id,
+                node_type=resolved_type,
+                identity=resolved_ident,
+                name=existing_row.name,
+                parent_node_id=existing_row.parent_node_id,
+                attrs=merged_attrs,
+                layer=existing_row.layer or node.layer,
+                evidence=(ev,),
+            )
+        else:
+            row = svc.upsert_node(
+                version_id=version.id,
+                node_type=resolved_type,
+                identity=resolved_ident,
+                name=node.name,
+                parent_node_id=None,
+                attrs=node.attrs,
+                layer=node.layer,
+                evidence=(ev,),
+            )
+        node_ids_by_key[row.stable_key] = row.id
+        by_name[row.name.strip().lower()] = (resolved_type, resolved_ident)
+        nodes_count += 1
+
+    edge_ids_by_spec: dict[tuple[str, str, str, str, str], uuid.UUID] = {}
+    for edge in edges:
+        src_t, src_i = alias_map.get(
+            (edge.src_node_type, edge.src_identity), (edge.src_node_type, edge.src_identity)
+        )
+        dst_t, dst_i = alias_map.get(
+            (edge.dst_node_type, edge.dst_identity), (edge.dst_node_type, edge.dst_identity)
+        )
+        src_uuid = node_ids_by_key.get(make_node_stable_key(src_t, src_i))
+        dst_uuid = node_ids_by_key.get(make_node_stable_key(dst_t, dst_i))
+        if src_uuid is None or dst_uuid is None:
+            continue
+        ev = edge.evidence.to_evidence_input(input_id=input_id, content_hash=content_hash)
+        erow = svc.upsert_edge(
+            version_id=version.id,
+            edge_type=edge.edge_type,
+            src_node_id=src_uuid,
+            dst_node_id=dst_uuid,
+            attrs=edge.attrs,
+            evidence=(ev,),
+        )
+        edge_ids_by_spec[
+            (
+                edge.edge_type,
+                edge.src_node_type,
+                edge.src_identity,
+                edge.dst_node_type,
+                edge.dst_identity,
+            )
+        ] = erow.id
+        edges_count += 1
+
+    for fact in facts:
+        subj_uuid: uuid.UUID | None = None
+        if fact.subject_kind == "node" and fact.subject_node_type and fact.subject_identity:
+            resolved_nt, resolved_ni = alias_map.get(
+                (fact.subject_node_type, fact.subject_identity),
+                (fact.subject_node_type, fact.subject_identity),
+            )
+            subj_uuid = node_ids_by_key.get(make_node_stable_key(resolved_nt, resolved_ni))
+        elif (
+            fact.subject_kind == "edge"
+            and fact.edge_type
+            and fact.edge_src_type
+            and fact.edge_src_identity
+            and fact.edge_dst_type
+            and fact.edge_dst_identity
+        ):
+            subj_uuid = edge_ids_by_spec.get(
+                (
+                    fact.edge_type,
+                    fact.edge_src_type,
+                    fact.edge_src_identity,
+                    fact.edge_dst_type,
+                    fact.edge_dst_identity,
+                )
+            )
+        elif fact.subject_kind == "project":
+            subj_uuid = run.project_id
+        if subj_uuid is None:
+            continue
+
+        evs = tuple(
+            ev_spec.to_evidence_input(input_id=input_id, content_hash=content_hash)
+            for ev_spec in fact.evidence
+        )
+        res = svc.upsert_fact(
+            version_id=version.id,
+            subject_kind=fact.subject_kind,
+            subject_id=subj_uuid,
+            key=fact.key,
+            value=fact.value,
+            source_type=fact.source_type,
+            confidence=fact.confidence,
+            status=fact.status,
+            evidence=evs,
+            searched=fact.searched,
+            layer=fact.layer,
+            extractor=fact.extractor,
+            extractor_version="v1",
+        )
+        if not res.skipped_locked:
+            facts_count += 1
+
+    _ = filename
+    return nodes_count, edges_count, facts_count
+
+
+def execute_extract_documents_stage(
+    *,
+    session_factory: sessionmaker[Session],
+    artifact_store: ArtifactStore,
+    settings: AppSettings,
+    tenant_id: uuid.UUID,
+    run_id: uuid.UUID,
+    input_hash: str,
+    llm_gateway: LLMGateway | None = None,
+    llm_provider: LLMProvider | None = None,
+) -> StageExecutionResult:
+    """Execute Step 22 `extract_documents` pipeline stage via P-DOC-EXTRACT (FR-D-3)."""
+    _ = input_hash
+    max_bytes = max(1, settings.ingest_limits.max_size_mb) * 1024 * 1024
+    warnings: list[str] = []
+    tokens_in = 0
+    tokens_out = 0
+    cost_usd = 0.0
+    docs_processed = 0
+    nodes_total = 0
+    edges_total = 0
+    facts_total = 0
+    unresolved_total = 0
+
+    with tenant_session(session_factory, tenant_id) as session:
+        run = session.scalar(select(RunORM).where(RunORM.id == run_id))
+        if run is None:
+            raise NotFoundError(f"Run {run_id} was not found")
+
+        version = ensure_run_draft_version(session=session, run=run, label="extract_documents")
+        svc = ModelService(session)
+        gateway = llm_gateway or LLMGateway(settings=settings, provider=llm_provider)
+
+        for inp in _load_run_input_rows(session, run):
+            if inp.kind not in {"document", "diagram"}:
+                continue
+            filename = str((inp.meta or {}).get("filename", f"doc-{inp.id}")).strip()
+            lower_fn = filename.lower()
+            if lower_fn.endswith(_DOCUMENT_NON_TEXT_SUFFIXES):
+                continue
+            if not artifact_store.exists(inp.storage_uri):
+                warnings.append(f"Missing document blob for '{filename}'")
+                continue
+            payload = artifact_store.get_bytes(inp.storage_uri)
+
+            if not lower_fn.endswith((".docx", ".pdf")):
+                try:
+                    decoded = validate_artifact_bytes(
+                        payload, filename=filename, max_bytes=max_bytes
+                    )
+                except ValidationError:
+                    continue
+                if detect_artifact_format(filename, decoded, kind=inp.kind) is not None:
+                    # Structured diagrams/specs already processed in `parse_artifacts`
+                    continue
+                if inp.kind != "document" and not lower_fn.endswith(_DOCUMENT_TEXT_SUFFIXES):
+                    continue
+
+            try:
+                passages = extract_document_passages(
+                    filename=filename, content=payload, max_bytes=max_bytes
+                )
+            except ValidationError as exc:
+                return StageExecutionResult(
+                    outcome=StageExecutionOutcome.FAILED,
+                    error_code="invalid_document_payload",
+                    error_message=str(exc),
+                )
+
+            if not passages:
+                warnings.append(f"Document '{filename}' yielded no extractable text passages")
+                continue
+
+            ext_res: DocumentExtractionResult = run_document_extraction(
+                filename=filename,
+                passages=passages,
+                settings=settings,
+                gateway=gateway,
+                session=session,
+                run_id=run.id,
+            )
+            n_cnt, e_cnt, f_cnt = _upsert_bundle_items(
+                session=session,
+                run=run,
+                version=version,
+                svc=svc,
+                filename=filename,
+                nodes=ext_res.nodes,
+                edges=ext_res.edges,
+                facts=ext_res.facts,
+                input_id=inp.id,
+                content_hash=inp.sha256,
+                merge_by_name=True,
+            )
+            docs_processed += 1
+            nodes_total += n_cnt
+            edges_total += e_cnt
+            facts_total += f_cnt
+            unresolved_total += len(ext_res.unresolved)
+            tokens_in += ext_res.tokens_in
+            tokens_out += ext_res.tokens_out
+            cost_usd += ext_res.cost_usd
+            warnings.extend(ext_res.warnings)
+
+        svc.refresh_completeness(version_id=version.id)
+        gate_items = ensure_gate_queue_in_session(
+            session=session, version_id=version.id, run_id=run.id
+        )
+        version_id = version.id
+        session.commit()
+
+    return StageExecutionResult(
+        outcome=StageExecutionOutcome.COMPLETED,
+        counts={
+            "documents_processed": docs_processed,
+            "nodes": nodes_total,
+            "edges": edges_total,
+            "facts": facts_total,
+            "unresolved_items": unresolved_total,
+            "gate_items": gate_items,
+        },
+        tokens_in=tokens_in,
+        tokens_out=tokens_out,
+        cost_usd=round(cost_usd, 6),
+        result_version_id=version_id,
+        warnings=warnings,
+    )
+
+
+def execute_normalize_model_stage(
+    *,
+    session_factory: sessionmaker[Session],
+    settings: AppSettings,
+    tenant_id: uuid.UUID,
+    run_id: uuid.UUID,
+    input_hash: str,
+) -> StageExecutionResult:
+    """Execute Step 22 `normalize_model` stage (FR-D-6 assumptions & FR-D-7 MVM check)."""
+    _ = (settings, input_hash)
+    warnings: list[str] = []
+
+    with tenant_session(session_factory, tenant_id) as session:
+        run = session.scalar(select(RunORM).where(RunORM.id == run_id))
+        if run is None:
+            raise NotFoundError(f"Run {run_id} was not found")
+
+        version, domain_nodes, domain_facts, node_ev = load_version_graph_inputs(
+            session=session, run=run, label="normalize_model"
+        )
+        edge_orms = list(
+            session.scalars(select(EdgeORM).where(EdgeORM.version_id == version.id)).all()
+        )
+        domain_edges = [
+            Edge(
+                id=e.id,
+                version_id=e.version_id,
+                stable_key=e.stable_key,
+                type=e.type,
+                src_node_id=e.src_node_id,
+                dst_node_id=e.dst_node_id,
+                attrs=dict(e.attrs),
+                content_hash=e.content_hash,
+            )
+            for e in edge_orms
+        ]
+        edge_ev: dict[uuid.UUID, list[EvidenceInput]] = {}
+        edge_id_set = {e.id for e in edge_orms}
+        if edge_id_set:
+            ev_rows = session.scalars(
+                select(EvidenceORM).where(
+                    EvidenceORM.tenant_id == run.tenant_id,
+                    EvidenceORM.owner_kind == "edge",
+                )
+            ).all()
+            for row in ev_rows:
+                if row.owner_id in edge_id_set:
+                    kind_lit: EvidenceKind = row.kind  # type: ignore[assignment]
+                    edge_ev.setdefault(row.owner_id, []).append(
+                        EvidenceInput(
+                            kind=kind_lit,
+                            ref=row.ref,
+                            range=row.range,
+                            input_id=row.input_id,
+                            content_hash=row.content_hash,
+                            excerpt_redacted=row.excerpt_redacted,
+                        )
+                    )
+
+        plan = plan_normalizer_proposals(
+            nodes=domain_nodes,
+            edges=domain_edges,
+            facts=domain_facts,
+            node_evidence=node_ev,
+            edge_evidence=edge_ev,
+        )
+        mvm = evaluate_mvm(
+            nodes=domain_nodes,
+            edges=domain_edges,
+            facts=domain_facts,
+            project_id=run.project_id,
+        )
+        if not mvm.passed:
+            warnings.append(
+                "Minimum viable model incomplete; missing: " + ", ".join(mvm.missing_categories)
+            )
+        counts = persist_normalizer_and_mvm(
+            session=session,
+            run=run,
+            version=version,
+            plan=plan,
+            mvm=mvm,
         )
         version_id = version.id
         session.commit()

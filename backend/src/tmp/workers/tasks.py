@@ -11,6 +11,7 @@ from tmp.core.common.config import AppSettings, load_settings
 from tmp.core.common.db import create_db_engine, create_session_factory
 from tmp.core.common.exceptions import ServiceUnavailableError
 from tmp.core.common.storage import FilesystemArtifactStore
+from tmp.core.llm.providers import LLMProvider
 from tmp.core.model.run_service import (
     RunService,
     StageExecutionOutcome,
@@ -19,7 +20,11 @@ from tmp.core.model.run_service import (
 )
 from tmp.engine.scoring import execute_scoring_stage
 from tmp.engine.stage import execute_threat_generation_stage
-from tmp.ingestion.artifacts.stage import execute_parse_artifacts_stage
+from tmp.ingestion.artifacts.stage import (
+    execute_extract_documents_stage,
+    execute_normalize_model_stage,
+    execute_parse_artifacts_stage,
+)
 from tmp.ingestion.code.stage import (
     execute_acquire_stage,
     execute_adapters_stage,
@@ -39,6 +44,8 @@ def _make_worker_stage_handler(
     factory: object,
     tenant_id: uuid.UUID,
     run_id: uuid.UUID,
+    *,
+    llm_provider: LLMProvider | None = None,
 ) -> StageHandler:
     from sqlalchemy.orm import Session, sessionmaker
 
@@ -63,6 +70,24 @@ def _make_worker_stage_handler(
             return execute_parse_artifacts_stage(
                 session_factory=typed_factory,
                 artifact_store=artifact_store,
+                settings=settings,
+                tenant_id=tenant_id,
+                run_id=run_id,
+                input_hash=input_hash,
+            )
+        if stage == "extract_documents":
+            return execute_extract_documents_stage(
+                session_factory=typed_factory,
+                artifact_store=artifact_store,
+                settings=settings,
+                tenant_id=tenant_id,
+                run_id=run_id,
+                input_hash=input_hash,
+                llm_provider=llm_provider,
+            )
+        if stage == "normalize_model":
+            return execute_normalize_model_stage(
+                session_factory=typed_factory,
                 settings=settings,
                 tenant_id=tenant_id,
                 run_id=run_id,
@@ -107,6 +132,7 @@ def _make_worker_stage_handler(
                 tenant_id=tenant_id,
                 run_id=run_id,
                 input_hash=input_hash,
+                llm_provider=llm_provider,
             )
         if stage == "assemble":
             return execute_assemble_stage(
@@ -123,6 +149,7 @@ def _make_worker_stage_handler(
                 tenant_id=tenant_id,
                 run_id=run_id,
                 input_hash=input_hash,
+                llm_provider=llm_provider,
             )
         if stage == "threat_generation":
             return execute_threat_generation_stage(

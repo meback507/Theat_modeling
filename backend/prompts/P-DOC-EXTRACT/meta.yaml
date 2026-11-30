@@ -1,0 +1,15 @@
+prompt_id: P-DOC-EXTRACT
+version: v1
+job_class: extraction
+temperature: 0.0
+max_input_tokens: 3500
+max_retries: 2
+allow_tools: false
+unknown_template:
+  components: []
+  actors: []
+  flows: []
+  boundaries: []
+  unresolved:
+    - item: document
+      reason: validation_failed

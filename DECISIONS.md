@@ -348,5 +348,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Eliminates XML entity/decompression attack surfaces, preserves strict zero-guess integrity (`AGENTS.md` Rules 1 & 2), integrates natively with the Confirmation Gate (`FR-G-1`) and Evidence Verifier (`FR-V-1`), and avoids code duplication across Approach 1 and Approach 2 OpenAPI extraction.
 
+## DEC-0039: Offline Document Extraction (`docx`/`pdf`), `P-DOC-EXTRACT` Schema, and Normalizer/MVM Separation
+- **Step:** Step 22 (Document extraction and normalizer — `FR-D-3`, `FR-D-6`, `FR-D-7`)
+- **Problem:** Approach 2 design documents arrive as `.md`, `.txt`, `.docx` (OOXML ZIP), or `.pdf` text documents in air-gapped environments, requiring schema-constrained `P-DOC-EXTRACT` extraction with bounded passage citations, while the model normalizer (`FR-D-6`) proposes missing trust boundaries and flow attributes without silencing the Minimum Viable Model (`MVM`, `FR-D-7`) check for absent real data sensitivity classifications.
+- **Options:**
+  1. Add heavy native PDF/OCR binaries or treat normalizer default `'internal_operational'` flow assumptions as satisfying MVM `data_classes`.
+  2. Extract `.docx` paragraphs via bounded `zipfile` + `defusedxml` (`forbid_dtd=True`, symlink/traversal checks) and `.pdf` text purely in Python (`FlateDecode` / uncompressed `BT..ET` text operators, safely yielding zero passages with a warning for scanned image PDFs deferred to P3 `FR-D-5`); add versioned `backend/prompts/P-DOC-EXTRACT/` requiring non-empty `evidence_ids` on every extracted item; record every normalizer boundary placement and flow attribute (`flow.protocol`, `flow.authn`, `data.classes`) as an explicit `AssumptionORM` entry paired with its evidence-backed proposed fact (never fabricating verified `transport.encrypted=true`); and exclude `normalizer:default_data_class` facts when checking MVM `data_classes` so missing real classifications emit plain-language `GapQuestionORM` items.
+- **Choice:** Option 2.
+- **Reason:** Preserves standalone offline builds with zero unpinned native dependencies, guarantees every LLM-extracted document item cites a verified passage, surfaces all inferred model additions transparently in the Assumption Register (`GET /assumptions`), and prevents normalizer defaults from masking missing user-supplied data sensitivity context.
+
 
 

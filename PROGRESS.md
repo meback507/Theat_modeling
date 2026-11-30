@@ -5,40 +5,39 @@
 
 ## Status Summary
 
-- **Completion:** **28 / 40 itemized steps + Phase 1 Exit complete** (Phase 0 & Phase 1 100% done; Phase 2 Step 21 complete, Steps `22..26` & `F7` + Phase 2b `27..31` & `F8` remain, Phases 3–5 remain outlines).
+- **Completion:** **29 / 40 itemized steps + Phase 1 Exit complete** (Phase 0 & Phase 1 100% done; Phase 2 Steps `21–22` complete, Steps `23..26` & `F7` + Phase 2b `27..31` & `F8` remain, Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** **Step 21 (B) Complete** (`FR-D-1`, `FR-D-2` structured parsers for draw.io XML, Mermaid, PlantUML, Structurizr DSL, OTM, OpenAPI 3.x, GraphQL SDL + PostgreSQL `parse_artifacts` stage + `85.28%` artifact coverage; Phase 1 Exit eval/RLS/security baseline intact).
+- **Latest Verified Baseline:** **Step 22 (B) Complete** (`FR-D-3`, `FR-D-6`, `FR-D-7` document passage extractor for `md`/`txt`/`docx`/`pdf`, `P-DOC-EXTRACT` gateway integration, boundary/flow normalizer populating `AssumptionORM`, MVM `GapQuestionORM` checks, and full Approach 2 pre-gate PostgreSQL execution).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
-| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | In progress | **Step 21 done**; next: **Step 22 (B): Document extraction and normalizer** (`FR-D-3`, `FR-D-6`, `FR-D-7`) |
+| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | In progress | **Steps 21–22 done**; next: **Step 23 (B): Versions, diff, incremental refresh** (`FR-M-4`, `FR-M-7`, `FR-R-4`) |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step 21 (B) Complete** (`FR-D-1`, `FR-D-2`) — paused before **Phase 2 / Step 22 (B): Document extraction and normalizer** (`FR-D-3`, `FR-D-6`, `FR-D-7`, awaiting user go-ahead).
+**Current Step:** **Step 22 (B) Complete** (`FR-D-3`, `FR-D-6`, `FR-D-7`) — advancing directly to **Phase 2 / Step 23 (B): Versions, diff, incremental refresh** (`FR-M-4`, `FR-M-7`, `FR-R-4`).
 
-### Remaining Work Effort Estimate (Snapshot `2026-11-29`)
+### Remaining Work Effort Estimate (Snapshot `2026-11-30`)
 
 *(Engineering judgment ranges covering `AGENTS.md` DoD gates — TDD tests, >=80% coverage, strict typing, migrations, UI states/E2E, and eval tuning; phases 3–5 carry +-35% outline variance.)*
 
 | Milestone | Remaining Scope | Solo Engineer (Hrs) | AI-Assisted + Review (Hrs) |
 |---|---|---:|---:|
 | **Phase 1 MVP Remaining** | **0 steps remaining (Phase 1 Exit complete)** | 0 | 0 |
-| **Phase 2 (Artifacts/Outputs/CI)** | Steps `22..26`, `F7`, Phase 2 Exit (`Step 21 done`) | 112 – 162 | 23 – 34 |
+| **Phase 2 (Artifacts/Outputs/CI)** | Steps `23..26`, `F7`, Phase 2 Exit (`Steps 21–22 done`) | 94 – 136 | 19.5 – 29 |
 | **Phase 2b (Vulnerability Context)** | Steps `27..31`, `F8` | 96 – 138 | 19.5 – 30 |
-| **Phases 2–2b Subtotal (Detailed)** | **12 itemized steps + Phase 2 exit gate** | **208 – 300** | **42.5 – 64** |
+| **Phases 2–2b Subtotal (Detailed)** | **11 itemized steps + Phase 2 exit gate** | **190 – 274** | **39 – 59** |
 | **Phases 3–5 (Outlines)** | Cloud/AI/Adapters, IT Estate, Hardening + pentest | 240 – 370 | 50 – 79 |
-| **Grand Total (All Phases 2–5)** | **Remaining platform roadmap** | **448 – 670** | **92.5 – 143** |
+| **Grand Total (All Phases 2–5)** | **Remaining platform roadmap** | **430 – 644** | **89 – 138** |
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
 2. Pull latest `origin/dev` if switching machines (`git pull origin dev`).
-3. Start **Step 22 (B): Document extraction and normalizer** (`FR-D-3`, `FR-D-6`, `FR-D-7`, `docs/spec/11-BUILD-PLAN.md`, `01-SRS.md`, `09-LLM-PROMPTS.md`):
-   - Document text extraction (`md`, `txt`, `docx`, `pdf` text), `P-DOC-EXTRACT` schema-constrained extraction with passage evidence, model normalizer proposing boundaries & flow attributes as assumptions, minimum-viable-model check, and gap questions (`extract_documents` & `normalize_model`).
+3. Start **Step 23 (B): Versions, diff, incremental refresh** (`FR-M-4`, `FR-M-7`, `FR-R-4`, `docs/spec/11-BUILD-PLAN.md`, `08-API-SPEC.md`).
 
 ---
 
@@ -93,7 +92,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 
 ### Phase 2: Artifacts, Environment, Diffs, Outputs, CI
 - [x] **Step 21 (B):** Structured artifact parsers (`FR-D-1`, `FR-D-2`)
-- [ ] **Step 22 (B):** Document extraction and normalizer (`FR-D-3`, `FR-D-6`, `FR-D-7`)
+- [x] **Step 22 (B):** Document extraction and normalizer (`FR-D-3`, `FR-D-6`, `FR-D-7`)
 - [ ] **Step 23 (B):** Versions, diff, incremental refresh (`FR-M-4`, `FR-M-7`, `FR-R-4`)
 - [ ] **Step 24 (B):** Rich outputs (OTM, DFD, PDF/DOCX/MD, SARIF) and test cases (`FR-O-2`..`FR-O-6`, `FR-T-8`)
 - [ ] **Step 25 (B):** CI mode `tmp diff --fail-on` (`FR-I-2`, `FR-I-3`)
@@ -117,6 +116,11 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 22 (B) — Document extraction and normalizer (`2026-11-30`)
+- Implemented `.md`, `.txt`, `.docx` (guarded ZIP + `defusedxml`), and `.pdf` (`FlateDecode`/uncompressed `BT..ET` text extraction) bounded passage chunking and schema-constrained `P-DOC-EXTRACT` extraction (`tmp.ingestion.artifacts.documents`, `backend/prompts/P-DOC-EXTRACT/`) enforcing secret/PII redaction, `<= 0.8` confidence capping, and mandatory passage evidence IDs (`FR-D-3`).
+- Implemented normalizer proposals (`tmp.ingestion.artifacts.normalizer`) proposing missing trust boundaries (`internet`, `app-zone`, `data-zone`) and unannotated flow attributes (`flow.protocol`, `flow.authn`, `data.classes`) as proposed facts registered in `AssumptionORM`, paired with the Minimum Viable Model check (`components`, `actors`, `flows`, real evidence-backed `data_classes`) generating deduplicated `GapQuestionORM` rows (`FR-D-6`, `FR-D-7`, `DEC-0039`).
+- Wired `execute_extract_documents_stage` and `execute_normalize_model_stage` (`tmp.ingestion.artifacts.stage`) into `tmp.workers.tasks._make_worker_stage_handler` (delivering end-to-end `AWAITING_GATE` Approach 2 execution), extended `test_phase1_exit_security.py` prompt-injection coverage across `P-DOC-EXTRACT`, and verified via `test_FR_D_3_D_6_D_7_documents_and_normalizer.py`, `test_FR_D_3_D_6_D_7_artifact_pipeline.py`, and full `./ci/all`.
 
 ### Step 21 (B) — Structured artifact parsers (`2026-11-29`)
 - Implemented deterministic parsers under `backend/src/tmp/ingestion/artifacts/` for draw.io XML (`drawio.py`, XXE-safe via `defusedxml==0.7.1` recorded in `THIRD_PARTY.md` with bounded deflate decoding), Mermaid flowcharts/sequences (`mermaid.py`), PlantUML classic/C4 (`plantuml.py`), Structurizr DSL (`structurizr.py`), Open Threat Model YAML/JSON (`otm_parser.py` preserving `attributes.tmp`), and OpenAPI 3.x + GraphQL SDL (`openapi_graphql.py` reusing shared `map_openapi_scheme` with `oidc` support and extracting `data_asset` schemas + sensitive field classes).

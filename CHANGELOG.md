@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 22 — Document Extraction and Normalizer (`FR-D-3`, `FR-D-6`, `FR-D-7`)
+
+- **Document Passage Extraction & `P-DOC-EXTRACT` (`tmp.ingestion.artifacts.documents`, `backend/prompts/P-DOC-EXTRACT/`):**
+  - Added bounded deterministic text passage extraction for `.md`, `.txt`, `.docx` (ZIP symlink/traversal guarded + XXE-safe `defusedxml`), and `.pdf` (`FlateDecode`/uncompressed `BT..ET` stream text extraction), capturing exact line/page coordinates per passage.
+  - Authored versioned `P-DOC-EXTRACT` prompt bundle (`v1.md`, `schema.json`, `meta.yaml`) enforcing zero tools, secret/PII redaction, confidence capping (`<= 0.8`), mandatory passage `evidence_ids`, and safe `unknown` fallback; verified against all 6 prompt-injection fixtures in `test_phase1_exit_security.py`.
+  - Reconciles document-extracted entities with existing diagram nodes by normalized name so document flows and data classes enrich diagram elements cleanly under `extract_documents`.
+- **Normalizer & Minimum Viable Model Check (`tmp.ingestion.artifacts.normalizer`, `tmp.ingestion.artifacts.stage`, `tmp.workers.tasks`):**
+  - Implemented `plan_normalizer_proposals`, `evaluate_mvm`, and `persist_normalizer_and_mvm` proposing missing trust boundaries (`internet`, `app-zone`, `data-zone` containment) and missing flow attributes (`flow.protocol`, `flow.authn`, `data.classes`) strictly as proposed facts linked into `AssumptionORM` without inventing verified encryption.
+  - Enforced the Minimum Viable Model (`FR-D-7`) gate requiring components, actors, flows, and real evidence-backed `data_classes`, emitting deduplicated `GapQuestionORM` items for missing categories (`mvm.components`, `mvm.actors`, `mvm.flows`, `mvm.data_classes`).
+  - Wired `execute_extract_documents_stage` and `execute_normalize_model_stage` into `tmp.workers.tasks._make_worker_stage_handler` (reaching `AWAITING_GATE` across full Approach 2 runs) and verified via `tests/unit/test_FR_D_3_D_6_D_7_documents_and_normalizer.py` and `tests/integration/test_FR_D_3_D_6_D_7_artifact_pipeline.py`.
+
 ### Step 21 — Structured Artifact Parsers (`FR-D-1`, `FR-D-2`)
 
 - **Structured Diagram & Schema Parsers (`tmp.ingestion.artifacts`):**

@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+from tmp.ingestion.artifacts.documents import (
+    DocumentExtractionResult,
+    DocumentPassage,
+    extract_document_passages,
+    run_document_extraction,
+)
 from tmp.ingestion.artifacts.drawio import parse_drawio_xml
 from tmp.ingestion.artifacts.mermaid import parse_mermaid_diagram
 from tmp.ingestion.artifacts.models import (
@@ -14,10 +20,22 @@ from tmp.ingestion.artifacts.models import (
     UnresolvedArtifactShape,
     detect_artifact_format,
 )
+from tmp.ingestion.artifacts.normalizer import (
+    MvmCheckResult,
+    NormalizerPlan,
+    ProposedAssumptionSpec,
+    ProposedBoundarySpec,
+    ProposedContainmentSpec,
+    evaluate_mvm,
+    persist_normalizer_and_mvm,
+    plan_normalizer_proposals,
+)
 from tmp.ingestion.artifacts.openapi_graphql import parse_graphql_sdl, parse_openapi_spec
 from tmp.ingestion.artifacts.otm_parser import parse_otm_document
 from tmp.ingestion.artifacts.plantuml import parse_plantuml_diagram
 from tmp.ingestion.artifacts.stage import (
+    execute_extract_documents_stage,
+    execute_normalize_model_stage,
     execute_parse_artifacts_stage,
     parse_artifact_bytes,
     persist_artifact_parse_results,
@@ -28,12 +46,23 @@ __all__ = [
     "ArtifactEvidenceSpec",
     "ArtifactFormat",
     "ArtifactParseResult",
+    "DocumentExtractionResult",
+    "DocumentPassage",
+    "MvmCheckResult",
+    "NormalizerPlan",
     "ParsedArtifactEdge",
     "ParsedArtifactFact",
     "ParsedArtifactNode",
+    "ProposedAssumptionSpec",
+    "ProposedBoundarySpec",
+    "ProposedContainmentSpec",
     "UnresolvedArtifactShape",
     "detect_artifact_format",
+    "evaluate_mvm",
+    "execute_extract_documents_stage",
+    "execute_normalize_model_stage",
     "execute_parse_artifacts_stage",
+    "extract_document_passages",
     "parse_artifact_bytes",
     "parse_drawio_xml",
     "parse_graphql_sdl",
@@ -43,4 +72,7 @@ __all__ = [
     "parse_plantuml_diagram",
     "parse_structurizr_dsl",
     "persist_artifact_parse_results",
+    "persist_normalizer_and_mvm",
+    "plan_normalizer_proposals",
+    "run_document_extraction",
 ]

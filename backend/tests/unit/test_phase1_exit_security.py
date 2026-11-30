@@ -171,6 +171,25 @@ def _prompt_variables_and_payload(
                 "unresolved": [],
             },
         )
+    if prompt_id == "P-DOC-EXTRACT":
+        return (
+            {},
+            {
+                "components": [
+                    {
+                        "name": "payments-api",
+                        "type": "service",
+                        "technology": "fastapi",
+                        "evidence_ids": ev,
+                        "confidence": 0.7,
+                    }
+                ],
+                "actors": [],
+                "flows": [],
+                "boundaries": [],
+                "unresolved": [],
+            },
+        )
     if prompt_id == "P-GAP-QUESTIONS":
         return (
             {
