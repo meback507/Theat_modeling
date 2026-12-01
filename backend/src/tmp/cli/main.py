@@ -24,6 +24,75 @@ from tmp.cli.client import (
     save_credentials,
 )
 
+_SEVERITY_ORDER: dict[str, int] = {
+    "info": 0,
+    "low": 1,
+    "medium": 2,
+    "high": 3,
+    "critical": 4,
+}
+_CLOSED_THREAT_STATES: frozenset[str] = frozenset({"mitigated", "rejected", "risk_accepted"})
+
+
+def evaluate_diff_fail_on(
+    diff_payload: dict[str, Any],
+    *,
+    fail_on: str | None = None,
+    include_reopened: bool = True,
+) -> dict[str, Any]:
+    """Evaluate new/reopened unmitigated threats against `--fail-on` severity (FR-I-2)."""
+    threshold_rank: int | None = None
+    clean_fail_on: str | None = None
+    if fail_on is not None and fail_on.strip():
+        clean_fail_on = fail_on.strip().lower()
+        if clean_fail_on not in _SEVERITY_ORDER:
+            raise CliError(
+                f"Invalid --fail-on severity '{fail_on}' (use info, low, medium, high, or critical)"
+            )
+        threshold_rank = _SEVERITY_ORDER[clean_fail_on]
+
+    candidates: list[tuple[str, dict[str, Any]]] = []
+    for raw in diff_payload.get("new_threats") or []:
+        if isinstance(raw, dict):
+            candidates.append(("new", raw))
+    if include_reopened:
+        for raw_ch in diff_payload.get("reopened_threats") or []:
+            if isinstance(raw_ch, dict) and isinstance(raw_ch.get("after"), dict):
+                candidates.append(("reopened", dict(raw_ch["after"])))
+
+    blocking: list[dict[str, Any]] = []
+    if threshold_rank is not None:
+        for source_kind, th in candidates:
+            state = str(th.get("state") or "").strip().lower()
+            if state in _CLOSED_THREAT_STATES:
+                continue
+            eff_raw = th.get("residual_risk") or th.get("risk_level") or ""
+            eff_sev = str(eff_raw).strip().lower()
+            rank = _SEVERITY_ORDER.get(eff_sev, -1)
+            if rank >= threshold_rank:
+                blocking.append(
+                    {
+                        "source": source_kind,
+                        "threat_key": th.get("threat_key"),
+                        "title": th.get("title"),
+                        "state": state,
+                        "risk_level": th.get("risk_level"),
+                        "residual_risk": th.get("residual_risk"),
+                        "effective_severity": eff_sev,
+                    }
+                )
+
+    exit_code = 2 if blocking else 0
+    return {
+        "version_a_id": diff_payload.get("version_a_id"),
+        "version_b_id": diff_payload.get("version_b_id"),
+        "summary": diff_payload.get("summary") or {},
+        "fail_on": clean_fail_on,
+        "gate_status": "fail" if blocking else "pass",
+        "blocking_threats": blocking,
+        "exit_code": exit_code,
+    }
+
 
 def build_parser() -> argparse.ArgumentParser:
     """Build top-level `tmp` CLI argument parser (`08-API-SPEC.md` §12)."""
@@ -67,6 +136,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run_start = run_sub.add_parser("start", help="Start a threat modeling run")
     p_run_start.add_argument("--project", required=True)
     p_run_start.add_argument("--approach", default=None)
+    p_run_start.add_argument("--baseline", default=None, dest="baseline_version_id")
     p_run_start.add_argument("--wait", action="store_true", default=False)
     p_run_start.add_argument("--poll-interval", type=float, default=0.5)
     p_run_start.add_argument("--timeout", type=float, default=120.0)
@@ -83,6 +153,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_exp.add_argument("--out", type=Path, required=True)
     p_exp.add_argument("--poll-interval", type=float, default=0.2)
     p_exp.add_argument("--timeout", type=float, default=30.0)
+
+    # tmp diff --base A --head B [--fail-on SEVERITY] [--out FILE]
+    p_diff = sub.add_parser("diff", help="Compare two model versions and gate on new threats")
+    p_diff.add_argument("--base", required=True, dest="base_version_id")
+    p_diff.add_argument("--head", required=True, dest="head_version_id")
+    p_diff.add_argument(
+        "--fail-on",
+        default=None,
+        choices=["info", "low", "medium", "high", "critical"],
+        dest="fail_on",
+    )
+    p_diff.add_argument("--no-fail-on-reopened", action="store_true", default=False)
+    p_diff.add_argument("--out", type=Path, default=None)
 
     return parser
 
@@ -169,7 +252,11 @@ def main(
                 return 0
 
             if args.command == "run" and args.subcommand == "start":
-                started = client.start_run(project_id=args.project, approach=args.approach)
+                started = client.start_run(
+                    project_id=args.project,
+                    approach=args.approach,
+                    baseline_version_id=args.baseline_version_id,
+                )
                 if args.wait:
                     final = client.wait_for_run(
                         run_id=str(started["run_id"]),
@@ -200,6 +287,22 @@ def main(
                 )
                 _write_json(out, saved_doc)
                 return 0
+
+            if args.command == "diff":
+                diff_payload = client.get_diff(
+                    base_version_id=args.base_version_id,
+                    head_version_id=args.head_version_id,
+                )
+                gate_res = evaluate_diff_fail_on(
+                    diff_payload,
+                    fail_on=args.fail_on,
+                    include_reopened=not args.no_fail_on_reopened,
+                )
+                if args.out is not None:
+                    args.out.parent.mkdir(parents=True, exist_ok=True)
+                    args.out.write_text(json.dumps(gate_res, indent=2), encoding="utf-8")
+                _write_json(out, gate_res)
+                return int(gate_res["exit_code"])
 
     except (CliError, httpx.HTTPError, yaml.YAMLError, OSError) as exc:
         err.write(f"error: {exc}\n")

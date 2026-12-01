@@ -1,0 +1,28 @@
+stages:
+  - threat_model
+
+threat_model_ci_gate:
+  stage: threat_model
+  image: python:3.12-slim
+  variables:
+    TMP_SERVER: "${TMP_SERVER}"
+  script:
+    - git archive --format=zip --output=repo.zip HEAD
+    - tmp input add --project "$TMP_PROJECT_ID" --zip repo.zip --approach code
+    - >
+      RUN_JSON=$(tmp run start --project "$TMP_PROJECT_ID" --approach code
+      --baseline "$TMP_BASELINE_VERSION_ID" --wait)
+    - >
+      TMP_HEAD_VERSION_ID=$(python3 -c
+      'import json,sys; print(json.loads(sys.argv[1]).get("result_version_id") or "")'
+      "$RUN_JSON")
+    - test -n "$TMP_HEAD_VERSION_ID"
+    - tmp export --version "$TMP_HEAD_VERSION_ID" --format sarif --out threat-model.sarif
+    - >
+      tmp diff --base "$TMP_BASELINE_VERSION_ID" --head "$TMP_HEAD_VERSION_ID"
+      --fail-on high --out diff-gate.json
+  artifacts:
+    when: always
+    paths:
+      - threat-model.sarif
+      - diff-gate.json

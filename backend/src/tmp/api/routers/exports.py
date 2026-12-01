@@ -26,6 +26,10 @@ WriterPrincipal = Annotated[
     Principal,
     Depends(require_roles(Role.ADMIN, Role.SECURITY_LEAD, Role.ANALYST)),
 ]
+AutomationPrincipal = Annotated[
+    Principal,
+    Depends(require_roles(Role.ADMIN, Role.SECURITY_LEAD, Role.ANALYST, Role.CI_CLIENT)),
+]
 
 
 @router.post("/versions/{version_id}/exports", response_model=ExportCreateResponse, status_code=202)
@@ -34,7 +38,7 @@ def create_version_export(
     request: Request,
     version_id: uuid.UUID,
     body: ExportCreateRequest,
-    principal: WriterPrincipal,
+    principal: AutomationPrincipal,
     runtime: RuntimeDep,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> ExportCreateResponse:

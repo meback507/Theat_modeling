@@ -1,0 +1,37 @@
+name: Threat Model CI Gate
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  threat-model-gate:
+    runs-on: ubuntu-latest
+    env:
+      TMP_SERVER: ${{ vars.TMP_SERVER }}
+      TMP_TOKEN: ${{ secrets.TMP_TOKEN }}
+      TMP_PROJECT_ID: ${{ vars.TMP_PROJECT_ID }}
+      TMP_BASELINE_VERSION_ID: ${{ vars.TMP_BASELINE_VERSION_ID }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Package repository input
+        run: git archive --format=zip --output=repo.zip HEAD
+
+      - name: Upload repository & start incremental run
+        run: |
+          tmp input add --project "$TMP_PROJECT_ID" --zip repo.zip --approach code
+          RUN_JSON=$(tmp run start --project "$TMP_PROJECT_ID" --approach code --baseline "$TMP_BASELINE_VERSION_ID" --wait)
+          HEAD_VER=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get("result_version_id") or "")' "$RUN_JSON")
+          echo "TMP_HEAD_VERSION_ID=$HEAD_VER" >> "$GITHUB_ENV"
+
+      - name: Export SARIF report
+        if: env.TMP_HEAD_VERSION_ID != ''
+        run: |
+          tmp export --version "$TMP_HEAD_VERSION_ID" --format sarif --out threat-model.sarif
+
+      - name: Gate on new unmitigated high/critical threats (exit 2)
+        if: env.TMP_HEAD_VERSION_ID != ''
+        run: |
+          tmp diff --base "$TMP_BASELINE_VERSION_ID" --head "$TMP_HEAD_VERSION_ID" --fail-on high --out diff-gate.json

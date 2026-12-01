@@ -43,6 +43,10 @@ WriterPrincipal = Annotated[
     Principal,
     Depends(require_roles(Role.ADMIN, Role.SECURITY_LEAD, Role.ANALYST)),
 ]
+AutomationPrincipal = Annotated[
+    Principal,
+    Depends(require_roles(Role.ADMIN, Role.SECURITY_LEAD, Role.ANALYST, Role.CI_CLIENT)),
+]
 LeadPrincipal = Annotated[
     Principal,
     Depends(require_roles(Role.ADMIN, Role.SECURITY_LEAD)),
@@ -260,7 +264,7 @@ def get_project_completeness(
 async def create_project_input(
     request: Request,
     project_id: uuid.UUID,
-    principal: WriterPrincipal,
+    principal: AutomationPrincipal,
     runtime: RuntimeDep,
 ) -> InputResponse:
     """Upload a multipart input file or register a repository descriptor (FR-P-3)."""

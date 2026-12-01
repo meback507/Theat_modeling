@@ -37,6 +37,10 @@ WriterPrincipal = Annotated[
     Principal,
     Depends(require_roles(Role.ADMIN, Role.SECURITY_LEAD, Role.ANALYST)),
 ]
+AutomationPrincipal = Annotated[
+    Principal,
+    Depends(require_roles(Role.ADMIN, Role.SECURITY_LEAD, Role.ANALYST, Role.CI_CLIENT)),
+]
 
 _SSE_STOP_STATUSES = {
     RunStatus.AWAITING_GATE,
@@ -65,7 +69,7 @@ def start_project_run(
     request: Request,
     project_id: uuid.UUID,
     body: RunStartRequest,
-    principal: WriterPrincipal,
+    principal: AutomationPrincipal,
     runtime: RuntimeDep,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> RunStartResponse:

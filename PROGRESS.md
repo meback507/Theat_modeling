@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **31 / 40 itemized steps + Phase 1 Exit complete** (Phase 0 & Phase 1 100% done; Phase 2 Steps `21–24` complete, Steps `25..26` & `F7` + Phase 2b `27..31` & `F8` remain, Phases 3–5 remain outlines).
+- **Completion:** **32 / 40 itemized steps + Phase 1 Exit complete** (Phase 0 & Phase 1 100% done; Phase 2 Steps `21–25` complete, Step `26` & `F7` + Phase 2b `27..31` & `F8` remain, Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** **Step 24 (B) Complete** (`FR-O-2`..`FR-O-6`, `FR-T-8` OTM 0.2.0 round-trip with `attributes.tmp`, Mermaid/SVG/draw.io DFD exporters, SARIF 2.1.0, standalone PDF/DOCX/Markdown reports via `P-REPORT-SUMMARY`, and `P-REQ-TESTS` + grouped `tests` ZIP bundles).
+- **Latest Verified Baseline:** **Step 25 (B) Complete** (`FR-I-2`, `FR-I-3` `tmp diff --fail-on` exit code `2` gate, scoped `Role.CI_CLIENT` remote Bearer API workflow, `--baseline` support on `tmp run start`, and `docs/ci/` snippets for GitHub Actions, GitLab CI, and Jenkins).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
-| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | In progress | **Steps 21–24 done**; next: **Step 25 (B): CI mode (`tmp diff --fail-on`)** (`FR-I-2`, `FR-I-3`) |
+| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | In progress | **Steps 21–25 done**; next: **Step 26 (B): Extra verification, rules-only mode, settings, retention, expiry, notifications** |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step 24 (B) Complete** (`FR-O-2`..`FR-O-6`, `FR-T-8`) — advancing directly to **Phase 2 / Step 25 (B): CI mode (`FR-I-2`, `FR-I-3`)**.
+**Current Step:** **Step 25 (B) Complete** (`FR-I-2`, `FR-I-3`) — advancing directly to **Phase 2 / Step 26 (B): Extra verification, rules-only mode, settings, retention, expiry, notifications**.
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-01`)
 
@@ -28,16 +28,16 @@
 | Milestone | Remaining Scope | Solo Engineer (Hrs) | AI-Assisted + Review (Hrs) |
 |---|---|---:|---:|
 | **Phase 1 MVP Remaining** | **0 steps remaining (Phase 1 Exit complete)** | 0 | 0 |
-| **Phase 2 (Artifacts/Outputs/CI)** | Steps `25..26`, `F7`, Phase 2 Exit (`Steps 21–24 done`) | 60 – 88 | 13 – 19 |
+| **Phase 2 (Artifacts/Outputs/CI)** | Step `26`, `F7`, Phase 2 Exit (`Steps 21–25 done`) | 52 – 76 | 11 – 16 |
 | **Phase 2b (Vulnerability Context)** | Steps `27..31`, `F8` | 96 – 138 | 19.5 – 30 |
-| **Phases 2–2b Subtotal (Detailed)** | **9 itemized steps + Phase 2 exit gate** | **156 – 226** | **32.5 – 49** |
+| **Phases 2–2b Subtotal (Detailed)** | **8 itemized steps + Phase 2 exit gate** | **148 – 214** | **30.5 – 46** |
 | **Phases 3–5 (Outlines)** | Cloud/AI/Adapters, IT Estate, Hardening + pentest | 240 – 370 | 50 – 79 |
-| **Grand Total (All Phases 2–5)** | **Remaining platform roadmap** | **396 – 596** | **82.5 – 128** |
+| **Grand Total (All Phases 2–5)** | **Remaining platform roadmap** | **388 – 584** | **80.5 – 125** |
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
 2. Pull latest `origin/dev` if switching machines (`git pull origin dev`).
-3. Start **Step 25 (B): CI mode** (`FR-I-2`, `FR-I-3`, `docs/spec/11-BUILD-PLAN.md`, `08-API-SPEC.md`).
+3. Start **Step 26 (B): Extra verification & settings** (`FR-V-4`, `FR-V-5`, `FR-V-8`, `FR-L-8`, `FR-S-1`, `FR-S-2`, `FR-R-3`, `FR-R-5`, `FR-R-8`).
 
 ---
 
@@ -95,7 +95,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 22 (B):** Document extraction and normalizer (`FR-D-3`, `FR-D-6`, `FR-D-7`)
 - [x] **Step 23 (B):** Versions, diff, incremental refresh (`FR-M-4`, `FR-M-7`, `FR-R-4`)
 - [x] **Step 24 (B):** Rich outputs (OTM, DFD, PDF/DOCX/MD, SARIF) and test cases (`FR-O-2`..`FR-O-6`, `FR-T-8`)
-- [ ] **Step 25 (B):** CI mode `tmp diff --fail-on` (`FR-I-2`, `FR-I-3`)
+- [x] **Step 25 (B):** CI mode `tmp diff --fail-on` (`FR-I-2`, `FR-I-3`)
 - [ ] **Step 26 (B):** Extra verification, rules-only mode, settings, retention, expiry, notifications (`FR-V-4`, `FR-V-5`, `FR-V-8`, `FR-L-8`, `FR-S-1`, `FR-S-2`, `FR-R-3`, `FR-R-5`, `FR-R-8`)
 - [ ] **Step F7 (F):** Versions/diff, settings, audit, complete reports, banners (`S11`, `S12`, `S14`, `S15`)
 - [ ] **Phase 2 Exit:** Artifact benchmark + incremental efficiency <= 0.30 + NFR-8 usability + Self-security checklist
@@ -116,6 +116,10 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 25 (B) — CI mode (`2026-12-01`)
+- Implemented `tmp diff --base A --head B [--fail-on severity] [--no-fail-on-reopened] [--out FILE]` (`tmp.cli.main`, `tmp.cli.client`) evaluating new and reopened active unmitigated threats against `residual_risk or risk_level`, returning exit code `2` when blocking threats appear (`FR-I-2`, `08-API-SPEC.md` §12), and `0` cleanly when threats are below threshold or mitigated/rejected/risk-accepted.
+- Extended `DiffThreatSnapshot` / `load_model_diff_input` with `residual_risk`, added `AutomationPrincipal` granting `Role.CI_CLIENT` Bearer tokens strict least-privilege automation rights (`POST /inputs`, `POST /runs`, `POST /exports` + read/diff while denying gate/review/admin routes with `403`), added CI snippets (`docs/ci/{README.md,github-actions.yml,gitlab-ci.yml,Jenkinsfile}`), and verified via unit/integration tests (`83.68%` `tmp.cli` coverage, `DEC-0042`) and `./ci/all`.
 
 ### Step 24 (B) — Rich outputs and test cases (`2026-12-01`)
 - Implemented OTM 0.2.0 export (`tmp.outputs.otm`) preserving model/evidence/fact/threat provenance inside `attributes.tmp`, updated `otm_parser.py` asset provenance parsing, and implemented DFD exporters (`tmp.outputs.dfd`: Mermaid `flowchart LR` with nested trust boundaries, standalone script-free SVG vector diagrams, and draw.io `mxfile` XML), verified via lossless parser round-trips with zero unresolved elements (`FR-O-2`, `FR-O-3`).

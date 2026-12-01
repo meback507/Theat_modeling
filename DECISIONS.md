@@ -375,5 +375,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Keeps Windows and Linux air-gapped Docker builds 100% standalone with zero native DLL dependencies or new CVEs (`pip-audit`), follows `AGENTS.md` spec precedence (`01-SRS.md` FR-O-6 > `08-API-SPEC.md` §7) without inventing ad-hoc API routes, and guarantees reversible schema history and strict provenance/redaction invariants across all 11 export formats.
 
+## DEC-0042: `Role.CI_CLIENT` Automation Scope (`AutomationPrincipal`) & Pure HTTP CLI Diff Exit-Code Gate
+- **Step:** Step 25 (CI mode — `FR-I-2`, `FR-I-3`)
+- **Problem:** `01-SRS.md` §1.4 specifies that `CI Client` automated callers use API tokens to upload inputs, start runs, and read results, while `WriterPrincipal` on `create_project_input`, `start_project_run`, and `create_version_export` previously omitted `Role.CI_CLIENT`. Additionally, `import-linter` enforces that `tmp.cli` never imports server packages (`tmp.core.*`), and `DiffThreatSnapshot` lacked `residual_risk` needed to gate accurately against effective post-control risk.
+- **Options:**
+  1. Grant `Role.CI_CLIENT` full `WriterPrincipal` access (letting CI tokens create/edit projects, approve confirmation gates, or mutate threat states) or duplicate risk ranking via server imports in CLI.
+  2. Introduce a scoped `AutomationPrincipal` (`ADMIN`, `SECURITY_LEAD`, `ANALYST`, `CI_CLIENT`) restricted strictly to `POST /projects/{id}/inputs`, `POST /projects/{id}/runs`, and `POST /versions/{vid}/exports` while keeping project administration, gate confirmation, review mutations, and settings strictly disallowed (`403 Forbidden`); expose optional `residual_risk` on `DiffThreatSnapshot`; evaluate `--fail-on` thresholds purely in `tmp.cli.main.evaluate_diff_fail_on` returning exit code `2` (`08-API-SPEC.md` §12) on new/reopened unmitigated threats at or above severity; and ship standalone templates in `docs/ci/`.
+- **Choice:** Option 2.
+- **Reason:** Enforces least privilege cleanly for `CI_CLIENT` Bearer tokens, preserves strict `CLI -> HTTP API` architectural isolation (`lint-imports` 13/13 kept), avoids breaking existing role matrix tests, and matches `08-API-SPEC.md` §12 exit codes.
+
 
 

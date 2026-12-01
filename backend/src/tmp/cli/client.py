@@ -162,11 +162,24 @@ class CliApiClient:
         *,
         project_id: str,
         approach: str | None = None,
+        baseline_version_id: str | None = None,
     ) -> dict[str, Any]:
         body: dict[str, Any] = {}
         if approach:
             body["approach"] = approach
+        if baseline_version_id:
+            body["baseline_version_id"] = baseline_version_id
         resp = self._client.post(f"/api/v1/projects/{project_id}/runs", json=body)
+        _raise_for_http_error(resp)
+        return dict(resp.json())
+
+    def get_diff(
+        self,
+        *,
+        base_version_id: str,
+        head_version_id: str,
+    ) -> dict[str, Any]:
+        resp = self._client.get(f"/api/v1/versions/{base_version_id}/diff/{head_version_id}")
         _raise_for_http_error(resp)
         return dict(resp.json())
 

@@ -84,6 +84,7 @@ class DiffThreatSnapshot(BaseModel):
     verification: VerificationState
     confidence: float
     risk_level: Severity | None = None
+    residual_risk: Severity | None = None
     risk_score: float | None = None
 
 
@@ -483,6 +484,7 @@ def load_model_diff_input(session: Session, version_id: uuid.UUID) -> ModelDiffI
                 verification=t.verification,
                 confidence=float(t.confidence),
                 risk_level=t.risk_level,
+                residual_risk=t.residual_risk,
                 risk_score=float(t.risk_score) if t.risk_score is not None else None,
             )
             for t in threat_rows

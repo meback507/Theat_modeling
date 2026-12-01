@@ -1,0 +1,39 @@
+pipeline {
+    agent any
+
+    environment {
+        TMP_SERVER = credentials('tmp-server-url')
+        TMP_TOKEN  = credentials('tmp-ci-api-token')
+    }
+
+    stages {
+        stage('Package & Analyze') {
+            steps {
+                sh 'git archive --format=zip --output=repo.zip HEAD'
+                sh 'tmp input add --project "$TMP_PROJECT_ID" --zip repo.zip --approach code'
+                script {
+                    def runJson = sh(
+                        script: 'tmp run start --project "$TMP_PROJECT_ID" --approach code --baseline "$TMP_BASELINE_VERSION_ID" --wait',
+                        returnStdout: true
+                    ).trim()
+                    env.TMP_HEAD_VERSION_ID = sh(
+                        script: "python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get(\"result_version_id\") or \"\")' '${runJson}'",
+                        returnStdout: true
+                    ).trim()
+                }
+            }
+        }
+
+        stage('Export & Gate') {
+            steps {
+                sh 'tmp export --version "$TMP_HEAD_VERSION_ID" --format sarif --out threat-model.sarif'
+                sh 'tmp diff --base "$TMP_BASELINE_VERSION_ID" --head "$TMP_HEAD_VERSION_ID" --fail-on high --out diff-gate.json'
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'threat-model.sarif, diff-gate.json', allowEmptyArchive: true
+                }
+            }
+        }
+    }
+}

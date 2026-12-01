@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 25 — CI Mode (`FR-I-2`, `FR-I-3`)
+
+- **CLI Diff Gate & Remote Token Mode (`tmp.cli.main`, `tmp.cli.client`, `tmp.core.model.diff`):**
+  - Added `tmp diff --base A --head B [--fail-on info|low|medium|high|critical] [--no-fail-on-reopened] [--out FILE]` (`FR-I-2`) and `CliApiClient.get_diff(...)`, plus `--baseline` support on `tmp run start`.
+  - Extended `DiffThreatSnapshot` / `load_model_diff_input` with `residual_risk` so `evaluate_diff_fail_on` checks effective post-control severity across active new and reopened unmitigated threats, exiting with code `2` (`08-API-SPEC.md` §12) when blocked and `0` when below threshold or mitigated/rejected/risk-accepted.
+- **Scoped `Role.CI_CLIENT` Permissions & CI Snippets (`projects.py`, `runs.py`, `exports.py`, `docs/ci/`):**
+  - Added scoped `AutomationPrincipal` granting `Role.CI_CLIENT` API token access strictly to input upload, run start (with `Baseline`), export generation, and read/diff endpoints while preserving `403` enforcement on admin/gate/review mutations (`DEC-0042`).
+  - Added ready-made CI templates in `docs/ci/` (`github-actions.yml`, `gitlab-ci.yml`, `Jenkinsfile`, `README.md`) and verified via `tests/unit/test_FR_I_2_I_3_ci_mode.py` and `tests/integration/test_FR_I_2_I_3_ci_mode_e2e.py` (`83.68%` `tmp.cli` coverage).
+
 ### Step 24 — Rich Outputs & Test Case Generation (`FR-O-2`..`FR-O-6`, `FR-T-8`)
 
 - **OTM 0.2.0 Round-Trip & DFD Diagrams (`tmp.outputs.otm`, `tmp.outputs.dfd`, `otm_parser.py`):**
