@@ -5,39 +5,39 @@
 
 ## Status Summary
 
-- **Completion:** **29 / 40 itemized steps + Phase 1 Exit complete** (Phase 0 & Phase 1 100% done; Phase 2 Steps `21–22` complete, Steps `23..26` & `F7` + Phase 2b `27..31` & `F8` remain, Phases 3–5 remain outlines).
+- **Completion:** **30 / 40 itemized steps + Phase 1 Exit complete** (Phase 0 & Phase 1 100% done; Phase 2 Steps `21–23` complete, Steps `24..26` & `F7` + Phase 2b `27..31` & `F8` remain, Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** **Step 22 (B) Complete** (`FR-D-3`, `FR-D-6`, `FR-D-7` document passage extractor for `md`/`txt`/`docx`/`pdf`, `P-DOC-EXTRACT` gateway integration, boundary/flow normalizer populating `AssumptionORM`, MVM `GapQuestionORM` checks, and full Approach 2 pre-gate PostgreSQL execution).
+- **Latest Verified Baseline:** **Step 23 (B) Complete** (`FR-M-4`, `FR-M-7`, `FR-R-4` canonical version diff by stable key/hash, `GET /api/v1/versions/{a}/diff/{b}`, same-project baseline auto-selection, and incremental carry-forward skipping unchanged nodes across `threat_gen`, `verifying`, and `scoring`).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
-| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | In progress | **Steps 21–22 done**; next: **Step 23 (B): Versions, diff, incremental refresh** (`FR-M-4`, `FR-M-7`, `FR-R-4`) |
+| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | In progress | **Steps 21–23 done**; next: **Step 24 (B): Rich outputs and test cases** (`FR-O-2`..`FR-O-6`, `FR-T-8`) |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step 22 (B) Complete** (`FR-D-3`, `FR-D-6`, `FR-D-7`) — advancing directly to **Phase 2 / Step 23 (B): Versions, diff, incremental refresh** (`FR-M-4`, `FR-M-7`, `FR-R-4`).
+**Current Step:** **Step 23 (B) Complete** (`FR-M-4`, `FR-M-7`, `FR-R-4`) — advancing directly to **Phase 2 / Step 24 (B): Rich outputs and test cases** (`FR-O-2`..`FR-O-6`, `FR-T-8`).
 
-### Remaining Work Effort Estimate (Snapshot `2026-11-30`)
+### Remaining Work Effort Estimate (Snapshot `2026-12-01`)
 
 *(Engineering judgment ranges covering `AGENTS.md` DoD gates — TDD tests, >=80% coverage, strict typing, migrations, UI states/E2E, and eval tuning; phases 3–5 carry +-35% outline variance.)*
 
 | Milestone | Remaining Scope | Solo Engineer (Hrs) | AI-Assisted + Review (Hrs) |
 |---|---|---:|---:|
 | **Phase 1 MVP Remaining** | **0 steps remaining (Phase 1 Exit complete)** | 0 | 0 |
-| **Phase 2 (Artifacts/Outputs/CI)** | Steps `23..26`, `F7`, Phase 2 Exit (`Steps 21–22 done`) | 94 – 136 | 19.5 – 29 |
+| **Phase 2 (Artifacts/Outputs/CI)** | Steps `24..26`, `F7`, Phase 2 Exit (`Steps 21–23 done`) | 78 – 114 | 16.5 – 24.5 |
 | **Phase 2b (Vulnerability Context)** | Steps `27..31`, `F8` | 96 – 138 | 19.5 – 30 |
-| **Phases 2–2b Subtotal (Detailed)** | **11 itemized steps + Phase 2 exit gate** | **190 – 274** | **39 – 59** |
+| **Phases 2–2b Subtotal (Detailed)** | **10 itemized steps + Phase 2 exit gate** | **174 – 252** | **36 – 54.5** |
 | **Phases 3–5 (Outlines)** | Cloud/AI/Adapters, IT Estate, Hardening + pentest | 240 – 370 | 50 – 79 |
-| **Grand Total (All Phases 2–5)** | **Remaining platform roadmap** | **430 – 644** | **89 – 138** |
+| **Grand Total (All Phases 2–5)** | **Remaining platform roadmap** | **414 – 622** | **86 – 133.5** |
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
 2. Pull latest `origin/dev` if switching machines (`git pull origin dev`).
-3. Start **Step 23 (B): Versions, diff, incremental refresh** (`FR-M-4`, `FR-M-7`, `FR-R-4`, `docs/spec/11-BUILD-PLAN.md`, `08-API-SPEC.md`).
+3. Start **Step 24 (B): Rich outputs and test cases** (`FR-O-2`..`FR-O-6`, `FR-T-8`, `docs/spec/11-BUILD-PLAN.md`, `08-API-SPEC.md`).
 
 ---
 
@@ -93,7 +93,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ### Phase 2: Artifacts, Environment, Diffs, Outputs, CI
 - [x] **Step 21 (B):** Structured artifact parsers (`FR-D-1`, `FR-D-2`)
 - [x] **Step 22 (B):** Document extraction and normalizer (`FR-D-3`, `FR-D-6`, `FR-D-7`)
-- [ ] **Step 23 (B):** Versions, diff, incremental refresh (`FR-M-4`, `FR-M-7`, `FR-R-4`)
+- [x] **Step 23 (B):** Versions, diff, incremental refresh (`FR-M-4`, `FR-M-7`, `FR-R-4`)
 - [ ] **Step 24 (B):** Rich outputs (OTM, DFD, PDF/DOCX/MD, SARIF) and test cases (`FR-O-2`..`FR-O-6`, `FR-T-8`)
 - [ ] **Step 25 (B):** CI mode `tmp diff --fail-on` (`FR-I-2`, `FR-I-3`)
 - [ ] **Step 26 (B):** Extra verification, rules-only mode, settings, retention, expiry, notifications (`FR-V-4`, `FR-V-5`, `FR-V-8`, `FR-L-8`, `FR-S-1`, `FR-S-2`, `FR-R-3`, `FR-R-5`, `FR-R-8`)
@@ -116,6 +116,11 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 23 (B) — Versions, diff, and incremental refresh (`2026-12-01`)
+- Implemented pure stable-key/hash diff engine (`tmp.core.model.diff`: nodes, edges, normalized facts, threat new/changed/resolved/reopened/unchanged lifecycle, and dirty-node scope propagation across nodes, touching edges, and subject facts) exposed via `GET /api/v1/versions/{version_a}/diff/{version_b}` (`VersionDiffResponse`) with strict tenant isolation (`404`) and project validation (`422`).
+- Implemented same-project baseline auto-selection in `RunService.start_run` (unless `full_reanalysis=true`), baseline threat/evidence/target/fact/tag/control/risk carry-forward in `tmp.engine.incremental.prepare_incremental_refresh`, and slicer/stage LLM bypass (`focus_node_keys`, `carried_threat_keys`) across `threat_gen`, `verifying`, and `scoring` while preserving deterministic residual-risk scoring.
+- Verified via unit tests (`test_FR_M_4_M_7_R_4_diff_and_incremental.py`), PostgreSQL integration tests (`test_FR_M_4_M_7_R_4_versions_diff_and_incremental_pipeline.py` — proving unchanged `svc-alpha` never hits LLM, token savings, `GET /versions/{a}/diff/{b}`, reopened mitigated Beta threat, edge/fact carry-forward), `89.77%` combined coverage (`DEC-0040`), and `./ci/all`.
 
 ### Step 22 (B) — Document extraction and normalizer (`2026-11-30`)
 - Implemented `.md`, `.txt`, `.docx` (guarded ZIP + `defusedxml`), and `.pdf` (`FlateDecode`/uncompressed `BT..ET` text extraction) bounded passage chunking and schema-constrained `P-DOC-EXTRACT` extraction (`tmp.ingestion.artifacts.documents`, `backend/prompts/P-DOC-EXTRACT/`) enforcing secret/PII redaction, `<= 0.8` confidence capping, and mandatory passage evidence IDs (`FR-D-3`).

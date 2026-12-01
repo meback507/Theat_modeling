@@ -11,6 +11,17 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from tmp.core.model.diff import (
+    ChangedEdgeDiff,
+    ChangedFactDiff,
+    ChangedNodeDiff,
+    ChangedThreatDiff,
+    DiffEdgeSnapshot,
+    DiffFactSnapshot,
+    DiffNodeSnapshot,
+    DiffSummary,
+    DiffThreatSnapshot,
+)
 from tmp.core.model.enums import ConfidenceBand, FactStatus, Layer, SourceType
 
 
@@ -158,3 +169,26 @@ class FactListResponse(BaseModel):
 class FactPatchRequest(BaseModel):
     value: Any
     note: str | None = Field(default=None, max_length=2000)
+
+
+class VersionDiffResponse(BaseModel):
+    """Canonical node, fact, edge, and threat diff between versions A and B (FR-M-4, FR-R-4)."""
+
+    version_a_id: uuid.UUID
+    version_b_id: uuid.UUID
+    added_nodes: list[DiffNodeSnapshot] = Field(default_factory=list)
+    removed_nodes: list[DiffNodeSnapshot] = Field(default_factory=list)
+    changed_nodes: list[ChangedNodeDiff] = Field(default_factory=list)
+    unchanged_node_keys: list[str] = Field(default_factory=list)
+    added_edges: list[DiffEdgeSnapshot] = Field(default_factory=list)
+    removed_edges: list[DiffEdgeSnapshot] = Field(default_factory=list)
+    changed_edges: list[ChangedEdgeDiff] = Field(default_factory=list)
+    added_facts: list[DiffFactSnapshot] = Field(default_factory=list)
+    removed_facts: list[DiffFactSnapshot] = Field(default_factory=list)
+    changed_facts: list[ChangedFactDiff] = Field(default_factory=list)
+    new_threats: list[DiffThreatSnapshot] = Field(default_factory=list)
+    changed_threats: list[ChangedThreatDiff] = Field(default_factory=list)
+    resolved_threats: list[ChangedThreatDiff] = Field(default_factory=list)
+    reopened_threats: list[ChangedThreatDiff] = Field(default_factory=list)
+    unchanged_threat_keys: list[str] = Field(default_factory=list)
+    summary: DiffSummary

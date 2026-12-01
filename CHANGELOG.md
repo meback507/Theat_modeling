@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 23 — Versions, Diff, and Incremental Refresh (`FR-M-4`, `FR-M-7`, `FR-R-4`)
+
+- **Canonical Version Diff Engine & API (`tmp.core.model.diff`, `gate_service.py`, `api/routers/versions.py`, `api/schemas/gate.py`):**
+  - Implemented key- and `content_hash`-based diffing comparing nodes, edges, normalized subject facts, and canonical `threat_key` threats across two versions (`added`/`removed`/`changed`/`unchanged` entities plus `new`/`changed`/`resolved`/`reopened`/`unchanged` threat lifecycle transitions).
+  - Exposed `GET /api/v1/versions/{version_a}/diff/{version_b}` (`VersionDiffResponse`) enforcing strict tenant isolation (`404`) and same-project integrity (`422` when comparing versions across projects).
+- **Same-Project Baseline Selection & Incremental LLM Skip (`tmp.core.model.run_service`, `tmp.engine.incremental`, `slicer.py`, `stage.py`, `scoring.py`, `verification/stage.py`, `workers/tasks.py`):**
+  - Updated `RunService.start_run` to validate explicit `baseline_version_id` against the project and auto-select the latest confirmed/completed same-project version when `full_reanalysis` is unset.
+  - Implemented `prepare_incremental_refresh` and `build_reasoning_slices(..., focus_node_keys=...)` so unchanged non-mitigated baseline threats, evidence, targets, facts, tags, and risk scores clone forward while dirty nodes/edges/facts trigger fresh LLM reasoning without re-sending unchanged components to `P-THREAT-CONTEXT`, `P-ABUSE-CASE`, `P-VERIFY-THREAT`, or `P-RISK-FACTORS`.
+  - Verified unit diffing/scoping (`tests/unit/test_FR_M_4_M_7_R_4_diff_and_incremental.py`), PostgreSQL end-to-end token savings + reopen/diff API + edge/fact carry-forward (`tests/integration/test_FR_M_4_M_7_R_4_versions_diff_and_incremental_pipeline.py`), and `89.77%` combined module coverage (`DEC-0040`).
+
 ### Step 22 — Document Extraction and Normalizer (`FR-D-3`, `FR-D-6`, `FR-D-7`)
 
 - **Document Passage Extraction & `P-DOC-EXTRACT` (`tmp.ingestion.artifacts.documents`, `backend/prompts/P-DOC-EXTRACT/`):**

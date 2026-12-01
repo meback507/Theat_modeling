@@ -158,6 +158,7 @@ def _make_worker_stage_handler(
                 tenant_id=tenant_id,
                 run_id=run_id,
                 input_hash=input_hash,
+                provider=llm_provider,
             )
         if stage == "verifying":
             return execute_verifying_stage(
@@ -166,6 +167,7 @@ def _make_worker_stage_handler(
                 tenant_id=tenant_id,
                 run_id=run_id,
                 input_hash=input_hash,
+                provider=llm_provider,
                 artifact_store=artifact_store,
             )
         if stage == "scoring":
@@ -175,6 +177,7 @@ def _make_worker_stage_handler(
                 tenant_id=tenant_id,
                 run_id=run_id,
                 input_hash=input_hash,
+                provider=llm_provider,
             )
         return StageExecutionResult(outcome=StageExecutionOutcome.COMPLETED)
 

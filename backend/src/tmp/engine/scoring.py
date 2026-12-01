@@ -254,6 +254,11 @@ def execute_scoring_stage(
             sort_keys=True,
         )
 
+        inc_cfg = run.config.get("incremental") if isinstance(run.config, dict) else None
+        carried_keys = (
+            set(inc_cfg.get("carried_threat_keys") or []) if isinstance(inc_cfg, dict) else set()
+        )
+
         for threat in threats:
             linked_facts = facts_by_threat.get(threat.id, [])
             if threat.risk_override and isinstance(threat.risk_override, dict):
@@ -268,6 +273,14 @@ def execute_scoring_stage(
                 threat.impact = scored.impact
                 threat.risk_score = scored.risk_score
                 threat.risk_level = scored.risk_level
+                base_risk_level = scored.risk_level
+            elif (
+                threat.threat_key in carried_keys
+                and threat.risk_score is not None
+                and threat.risk_level is not None
+            ):
+                # Carried-forward unchanged threat keeps baseline risk without LLM re-call
+                base_risk_level = threat.risk_level
             else:
                 l_val, i_val, factors = _baseline_factors_for(
                     threat=threat, project=project, linked_facts=linked_facts
@@ -351,6 +364,7 @@ def execute_scoring_stage(
                 threat.risk_factors = factors
                 if rationale_parts:
                     threat.risk_rationale = " | ".join(rationale_parts)[:600]
+                base_risk_level = scored.risk_level
 
             # FR-T-7: Evaluate mapped controls & residual risk
             existing_map = controls_by_threat.get(threat.id, {})
@@ -382,7 +396,7 @@ def execute_scoring_stage(
                     row.status = item.status
                     row.evidence_fact_id = item.evidence_fact_id
 
-            threat.residual_risk = compute_residual_risk(scored.risk_level, assessments)
+            threat.residual_risk = compute_residual_risk(base_risk_level, assessments)
 
         # FR-T-10: Merge 360 layer coverage matrix inside coverage_report (keep tier percentages)
         cov360 = compute_version_coverage_360_in_session(session=session, version_id=version.id)

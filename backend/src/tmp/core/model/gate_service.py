@@ -26,6 +26,7 @@ from tmp.core.common.exceptions import (
     ValidationError,
 )
 from tmp.core.common.ids import uuid7
+from tmp.core.model.diff import ModelDiffReport, diff_versions_in_session
 from tmp.core.model.entities import Edge, Fact, Node, ProvenanceEnvelope, ProvenanceSource
 from tmp.core.model.enums import (
     ConfidenceBand,
@@ -1367,3 +1368,49 @@ class GateService:
             dto = _to_fact_dto(fact)
             session.commit()
             return dto
+
+    def resolve_baseline_version_id(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        project_id: uuid.UUID,
+        explicit_baseline_id: uuid.UUID | None = None,
+    ) -> uuid.UUID | None:
+        """Validate explicit baseline version or pick latest confirmed/run version on project."""
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            if explicit_baseline_id is not None:
+                ver = session.scalar(
+                    select(ModelVersionORM).where(ModelVersionORM.id == explicit_baseline_id)
+                )
+                if ver is None:
+                    raise NotFoundError(f"Baseline version {explicit_baseline_id} was not found")
+                if ver.project_id != project_id:
+                    raise ValidationError("Baseline version does not belong to the target project")
+                return ver.id
+
+            latest = session.scalar(
+                select(ModelVersionORM.id)
+                .where(
+                    ModelVersionORM.project_id == project_id,
+                    (ModelVersionORM.is_confirmed.is_(True))
+                    | (ModelVersionORM.run_id.is_not(None)),
+                )
+                .order_by(ModelVersionORM.created_at.desc(), ModelVersionORM.id.desc())
+                .limit(1)
+            )
+            return latest
+
+    def get_version_diff(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        version_a_id: uuid.UUID,
+        version_b_id: uuid.UUID,
+    ) -> ModelDiffReport:
+        """Compute canonical node, edge, fact, and threat diff between versions A and B."""
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            return diff_versions_in_session(
+                session,
+                version_a_id=version_a_id,
+                version_b_id=version_b_id,
+            )

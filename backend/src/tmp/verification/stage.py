@@ -239,6 +239,11 @@ def execute_verifying_stage(
         llm_failed_warned = False
         llm_used_successfully = False
 
+        inc_cfg = run.config.get("incremental") if isinstance(run.config, dict) else None
+        carried_keys = (
+            set(inc_cfg.get("carried_threat_keys") or []) if isinstance(inc_cfg, dict) else set()
+        )
+
         for threat in threats:
             linked_facts = facts_by_threat.get(threat.id, [])
             sup_confidences = [float(f.confidence) for f in linked_facts]
@@ -246,6 +251,8 @@ def execute_verifying_stage(
             conditions = [f"{f.key}={json_repr(f.value)}" for f in linked_facts[:4]] or [
                 f"Evidence substantiates: {threat.title}"
             ]
+            # Unchanged carried-forward threats do not re-invoke LLM P-VERIFY-THREAT (FR-M-7)
+            threat_gw = None if threat.threat_key in carried_keys else gateway
 
             decision = verify_threat_record(
                 threat_key=threat.threat_key,
@@ -258,7 +265,7 @@ def execute_verifying_stage(
                 supporting_fact_statuses=sup_statuses,
                 required_conditions=conditions,
                 source_index=source_index,
-                gateway=gateway,
+                gateway=threat_gw,
                 run_id=run.id,
                 session=session,
                 risk_rationale=threat.risk_rationale,

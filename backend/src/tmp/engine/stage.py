@@ -28,6 +28,7 @@ from tmp.core.model.orm import (
 from tmp.core.model.provenance import EvidenceInput
 from tmp.core.model.run_service import StageExecutionOutcome, StageExecutionResult
 from tmp.engine.candidates import generate_candidates_for_run
+from tmp.engine.incremental import prepare_incremental_refresh
 from tmp.engine.merge import merge_threat_candidates, persist_merged_threats
 from tmp.engine.reasoning import run_abuse_case_reasoning, run_contextual_reasoning
 from tmp.engine.slicer import build_reasoning_slices
@@ -77,13 +78,39 @@ def execute_threat_generation_stage(
         business_rules = list(project.business_rules or [])
         unconfirmed_model = bool(run.config.get("unconfirmed_model", not version.is_confirmed))
 
+        # 0. Incremental baseline refresh: carry forward unchanged threats (FR-M-7)
+        focus_node_keys: set[str] | None = None
+        carried_threat_keys: set[str] = set()
+        inc_meta: dict[str, object] | None = None
+        if (
+            run.baseline_version_id is not None
+            and run.baseline_version_id != version.id
+            and not bool(run.config.get("full_reanalysis", False))
+        ):
+            inc_res = prepare_incremental_refresh(
+                session=session,
+                project_id=project.id,
+                baseline_version_id=run.baseline_version_id,
+                target_version_id=version.id,
+            )
+            focus_node_keys = set(inc_res.dirty_node_keys)
+            carried_threat_keys = set(inc_res.carried_threat_keys)
+            inc_meta = {
+                "baseline_version_id": str(run.baseline_version_id),
+                "dirty_node_keys": list(inc_res.dirty_node_keys),
+                "unchanged_node_keys": list(inc_res.unchanged_node_keys),
+                "carried_threat_keys": list(inc_res.carried_threat_keys),
+            }
+
         # 1. Deterministic rule engine + rule_pack_hash recorded onto runs.config
         cand_res = generate_candidates_for_run(
             session=session,
             run_id=run.id,
             version_id=version.id,
         )
-        all_candidates = list(cand_res.candidates)
+        all_candidates = [
+            c for c in cand_res.candidates if c.canonical_threat_key not in carried_threat_keys
+        ]
 
         node_rows = list(
             session.scalars(select(NodeORM).where(NodeORM.version_id == version.id)).all()
@@ -152,45 +179,47 @@ def execute_threat_generation_stage(
                 candidates=all_candidates,
                 evidence_by_owner=ev_by_owner,
                 max_excerpts=3,
+                focus_node_keys=focus_node_keys,
             )
             gateway = LLMGateway(settings=settings, provider=provider)
             try:
-                ctx_out = run_contextual_reasoning(
-                    gateway=gateway,
-                    slices=slices,
-                    nodes=node_rows,
-                    edges=edge_rows,
-                    facts=fact_rows,
-                    evidence_by_owner=ev_by_owner,
-                    methodology=methodology,
-                    taxonomies=taxonomies,
-                    run_id=run.id,
-                    session=session,
-                )
-                tokens_in += ctx_out.tokens_in
-                tokens_out += ctx_out.tokens_out
-                cost_usd += ctx_out.cost_usd
-                llm_rejected += ctx_out.rejected_count
-                llm_candidates_count = len(ctx_out.candidates)
-                all_candidates.extend(ctx_out.candidates)
+                if slices:
+                    ctx_out = run_contextual_reasoning(
+                        gateway=gateway,
+                        slices=slices,
+                        nodes=node_rows,
+                        edges=edge_rows,
+                        facts=fact_rows,
+                        evidence_by_owner=ev_by_owner,
+                        methodology=methodology,
+                        taxonomies=taxonomies,
+                        run_id=run.id,
+                        session=session,
+                    )
+                    tokens_in += ctx_out.tokens_in
+                    tokens_out += ctx_out.tokens_out
+                    cost_usd += ctx_out.cost_usd
+                    llm_rejected += ctx_out.rejected_count
+                    llm_candidates_count = len(ctx_out.candidates)
+                    all_candidates.extend(ctx_out.candidates)
 
-                abuse_out = run_abuse_case_reasoning(
-                    gateway=gateway,
-                    business_rules=business_rules,
-                    slices=slices,
-                    nodes=node_rows,
-                    edges=edge_rows,
-                    facts=fact_rows,
-                    evidence_by_owner=ev_by_owner,
-                    run_id=run.id,
-                    session=session,
-                )
-                tokens_in += abuse_out.tokens_in
-                tokens_out += abuse_out.tokens_out
-                cost_usd += abuse_out.cost_usd
-                llm_rejected += abuse_out.rejected_count
-                abuse_candidates_count = len(abuse_out.candidates)
-                all_candidates.extend(abuse_out.candidates)
+                    abuse_out = run_abuse_case_reasoning(
+                        gateway=gateway,
+                        business_rules=business_rules,
+                        slices=slices,
+                        nodes=node_rows,
+                        edges=edge_rows,
+                        facts=fact_rows,
+                        evidence_by_owner=ev_by_owner,
+                        run_id=run.id,
+                        session=session,
+                    )
+                    tokens_in += abuse_out.tokens_in
+                    tokens_out += abuse_out.tokens_out
+                    cost_usd += abuse_out.cost_usd
+                    llm_rejected += abuse_out.rejected_count
+                    abuse_candidates_count = len(abuse_out.candidates)
+                    all_candidates.extend(abuse_out.candidates)
             except ServiceUnavailableError:
                 warnings.append("llm_unavailable_deterministic_only")
         else:
@@ -200,6 +229,8 @@ def execute_threat_generation_stage(
         cfg = dict(run.config)
         cfg["methodology"] = methodology
         cfg["taxonomies"] = taxonomies
+        if inc_meta is not None:
+            cfg["incremental"] = inc_meta
         prompt_vers = dict(cfg.get("prompt_versions") or {})
         if llm_enabled:
             prompt_vers["P-THREAT-CONTEXT"] = "v1"
@@ -209,8 +240,11 @@ def execute_threat_generation_stage(
         run.config = cfg
 
         # 3. Canonical key merge & register persistence
+        filtered_candidates = [
+            c for c in all_candidates if c.canonical_threat_key not in carried_threat_keys
+        ]
         merged = merge_threat_candidates(
-            all_candidates,
+            filtered_candidates,
             methodology=methodology,
             selected_taxonomies=taxonomies,
             unconfirmed_model=unconfirmed_model,
@@ -231,9 +265,10 @@ def execute_threat_generation_stage(
             "llm_candidates": llm_candidates_count,
             "abuse_candidates": abuse_candidates_count,
             "llm_rejected": llm_rejected,
+            "carried_forward": len(carried_threat_keys),
             "threats_created": created_count,
             "threats_existing": existing_count,
-            "threats_total": len(merged),
+            "threats_total": len(merged) + len(carried_threat_keys),
         },
         tokens_in=tokens_in,
         tokens_out=tokens_out,

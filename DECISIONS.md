@@ -357,5 +357,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Preserves standalone offline builds with zero unpinned native dependencies, guarantees every LLM-extracted document item cites a verified passage, surfaces all inferred model additions transparently in the Assumption Register (`GET /assumptions`), and prevents normalizer defaults from masking missing user-supplied data sensitivity context.
 
+## DEC-0040: Key/Hash Version Diffing, Same-Project Baseline Auto-Selection, and Stage-Wide Incremental LLM Bypass
+- **Step:** Step 23 (Versions, diff, incremental refresh — `FR-M-4`, `FR-M-7`, `FR-R-4`)
+- **Problem:** Comparing two canonical model versions (`FR-M-4`, `FR-R-4`) and skipping redundant LLM analysis for unchanged components (`FR-M-7`) requires normalizing fact subjects across UUIDs (`subject_id` -> `node.stable_key` / `edge.stable_key`), preventing cross-project or cross-tenant baseline reuse, and avoiding redundant `P-THREAT-CONTEXT`, `P-ABUSE-CASE`, `P-VERIFY-THREAT`, and `P-RISK-FACTORS` LLM calls while still recomputing deterministic control effectiveness and residual risk.
+- **Options:**
+  1. Persist pairwise diff tables per version pair or only filter `threat_gen` while still re-calling verifier/scoring LLM prompts on carried-forward threats.
+  2. Implement pure in-memory + DB-backed diffing in `tmp.core.model.diff` (`GET /api/v1/versions/{version_a}/diff/{version_b}`) normalized by stable keys and `content_hash`; propagate dirty scope across changed nodes, touching added/changed/removed edges, and attached facts; auto-resolve the latest same-project baseline on `RunService.start_run` unless `config.full_reanalysis=true` (returning `422` for cross-project baselines); clone unchanged non-mitigated baseline threats via `tmp.engine.incremental.prepare_incremental_refresh`; and pass `focus_node_keys` / `carried_threat_keys` through `threat_gen`, `verifying`, and `scoring` so carried threats bypass LLM calls while keeping deterministic `base_risk_level` residual-risk calculation intact.
+- **Choice:** Option 2.
+- **Reason:** Zero schema migration overhead, strict tenant/project isolation, measurable LLM call and token reduction across `threat_gen`, `verifying`, and `scoring`, and deterministic reopen tracking (`mitigated` baseline threats excluded from carry-forward on dirty targets so re-triggers reopen cleanly).
+
 
 

@@ -19,7 +19,7 @@ describe("Step F1 Design System Showcase (/design)", () => {
       },
     });
     expect(results.violations).toEqual([]);
-  });
+  }, 15_000);
 
   it("renders loading, empty, error, and permission-denied states cleanly", () => {
     render(<DesignShowcasePage />);

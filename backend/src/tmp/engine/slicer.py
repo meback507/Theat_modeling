@@ -103,9 +103,12 @@ def build_reasoning_slices(
     evidence_by_owner: Mapping[tuple[str, uuid.UUID], Sequence[EvidenceInput]] | None = None,
     max_excerpts: int = 3,
     max_slices: int = 20,
+    focus_node_keys: set[str] | None = None,
 ) -> list[ReasoningSlice]:
     """Partition canonical model into compact per-component / per-boundary slices."""
     if not nodes:
+        return []
+    if focus_node_keys is not None and len(focus_node_keys) == 0:
         return []
 
     ev_map = evidence_by_owner or {}
@@ -114,9 +117,17 @@ def build_reasoning_slices(
         n
         for n in sorted(nodes, key=lambda item: item.stable_key)
         if normalize_node_type(n.type) in {"component", "trust_boundary"}
+        and (focus_node_keys is None or n.stable_key in focus_node_keys)
     ]
     if not focus_nodes:
-        focus_nodes = list(sorted(nodes, key=lambda item: item.stable_key)[:1])
+        if focus_node_keys is not None:
+            focus_nodes = [
+                n
+                for n in sorted(nodes, key=lambda item: item.stable_key)
+                if n.stable_key in focus_node_keys
+            ]
+        else:
+            focus_nodes = list(sorted(nodes, key=lambda item: item.stable_key)[:1])
     focus_nodes = focus_nodes[:max_slices]
 
     slices: list[ReasoningSlice] = []

@@ -28,6 +28,7 @@ from tmp.api.schemas.gate import (
     ModelVersionListResponse,
     ModelVersionSummaryResponse,
     NodeDetailResponse,
+    VersionDiffResponse,
 )
 from tmp.api.schemas.risk import Coverage360MatrixResponse
 from tmp.core.common.exceptions import ValidationError
@@ -303,3 +304,19 @@ def get_version_coverage_matrix(
         version_id=version_id,
     )
     return Coverage360MatrixResponse.model_validate(dto.model_dump())
+
+
+@router.get("/versions/{version_a}/diff/{version_b}", response_model=VersionDiffResponse)
+def get_versions_diff(
+    version_a: uuid.UUID,
+    version_b: uuid.UUID,
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+) -> VersionDiffResponse:
+    """Return canonical node, fact, and threat diff between versions A and B (FR-M-4, FR-R-4)."""
+    diff = runtime.gate_service.get_version_diff(
+        tenant_id=principal.tenant_id,
+        version_a_id=version_a,
+        version_b_id=version_b,
+    )
+    return VersionDiffResponse.model_validate(diff.model_dump())

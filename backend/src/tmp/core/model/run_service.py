@@ -473,6 +473,27 @@ class RunService:
             input_hashes = [i.sha256 for i in inputs]
             merged_config["input_hashes"] = sorted(input_hashes)
 
+            resolved_baseline_id = baseline_version_id
+            if resolved_baseline_id is not None:
+                bver = session.scalar(
+                    select(ModelVersionORM).where(ModelVersionORM.id == resolved_baseline_id)
+                )
+                if bver is None:
+                    raise NotFoundError(f"Baseline version {resolved_baseline_id} was not found")
+                if bver.project_id != project_id:
+                    raise ValidationError("Baseline version does not belong to this project")
+            elif not bool(merged_config.get("full_reanalysis", False)):
+                resolved_baseline_id = session.scalar(
+                    select(ModelVersionORM.id)
+                    .where(
+                        ModelVersionORM.project_id == project_id,
+                        (ModelVersionORM.is_confirmed.is_(True))
+                        | (ModelVersionORM.run_id.is_not(None)),
+                    )
+                    .order_by(ModelVersionORM.created_at.desc(), ModelVersionORM.id.desc())
+                    .limit(1)
+                )
+
             run = RunORM(
                 id=uuid7(),
                 tenant_id=tenant_id,
@@ -480,7 +501,7 @@ class RunService:
                 approach=effective_approach,
                 status=RunStatus.CREATED,
                 config=merged_config,
-                baseline_version_id=baseline_version_id,
+                baseline_version_id=resolved_baseline_id,
                 idempotency_key=norm_idem,
                 created_by=actor_user_id,
             )
