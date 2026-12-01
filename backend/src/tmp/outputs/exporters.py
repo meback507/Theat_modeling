@@ -21,7 +21,19 @@ from tmp.core.common.exceptions import ValidationError
 from tmp.core.common.redaction import Redactor
 from tmp.core.model.enums import Layer, Severity, ThreatState, VerificationState
 
-ExportFormat = Literal["csv", "json", "md"]
+ExportFormat = Literal[
+    "csv",
+    "json",
+    "md",
+    "otm",
+    "sarif",
+    "mermaid",
+    "svg",
+    "drawio",
+    "pdf",
+    "docx",
+    "tests",
+]
 
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 _EXPORT_REDACTOR = Redactor()
@@ -290,4 +302,11 @@ def render_export_bytes(
         return render_csv_export(safe_meta, safe_rows), "text/csv; charset=utf-8", "csv"
     if norm == "md":
         return render_markdown_export(safe_meta, safe_rows), "text/markdown; charset=utf-8", "md"
-    raise ValidationError(f"Unsupported or unimplemented export format '{fmt}' (use csv, json, md)")
+    if norm == "sarif":
+        from tmp.outputs.sarif import render_sarif_export
+
+        return render_sarif_export(safe_meta, safe_rows)
+    raise ValidationError(
+        f"Unsupported or unimplemented export format '{fmt}' "
+        "(use csv, json, md, sarif, otm, mermaid, svg, drawio, pdf, docx, tests)"
+    )

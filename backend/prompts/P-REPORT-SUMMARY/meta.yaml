@@ -1,0 +1,12 @@
+prompt_id: P-REPORT-SUMMARY
+version: v1
+job_class: reporting
+temperature: 0.2
+max_input_tokens: 3500
+max_retries: 2
+allow_tools: false
+unknown_template:
+  summary: "Report summary generation failed validation; refer directly to verified counts, coverage matrix, and confirmation labels below."
+  key_risks: []
+  limitations:
+    - "Automated summary fallback used; inspect unconfirmed-model banner and not-assessed layers explicitly."

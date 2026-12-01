@@ -114,6 +114,9 @@ def parse_otm_document(*, filename: str, content: str) -> ArtifactParseResult:
             a_attrs: dict[str, Any] = {"element_id": aid, "diagram_format": "otm"}
             if isinstance(asset.get("risk"), dict):
                 a_attrs["otm_risk"] = dict(asset["risk"])
+            asset_extra = asset.get("attributes")
+            if isinstance(asset_extra, dict) and "tmp" in asset_extra:
+                a_attrs["tmp_provenance"] = asset_extra["tmp"]
             ev = ArtifactEvidenceSpec(
                 kind="diagram",
                 ref=f"{filename}#{aid}",

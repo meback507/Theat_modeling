@@ -366,5 +366,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Zero schema migration overhead, strict tenant/project isolation, measurable LLM call and token reduction across `threat_gen`, `verifying`, and `scoring`, and deterministic reopen tracking (`mitigated` baseline threats excluded from carry-forward on dirty targets so re-triggers reopen cleanly).
 
+## DEC-0041: Pure-Python PDF/DOCX Report Rendering and Grouped `tests` ZIP Export Format
+- **Step:** Step 24 (Rich outputs and test cases — `FR-O-2`..`FR-O-6`, `FR-T-8`)
+- **Problem:** `05-TECH-STACK.md` cites `WeasyPrint` (which requires native GTK/Pango shared libraries unavailable out-of-the-box on Windows hosts) and `python-docx`, while `FR-O-6` requires exporting generated test cases as files grouped by test type whereas `08-API-SPEC.md` §7 omitted a dedicated `tests` literal in `exports.format` (`ck_exports_format`).
+- **Options:**
+  1. Require GTK/Pango native OS packages for `WeasyPrint` and introduce a separate undocumented `/versions/{vid}/test-cases/export` endpoint for `FR-O-6`.
+  2. Implement self-contained pure-Python multi-page PDF 1.4 (`FlateDecode` Base14 Helvetica) and OOXML `.docx` ZIP writers in `tmp.outputs.reports` verified directly via Step 22's document extractors (`FR-O-4`), add reversible migration `0006_exports_tests_format` widening `ck_exports_format` to include `'tests'` (delivering a ZIP bundle with directories grouped strictly under `authorization/`, `injection/`, `config/`, `zap_context/`, `semgrep_rule/` + `manifest.json` per `FR-O-6`), and wire deterministic baseline generation + `P-REQ-TESTS` / `P-REPORT-SUMMARY` LLM prompts through `LLMGateway` with strict `KBItemORM` standard-reference validation.
+- **Choice:** Option 2.
+- **Reason:** Keeps Windows and Linux air-gapped Docker builds 100% standalone with zero native DLL dependencies or new CVEs (`pip-audit`), follows `AGENTS.md` spec precedence (`01-SRS.md` FR-O-6 > `08-API-SPEC.md` §7) without inventing ad-hoc API routes, and guarantees reversible schema history and strict provenance/redaction invariants across all 11 export formats.
+
 
 

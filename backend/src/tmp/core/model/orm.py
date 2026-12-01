@@ -533,7 +533,8 @@ class ExportORM(Base):
     __tablename__ = "exports"
     __table_args__ = (
         CheckConstraint(
-            "format in ('csv','json','md','otm','sarif','mermaid','svg','drawio','pdf','docx')",
+            "format in "
+            "('csv','json','md','otm','sarif','mermaid','svg','drawio','pdf','docx','tests')",
             name="ck_exports_format",
         ),
         CheckConstraint(

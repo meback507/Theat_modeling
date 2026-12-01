@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 24 — Rich Outputs & Test Case Generation (`FR-O-2`..`FR-O-6`, `FR-T-8`)
+
+- **OTM 0.2.0 Round-Trip & DFD Diagrams (`tmp.outputs.otm`, `tmp.outputs.dfd`, `otm_parser.py`):**
+  - Implemented `render_otm_export` emitting OTM 0.2.0 YAML/JSON preserving full model/evidence/fact/threat provenance inside `attributes.tmp`, updated `otm_parser.py` asset extraction for `tmp_provenance`, and verified lossless canonical round-trip back through `parse_otm_document` with zero unresolved elements.
+  - Implemented Mermaid (`flowchart LR` with nested trust-boundary `subgraph`s), self-contained XML-safe vector SVG (`html.escape`, zero scripts/external assets, threat badges, unconfirmed watermark), and draw.io `mxfile` XML DFD generators verified back through `parse_mermaid_diagram` and `parse_drawio_xml`.
+- **SARIF 2.1.0 & Rich Reports (`tmp.outputs.sarif`, `tmp.outputs.reports`, `backend/prompts/P-REPORT-SUMMARY/`):**
+  - Implemented valid SARIF 2.1.0 export (`render_sarif_export`) mapping severities, physical artifact lines, suppressions (`rejected`/`risk_accepted`/`mitigated`), and `FR-O-9` provenance under `runs[0].properties.tmp`.
+  - Implemented standalone PDF 1.4 (`FlateDecode` streams), OOXML Word `.docx`, and enriched Markdown report renderers backed by `P-REPORT-SUMMARY` (`LLMGateway` + deterministic fallback), unconditionally stating `UNCONFIRMED MODEL` labels, full 9-layer coverage with explicit `"not assessed"` layers, model assumptions, and per-threat cited evidence (extractable through Step 22 `extract_document_passages` and redacted of secrets/PII).
+- **Requirements & Grouped Test Cases (`tmp.outputs.req_tests`, `backend/prompts/P-REQ-TESTS/`, `0006_exports_tests_format`):**
+  - Implemented deterministic + `P-REQ-TESTS` generator producing requirements (strictly constraining `standard_ref` values to `KBItemORM` mitigation/standard catalogs) and typed verification test cases (`authorization`, `injection`, `config`, `zap_context`, `semgrep_rule`), wired cleanly after worker `scoring` and into `OutputsService.generate_req_tests`.
+  - Added reversible Alembic migration `0006_exports_tests_format` allowing `format='tests'` in `exports` (`application/zip` grouping files under `authorization/`, `injection/`, `config/`, `zap_context/`, `semgrep_rule/` plus `manifest.json`), wired prompt-injection coverage for both new prompts in `test_phase1_exit_security.py`, and verified via `tests/unit/test_FR_O_2_to_O_6_T_8_rich_outputs_and_req_tests.py` and `tests/integration/test_FR_O_2_to_O_6_T_8_outputs_pipeline.py` (`87.51%` `tmp.outputs` coverage, `DEC-0041`).
+
 ### Step 23 — Versions, Diff, and Incremental Refresh (`FR-M-4`, `FR-M-7`, `FR-R-4`)
 
 - **Canonical Version Diff Engine & API (`tmp.core.model.diff`, `gate_service.py`, `api/routers/versions.py`, `api/schemas/gate.py`):**

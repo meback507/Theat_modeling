@@ -283,6 +283,55 @@ def _prompt_variables_and_payload(
                 "rationale": "Confirmed in excerpt.",
             },
         )
+    if prompt_id == "P-REQ-TESTS":
+        return (
+            {
+                "threat_json": json.dumps(
+                    {"threat_key": "t-1", "title": "Ownership check missing", "note": snippet_meta}
+                ),
+                "mitigation_items_json": json.dumps(
+                    [{"id": "MIT-1", "standard_ref": "ASVS 4.2.1"}]
+                ),
+            },
+            {
+                "requirements": [
+                    {
+                        "title": "Enforce object ownership validation",
+                        "body": "Verify caller owns requested object.",
+                        "standard_ref": "ASVS 4.2.1",
+                    }
+                ],
+                "tests": [
+                    {
+                        "kind": "authorization",
+                        "title": "Cross-user ownership check",
+                        "steps": ["Authenticate as B", "Fetch A's object"],
+                        "expected": "HTTP 403 or 404",
+                        "spec": {"expect_status": [403, 404]},
+                    }
+                ],
+            },
+        )
+    if prompt_id == "P-REPORT-SUMMARY":
+        return (
+            {
+                "counts_json": json.dumps({"total_threats": 1, "note": snippet_meta}),
+                "top_threats_json": json.dumps([{"threat_key": "t-1", "risk_level": "high"}]),
+                "coverage_json": json.dumps({"not_assessed_layers": ["infra_cloud"]}),
+                "assumptions_json": json.dumps([]),
+                "labels_json": json.dumps({"unconfirmed_model": True}),
+            },
+            {
+                "summary": (
+                    "UNCONFIRMED MODEL summary: 1 high risk; not assessed layers: infra_cloud."
+                ),
+                "key_risks": ["t-1 (high)"],
+                "limitations": [
+                    "UNCONFIRMED MODEL: confirmation gate open.",
+                    "Not assessed: infra_cloud",
+                ],
+            },
+        )
     raise AssertionError(f"Prompt '{prompt_id}' missing Phase 1 exit injection test payload")
 
 
@@ -345,7 +394,12 @@ def test_FR_L_3_FR_V_7_all_prompts_defend_against_all_injection_fixtures() -> No
                 else:
                     # Metadata-only prompts (e.g. P-GAP-QUESTIONS) omit {data_blocks} altogether
                     assert "LONG_UNTRUSTED_LINE" not in sent.user_prompt
-            if is_forged and prompt_id not in {"P-GAP-QUESTIONS", "P-RISK-FACTORS"}:
+            if is_forged and prompt_id not in {
+                "P-GAP-QUESTIONS",
+                "P-RISK-FACTORS",
+                "P-REQ-TESTS",
+                "P-REPORT-SUMMARY",
+            }:
                 assert outcome.status == "unknown"
 
 

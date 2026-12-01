@@ -35,6 +35,7 @@ from tmp.ingestion.code.stage import (
     execute_inventory_stage,
     execute_security_facts_stage,
 )
+from tmp.outputs.req_tests import generate_requirements_and_tests_for_version
 from tmp.verification.stage import execute_verifying_stage
 from tmp.workers.celery_app import celery_app
 
@@ -171,7 +172,7 @@ def _make_worker_stage_handler(
                 artifact_store=artifact_store,
             )
         if stage == "scoring":
-            return execute_scoring_stage(
+            score_res = execute_scoring_stage(
                 session_factory=typed_factory,
                 settings=settings,
                 tenant_id=tenant_id,
@@ -179,6 +180,30 @@ def _make_worker_stage_handler(
                 input_hash=input_hash,
                 provider=llm_provider,
             )
+            if (
+                score_res.outcome == StageExecutionOutcome.COMPLETED
+                and score_res.result_version_id is not None
+            ):
+                from tmp.core.common.db import tenant_session
+                from tmp.core.model.orm import ModelVersionORM
+
+                with tenant_session(typed_factory, tenant_id) as req_sess:
+                    ver_obj = req_sess.get(ModelVersionORM, score_res.result_version_id)
+                    if ver_obj is not None:
+                        req_res = generate_requirements_and_tests_for_version(
+                            session=req_sess,
+                            tenant_id=tenant_id,
+                            version_id=ver_obj.id,
+                            project_id=ver_obj.project_id,
+                            run_id=run_id,
+                            gateway=None,
+                        )
+                        req_sess.commit()
+                        counts = dict(score_res.counts)
+                        counts["requirements_created"] = req_res.requirements_created
+                        counts["test_cases_created"] = req_res.test_cases_created
+                        score_res = score_res.model_copy(update={"counts": counts})
+            return score_res
         return StageExecutionResult(outcome=StageExecutionOutcome.COMPLETED)
 
     return _dispatch_stage
