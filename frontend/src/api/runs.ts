@@ -195,6 +195,120 @@ export interface RunStatusEvent {
   stages: Array<{ stage: string; status: string }>;
 }
 
+export interface DiffNodeSnapshot {
+  stable_key: string;
+  node_type: string;
+  name: string;
+  layer: string | null;
+  attrs: Record<string, unknown>;
+  content_hash: string;
+}
+
+export interface DiffEdgeSnapshot {
+  stable_key: string;
+  edge_type: string;
+  src_stable_key: string;
+  dst_stable_key: string;
+  attrs: Record<string, unknown>;
+  content_hash: string;
+}
+
+export interface DiffFactSnapshot {
+  subject_kind: string;
+  subject_ref: string;
+  key: string;
+  value: unknown;
+  status: string;
+  confidence: number;
+  source_type: string;
+}
+
+export interface DiffThreatSnapshot {
+  threat_key: string;
+  title: string;
+  layer: string;
+  state: string;
+  verification: string;
+  confidence: number;
+  risk_level: string | null;
+  residual_risk: string | null;
+  risk_score: number | null;
+}
+
+export interface ChangedNodeDiff {
+  stable_key: string;
+  before: DiffNodeSnapshot;
+  after: DiffNodeSnapshot;
+}
+
+export interface ChangedEdgeDiff {
+  stable_key: string;
+  before: DiffEdgeSnapshot;
+  after: DiffEdgeSnapshot;
+}
+
+export interface ChangedFactDiff {
+  subject_kind: string;
+  subject_ref: string;
+  key: string;
+  before: DiffFactSnapshot;
+  after: DiffFactSnapshot;
+}
+
+export interface ChangedThreatDiff {
+  threat_key: string;
+  change_kind: string;
+  reason: string;
+  before: DiffThreatSnapshot | null;
+  after: DiffThreatSnapshot | null;
+}
+
+export interface DiffSummary {
+  nodes_added: number;
+  nodes_changed: number;
+  nodes_removed: number;
+  nodes_unchanged: number;
+  edges_added: number;
+  edges_changed: number;
+  edges_removed: number;
+  facts_added: number;
+  facts_changed: number;
+  facts_removed: number;
+  threats_new: number;
+  threats_changed: number;
+  threats_resolved: number;
+  threats_reopened: number;
+  threats_unchanged: number;
+}
+
+export interface VersionDiffResponse {
+  version_a_id: string;
+  version_b_id: string;
+  added_nodes: DiffNodeSnapshot[];
+  removed_nodes: DiffNodeSnapshot[];
+  changed_nodes: ChangedNodeDiff[];
+  unchanged_node_keys: string[];
+  added_edges: DiffEdgeSnapshot[];
+  removed_edges: DiffEdgeSnapshot[];
+  changed_edges: ChangedEdgeDiff[];
+  added_facts: DiffFactSnapshot[];
+  removed_facts: DiffFactSnapshot[];
+  changed_facts: ChangedFactDiff[];
+  new_threats: DiffThreatSnapshot[];
+  changed_threats: ChangedThreatDiff[];
+  resolved_threats: ChangedThreatDiff[];
+  reopened_threats: ChangedThreatDiff[];
+  unchanged_threat_keys: string[];
+  summary: DiffSummary;
+}
+
+export async function getVersionDiff(
+  versionA: string,
+  versionB: string,
+): Promise<VersionDiffResponse> {
+  return apiRequest<VersionDiffResponse>(`/api/v1/versions/${versionA}/diff/${versionB}`);
+}
+
 export async function listProjectRuns(projectId: string): Promise<RunListResponse> {
   return apiRequest<RunListResponse>(`/api/v1/projects/${projectId}/runs`);
 }

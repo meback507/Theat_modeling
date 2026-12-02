@@ -1,6 +1,17 @@
 import { apiRequest } from "./client";
 
-export type ExportFormat = "csv" | "json" | "md";
+export type ExportFormat =
+  | "csv"
+  | "json"
+  | "md"
+  | "otm"
+  | "sarif"
+  | "mermaid"
+  | "svg"
+  | "drawio"
+  | "pdf"
+  | "docx"
+  | "tests";
 
 export interface Coverage360Layer {
   layer: string;

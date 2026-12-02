@@ -14,6 +14,7 @@ import { Button } from "./components/inputs/Controls";
 import { AppShell } from "./components/shell/Shell";
 import { applyTheme, getStoredTheme } from "./design/theme";
 import type { CommandItem, MeUser, NavItem, ProjectSummary, ThemeMode } from "./design/types";
+import { AuditLogScreen } from "./features/audit/AuditLogScreen";
 import { LoginScreen } from "./features/auth/LoginScreen";
 import { ModelGraphScreen } from "./features/model/ModelGraphScreen";
 import { NewProjectWizard } from "./features/projects/NewProjectWizard";
@@ -24,7 +25,9 @@ import { ProjectOverviewScreen } from "./features/reports/ProjectOverviewScreen"
 import { ReportsExportsScreen } from "./features/reports/ReportsExportsScreen";
 import { ConfirmationGateScreen } from "./features/runs/ConfirmationGateScreen";
 import { RunDetailScreen } from "./features/runs/RunDetailScreen";
+import { SettingsScreen } from "./features/settings/SettingsScreen";
 import { ThreatRegisterScreen } from "./features/threats/ThreatRegisterScreen";
+import { VersionsDiffScreen } from "./features/versions/VersionsDiffScreen";
 import { DesignShowcasePage } from "./routes/DesignShowcasePage";
 
 const NAV_ITEMS: NavItem[] = [
@@ -48,6 +51,8 @@ type SessionState =
 type ParsedRoute =
   | { kind: "projects" }
   | { kind: "new_project" }
+  | { kind: "settings" }
+  | { kind: "audit" }
   | { kind: "project_overview"; projectId: string }
   | { kind: "project_inputs"; projectId: string }
   | { kind: "project_run"; projectId: string; runId: string }
@@ -61,10 +66,17 @@ type ParsedRoute =
       riskFilter: string | null;
     }
   | { kind: "project_coverage"; projectId: string; versionId: string | null }
+  | { kind: "project_versions"; projectId: string }
   | { kind: "project_reports"; projectId: string; versionId: string | null };
 
 function parseAppRoute(locationLike: { pathname: string; search: string }): ParsedRoute {
   const { pathname, search } = locationLike;
+  if (pathname === "/settings" || pathname === "/settings/") {
+    return { kind: "settings" };
+  }
+  if (pathname === "/audit" || pathname === "/audit/") {
+    return { kind: "audit" };
+  }
   if (pathname === "/projects/new") {
     return { kind: "new_project" };
   }
@@ -109,6 +121,10 @@ function parseAppRoute(locationLike: { pathname: string; search: string }): Pars
       projectId: coverageMatch[1],
       versionId: params.get("versionId"),
     };
+  }
+  const versionsMatch = /^\/projects\/([^/]+)\/versions\/?$/.exec(pathname);
+  if (versionsMatch?.[1]) {
+    return { kind: "project_versions", projectId: versionsMatch[1] };
   }
   const reportsMatch = /^\/projects\/([^/]+)\/reports\/?$/.exec(pathname);
   if (reportsMatch?.[1]) {
@@ -346,7 +362,10 @@ export function App() {
 
   const route = parseAppRoute(locationUrl);
   const routeProjectId =
-    route.kind === "projects" || route.kind === "new_project"
+    route.kind === "projects" ||
+    route.kind === "new_project" ||
+    route.kind === "settings" ||
+    route.kind === "audit"
       ? selectedProjectId || projects[0]?.id || "default"
       : route.projectId;
 
@@ -356,17 +375,21 @@ export function App() {
       : [{ id: "default", name: "Workspace Projects", kind: "application" }];
 
   const activeNav =
-    route.kind === "project_run"
-      ? "runs"
-      : route.kind === "project_model"
-        ? "models"
-        : route.kind === "project_threats"
-          ? "threats"
-          : route.kind === "project_coverage"
-            ? "coverage"
-            : route.kind === "project_reports"
-              ? "reports"
-              : "projects";
+    route.kind === "settings"
+      ? "settings"
+      : route.kind === "audit"
+        ? "audit"
+        : route.kind === "project_run"
+          ? "runs"
+          : route.kind === "project_model"
+            ? "models"
+            : route.kind === "project_threats"
+              ? "threats"
+              : route.kind === "project_coverage"
+                ? "coverage"
+                : route.kind === "project_reports"
+                  ? "reports"
+                  : "projects";
   const activeTab =
     route.kind === "project_inputs"
       ? "inputs"
@@ -378,9 +401,11 @@ export function App() {
             ? "threats"
             : route.kind === "project_coverage"
               ? "coverage"
-              : route.kind === "project_reports"
-                ? "reports"
-                : "overview";
+              : route.kind === "project_versions"
+                ? "versions"
+                : route.kind === "project_reports"
+                  ? "reports"
+                  : "overview";
 
   const commands: CommandItem[] = [
     {
@@ -389,6 +414,22 @@ export function App() {
       section: "Navigation",
       onSelect: () => {
         navigateTo("/projects");
+      },
+    },
+    {
+      id: "nav-settings",
+      label: "Open Platform Settings",
+      section: "Navigation",
+      onSelect: () => {
+        navigateTo("/settings");
+      },
+    },
+    {
+      id: "nav-audit",
+      label: "Open Immutable Audit Log",
+      section: "Navigation",
+      onSelect: () => {
+        navigateTo("/audit");
       },
     },
     {
@@ -414,6 +455,18 @@ export function App() {
   ];
 
   const renderMainContent = () => {
+    if (route.kind === "settings") {
+      return (
+        <SettingsScreen
+          user={session.user}
+          theme={theme}
+          onChangeTheme={setTheme}
+        />
+      );
+    }
+    if (route.kind === "audit") {
+      return <AuditLogScreen user={session.user} />;
+    }
     if (route.kind === "new_project") {
       return (
         <NewProjectWizard
@@ -550,6 +603,21 @@ export function App() {
         />
       );
     }
+    if (route.kind === "project_versions") {
+      return (
+        <VersionsDiffScreen
+          key={route.projectId}
+          projectId={route.projectId}
+          user={session.user}
+          onStartBaselineRun={(runId) => {
+            navigateTo(`/projects/${route.projectId}/runs/${runId}`);
+          }}
+          onBackToInputs={() => {
+            navigateTo(`/projects/${route.projectId}/inputs`);
+          }}
+        />
+      );
+    }
     if (route.kind === "project_reports") {
       return (
         <VersionRouteResolver
@@ -603,6 +671,10 @@ export function App() {
       onNavigate={(item) => {
         if (item.id === "projects") {
           navigateTo("/projects");
+        } else if (item.id === "settings") {
+          navigateTo("/settings");
+        } else if (item.id === "audit") {
+          navigateTo("/audit");
         } else if (routeProjectId && routeProjectId !== "default") {
           if (item.id === "models") navigateTo(`/projects/${routeProjectId}/model`);
           else if (item.id === "threats") navigateTo(`/projects/${routeProjectId}/threats`);
@@ -636,7 +708,10 @@ export function App() {
         ) : undefined
       }
       tabs={
-        route.kind === "projects" || route.kind === "new_project"
+        route.kind === "projects" ||
+        route.kind === "new_project" ||
+        route.kind === "settings" ||
+        route.kind === "audit"
           ? undefined
           : [
               { id: "overview", label: "Overview" },
@@ -645,6 +720,7 @@ export function App() {
               { id: "model", label: "Model" },
               { id: "threats", label: "Threats" },
               { id: "coverage", label: "Coverage" },
+              { id: "versions", label: "Versions" },
               { id: "reports", label: "Reports" },
             ]
       }

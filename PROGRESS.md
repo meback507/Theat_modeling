@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **33 / 40 itemized steps + Phase 1 Exit complete** (Phase 0 & Phase 1 100% done; Phase 2 Steps `21–26` backend complete, Step `F7` + Phase 2b `27..31` & `F8` remain, Phases 3–5 remain outlines).
+- **Completion:** **34 / 40 itemized steps + Phase 1 Exit complete** (Phase 0 & Phase 1 100% done; Phase 2 Steps `21–26` and `F7` complete, **Phase 2 Exit** + Phase 2b `27..31` & `F8` remain, Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** **Step 26 (B) Complete** (`FR-V-4`, `FR-V-5`, `FR-V-8` extra verification checks, `FR-L-8` rules-only capabilities, `FR-S-1`/`FR-S-2` settings, retention & audit log export, `FR-R-3` suppression candidates, `FR-R-5` risk-acceptance expiry tasks, `FR-R-8` notifications & HMAC webhooks).
+- **Latest Verified Baseline:** **Step F7 (F) Complete** (`S11` Versions & Diff, `S12` all 11 export formats + test cases option, `S14` tabbed Admin Settings + LLM connection test, `S15` Lead/Admin Audit Log filters & CSV export, and Rules-Only / Budget banners).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
-| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | In progress | **Steps 21–26 (B) done**; next: **Step F7 (F): Phase 2 screens (`S11`, `S12` complete, `S14`, `S15`, banners)** |
+| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | In progress | **Steps 21–26 (B) & F7 (F) done**; next: **Phase 2 Exit checks** |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step 26 (B) Complete** (`FR-V-4`, `FR-V-5`, `FR-V-8`, `FR-L-8`, `FR-S-1`, `FR-S-2`, `FR-R-3`, `FR-R-5`, `FR-R-8`) — advancing directly to **Phase 2 / Step F7 (F): Phase 2 screens (`S11`, `S12`, `S14`, `S15`, banners)**.
+**Current Step:** **Step F7 (F) Complete** (`S11`, `S12`, `S14`, `S15`, banners) — advancing directly to **Phase 2 Exit checks** (`11-BUILD-PLAN.md`: artifact-only benchmark, diff/incremental efficiency `<= 0.30`, `NFR-8` baseline time check, Self-security checklist).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-01`)
 
@@ -97,7 +97,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 24 (B):** Rich outputs (OTM, DFD, PDF/DOCX/MD, SARIF) and test cases (`FR-O-2`..`FR-O-6`, `FR-T-8`)
 - [x] **Step 25 (B):** CI mode `tmp diff --fail-on` (`FR-I-2`, `FR-I-3`)
 - [x] **Step 26 (B):** Extra verification, rules-only mode, settings, retention, expiry, notifications (`FR-V-4`, `FR-V-5`, `FR-V-8`, `FR-L-8`, `FR-S-1`, `FR-S-2`, `FR-R-3`, `FR-R-5`, `FR-R-8`)
-- [ ] **Step F7 (F):** Versions/diff, settings, audit, complete reports, banners (`S11`, `S12`, `S14`, `S15`)
+- [x] **Step F7 (F):** Versions/diff, settings, audit, complete reports, banners (`S11`, `S12`, `S14`, `S15`)
 - [ ] **Phase 2 Exit:** Artifact benchmark + incremental efficiency <= 0.30 + NFR-8 usability + Self-security checklist
 
 ### Phase 2b: Vulnerability Context (Separate Module)
@@ -116,6 +116,11 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step F7 (F) — Phase 2 screens (`2026-12-02`)
+- Implemented `S11` Versions & Diff (`VersionsDiffScreen.tsx`, `api/runs.ts`, `/projects/:id/versions`) with version dropdown comparisons, side-by-side Model/Threat delta panels, `[Set as baseline]` incremental run trigger, and JSON diff download (`FR-M-4`, `FR-R-4`).
+- Implemented `S14` Settings (`SettingsScreen.tsx`, `api/settings.ts`, `/settings`) with Admin RBAC, tabbed `LLM` / `Frameworks` / `Risk` / `Retention` / `Users and roles` / `General` forms, masked credential env refs, live `[Test connection]`, and explicit rules-only capabilities banner (`FR-S-1`, `FR-L-8`).
+- Implemented `S15` Immutable Audit Log (`AuditLogScreen.tsx`, `/audit`) with `admin`/`security_lead` RBAC, action/actor/target/date filters, cursor pagination, and formula-safe `[Export CSV]` (`FR-A-5`), widened `S12` Reports & Exports to all 11 formats + `include_test_cases`, added rules-only & budget banners (`RunDetailScreen`, `ReportsExportsScreen`), and verified zero `axe` violations across `30` Vitest tests (`eslint`, `tsc -b`, `vite build`).
 
 ### Step 26 (B) — Extra verification, rules-only mode, settings, retention, expiry, notifications (`2026-12-02`)
 - Added `tmp.verification.checks` implementing cross-source conflict detection (`detect_cross_source_conflicts`, `FR-V-4`), logical fact contradiction detection (`detect_fact_contradictions`, `FR-V-8`), and alternate-seed stability verification (`sample_threat_stability` + `evaluate_stability_verdicts`, `FR-V-5`) integrated cleanly into `verification/stage.py`.

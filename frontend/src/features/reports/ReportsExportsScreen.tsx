@@ -12,8 +12,8 @@ import {
   getExportStatus,
   getVersionCoverage,
 } from "../../api/outputs";
-import type { ModelVersionSummary } from "../../api/runs";
-import { getVersionSummary } from "../../api/runs";
+import type { ModelVersionSummary, RunRecord } from "../../api/runs";
+import { getRun, getVersionSummary } from "../../api/runs";
 import {
   Banner,
   EmptyState,
@@ -32,6 +32,7 @@ type ReportsLoadState =
       status: "ready";
       version: ModelVersionSummary;
       coverage: Coverage360MatrixResponse;
+      run: RunRecord | null;
     };
 
 export function ReportsExportsScreen({
@@ -48,6 +49,7 @@ export function ReportsExportsScreen({
   const [includeCoverage, setIncludeCoverage] = useState(true);
   const [includeAssumptions, setIncludeAssumptions] = useState(true);
   const [includeEvidence, setIncludeEvidence] = useState(true);
+  const [includeTestCases, setIncludeTestCases] = useState(false);
   const [template, setTemplate] = useState("default");
 
   const [generating, setGenerating] = useState(false);
@@ -62,7 +64,15 @@ export function ReportsExportsScreen({
         getVersionSummary(versionId),
         getVersionCoverage(versionId),
       ]);
-      return { status: "ready", version, coverage };
+      let run: RunRecord | null = null;
+      if (version.run_id) {
+        try {
+          run = await getRun(version.run_id);
+        } catch {
+          run = null;
+        }
+      }
+      return { status: "ready", version, coverage, run };
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) {
         return { status: "forbidden", message: err.message };
@@ -103,6 +113,7 @@ export function ReportsExportsScreen({
           include_coverage: includeCoverage,
           include_assumptions: includeAssumptions,
           include_evidence: includeEvidence,
+          include_test_cases: includeTestCases,
           template,
         },
       });
@@ -140,7 +151,17 @@ export function ReportsExportsScreen({
     );
   }
 
-  const { version, coverage } = state;
+  const { version, coverage, run } = state;
+  const rulesOnlyCfg =
+    run && typeof run.config.rules_only === "object" && run.config.rules_only !== null
+      ? (run.config.rules_only as { rules_only_mode?: boolean; unavailable_capabilities?: string[] })
+      : null;
+  const isRulesOnly =
+    Boolean(rulesOnlyCfg?.rules_only_mode) || Boolean(run?.warnings.includes("rules_only_mode"));
+  const unavailableCaps = rulesOnlyCfg?.unavailable_capabilities ?? [
+    "llm_report_executive_summary",
+    "llm_requirement_and_test_enrichment",
+  ];
 
   return (
     <section aria-label="Reports and exports" className="flex flex-col gap-4">
@@ -161,6 +182,26 @@ export function ReportsExportsScreen({
             type: "unconfirmed-model",
             message:
               'Unconfirmed model: generated files will embed the explicit "unconfirmed model" banner and header warning.',
+          }}
+        />
+      ) : null}
+
+      {isRulesOnly ? (
+        <Banner
+          variant="warn"
+          banner={{
+            type: "rules-only-mode",
+            message: `Rules-only mode active: deterministic sections included. Unavailable LLM capabilities: ${unavailableCaps.join(", ")}.`,
+          }}
+        />
+      ) : null}
+
+      {run?.status === "budget_exceeded" ? (
+        <Banner
+          variant="warn"
+          banner={{
+            type: "budget-exceeded",
+            message: "Source pipeline run stopped at budget cap; exported artifacts reflect partial findings.",
           }}
         />
       ) : null}
@@ -205,9 +246,17 @@ export function ReportsExportsScreen({
               setFormat(e.target.value as ExportFormat);
             }}
             options={[
-              { value: "csv", label: "CSV spreadsheet register" },
-              { value: "json", label: "JSON structured bundle" },
-              { value: "md", label: "Markdown threat report" },
+              { value: "pdf", label: "PDF executive & threat report (.pdf)" },
+              { value: "docx", label: "Word report (.docx)" },
+              { value: "md", label: "Markdown threat report (.md)" },
+              { value: "otm", label: "Open Threat Model 0.2.0 (.otm)" },
+              { value: "sarif", label: "SARIF 2.1.0 code review (.sarif)" },
+              { value: "svg", label: "Data-Flow Diagram SVG (.svg)" },
+              { value: "mermaid", label: "Data-Flow Diagram Mermaid (.mmd)" },
+              { value: "drawio", label: "Data-Flow Diagram draw.io (.drawio)" },
+              { value: "tests", label: "Grouped verification tests (.zip)" },
+              { value: "csv", label: "CSV spreadsheet register (.csv)" },
+              { value: "json", label: "JSON structured bundle (.json)" },
             ]}
           />
           <SelectField
@@ -240,6 +289,13 @@ export function ReportsExportsScreen({
             checked={includeEvidence}
             onChange={(e) => {
               setIncludeEvidence(e.target.checked);
+            }}
+          />
+          <CheckboxField
+            label="Include test cases"
+            checked={includeTestCases}
+            onChange={(e) => {
+              setIncludeTestCases(e.target.checked);
             }}
           />
         </div>

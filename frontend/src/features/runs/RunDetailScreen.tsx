@@ -164,6 +164,16 @@ export function RunDetailScreen({
   const { run, coverage } = state;
   const totalTokens = run.tokens_in + run.tokens_out;
   const isCancellable = ACTIVE_RUN_STATUSES.has(run.status) || run.status === "awaiting_gate";
+  const rulesOnlyCfg =
+    typeof run.config.rules_only === "object" && run.config.rules_only !== null
+      ? (run.config.rules_only as { rules_only_mode?: boolean; unavailable_capabilities?: string[] })
+      : null;
+  const isRulesOnly =
+    Boolean(rulesOnlyCfg?.rules_only_mode) || run.warnings.includes("rules_only_mode");
+  const unavailableCaps = rulesOnlyCfg?.unavailable_capabilities ?? [
+    "llm_threat_context_generation",
+    "llm_evidence_verification",
+  ];
 
   const handleRetryStage = async (stageName: string) => {
     setBusyAction(`retry:${stageName}`);
@@ -255,7 +265,17 @@ export function RunDetailScreen({
         />
       ) : null}
 
-      {run.status === "budget_exceeded" ? (
+      {isRulesOnly ? (
+        <Banner
+          variant="warn"
+          banner={{
+            type: "rules-only-mode",
+            message: `Rules-only mode active (deterministic rules only). Unavailable capabilities: ${unavailableCaps.join(", ")}.`,
+          }}
+        />
+      ) : null}
+
+      {run.status === "budget_exceeded" || run.warnings.includes("budget_exceeded") ? (
         <Banner
           variant="warn"
           banner={{

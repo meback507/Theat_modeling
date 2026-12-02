@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step F7 — Phase 2 Screens (`S11`, `S12` Complete, `S14`, `S15`, Rules-Only & Budget Banners)
+
+- **Versions & Diff Screen (`S11`, `frontend/src/features/versions/VersionsDiffScreen.tsx`, `frontend/src/api/runs.ts`):**
+  - Added typed `VersionDiffResponse` client and `/projects/:projectId/versions` route + tab displaying version history, baseline-vs-target comparison dropdowns, side-by-side Model Changes (`+` / `~` / `-` nodes & facts) and Threat Changes (`New`, `Changed`, `Reopened`, `Resolved`) panels, `[Set as baseline]` incremental run action, and JSON `[Export diff]`.
+- **Settings (`S14`, `SettingsScreen.tsx`) & Audit Log (`S15`, `AuditLogScreen.tsx`, `frontend/src/api/settings.ts`):**
+  - Added `/settings` (Admin-only RBAC with `PermissionDeniedState`) providing tabbed configuration for LLM providers (env-var secret refs only, masked `****` display, `[Test connection]`, `[Save]`, rules-only toggle), Frameworks, Risk matrix thresholds, Retention windows, Tenant Users & Roles, and General workspace preferences.
+  - Added `/audit` (`admin` / `security_lead` RBAC) with action/actor/target/date filters, cursor pagination, and formula-safe `[Export CSV]`.
+- **Complete S12 Exports & Banners (`ReportsExportsScreen.tsx`, `RunDetailScreen.tsx`, `App.tsx`, `Phase2Screens.test.tsx`):**
+  - Widened `S12` Reports & Exports to all 11 backend formats (`pdf`, `docx`, `md`, `otm`, `sarif`, `svg`, `mermaid`, `drawio`, `tests`, `csv`, `json`) plus `include_test_cases` toggle.
+  - Added explicit `rules-only-mode` capability warning banners across `RunDetailScreen`, `ReportsExportsScreen`, and `SettingsScreen` alongside `budget-exceeded` and `unconfirmed-model` banners, verified across `eslint`, `tsc -b`, `vite build`, `vitest` (`30` tests across `9` files), and `axe-core` zero-violation checks.
+
 ### Step 26 — Extra Verification, Rules-Only Mode, Settings, Retention, Expiry & Notifications (`FR-V-4`, `FR-V-5`, `FR-V-8`, `FR-L-8`, `FR-S-1`, `FR-S-2`, `FR-R-3`, `FR-R-5`, `FR-R-8`)
 
 - **Extra Verification Checks (`tmp.verification.checks`, `verifier.py`, `verification/stage.py`):**
