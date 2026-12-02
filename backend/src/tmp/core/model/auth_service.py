@@ -6,13 +6,15 @@ Requirements: FR-A-1, FR-A-3, FR-A-4, FR-A-5, FR-S-3.
 
 from __future__ import annotations
 
+import csv
 import datetime as dt
+import io
 import secrets
 import uuid
 from typing import Any, Literal
 
-from pydantic import BaseModel
-from sqlalchemy import text
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -24,6 +26,7 @@ from tmp.core.common.exceptions import (
     NotFoundError,
     ServiceUnavailableError,
     UnauthenticatedError,
+    ValidationError,
 )
 from tmp.core.model.auth import (
     SessionRevocationStore,
@@ -36,6 +39,7 @@ from tmp.core.model.auth import (
     verify_totp_code,
 )
 from tmp.core.model.enums import Role
+from tmp.core.model.orm import AuditLogORM
 from tmp.core.model.repos_identity import PlatformRepository, UserRepository
 
 
@@ -406,8 +410,39 @@ class TokenService:
             return snapshot
 
 
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _safe_csv_cell(value: object) -> str:
+    text_val = "" if value is None else str(value)
+    if text_val and text_val[0] in _CSV_FORMULA_PREFIXES:
+        return "'" + text_val
+    return text_val
+
+
+class AuditEntryDTO(BaseModel):
+    """Typed immutable audit log row view (FR-A-5)."""
+
+    id: int
+    tenant_id: uuid.UUID
+    actor: uuid.UUID | None = None
+    action: str
+    target_kind: str | None = None
+    target_id: uuid.UUID | None = None
+    summary: dict[str, Any] = Field(default_factory=dict)
+    at: dt.datetime
+
+
+class AuditPageDTO(BaseModel):
+    """Cursor-paginated audit query result."""
+
+    items: list[AuditEntryDTO]
+    next_cursor: str | None = None
+    total: int
+
+
 class AuditService:
-    """Immutable audit log writer."""
+    """Immutable audit log writer and query/export service (FR-A-5)."""
 
     def __init__(self, session_factory: sessionmaker[Session] | None) -> None:
         self._factory = session_factory
@@ -433,3 +468,122 @@ class AuditService:
                 summary=summary,
             )
             session.commit()
+
+    def list_entries(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        action: str | None = None,
+        actor: uuid.UUID | None = None,
+        target_kind: str | None = None,
+        since: dt.datetime | None = None,
+        until: dt.datetime | None = None,
+        cursor: str | None = None,
+        limit: int = 50,
+    ) -> AuditPageDTO:
+        factory = _require_factory(self._factory)
+        clamped = max(1, min(200, limit))
+        offset = 0
+        if cursor is not None and cursor.strip():
+            try:
+                offset = max(0, int(cursor.strip()))
+            except ValueError as exc:
+                raise ValidationError("Invalid pagination cursor") from exc
+
+        with tenant_session(factory, tenant_id) as session:
+            filters: list[Any] = []
+            if action:
+                filters.append(AuditLogORM.action == action.strip())
+            if actor is not None:
+                filters.append(AuditLogORM.actor == actor)
+            if target_kind:
+                filters.append(AuditLogORM.target_kind == target_kind.strip())
+            if since is not None:
+                filters.append(AuditLogORM.at >= since)
+            if until is not None:
+                filters.append(AuditLogORM.at <= until)
+
+            count_stmt = select(func.count()).select_from(AuditLogORM)
+            list_stmt = select(AuditLogORM)
+            if filters:
+                count_stmt = count_stmt.where(*filters)
+                list_stmt = list_stmt.where(*filters)
+
+            total = int(session.scalar(count_stmt) or 0)
+            rows = list(
+                session.scalars(
+                    list_stmt.order_by(AuditLogORM.id.desc()).offset(offset).limit(clamped)
+                ).all()
+            )
+            next_cursor = str(offset + len(rows)) if (offset + len(rows)) < total else None
+            return AuditPageDTO(
+                items=[
+                    AuditEntryDTO(
+                        id=r.id,
+                        tenant_id=r.tenant_id,
+                        actor=r.actor,
+                        action=r.action,
+                        target_kind=r.target_kind,
+                        target_id=r.target_id,
+                        summary=dict(r.summary or {}),
+                        at=r.at,
+                    )
+                    for r in rows
+                ],
+                next_cursor=next_cursor,
+                total=total,
+            )
+
+    def export_csv(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        action: str | None = None,
+        actor: uuid.UUID | None = None,
+        target_kind: str | None = None,
+        since: dt.datetime | None = None,
+        until: dt.datetime | None = None,
+        limit: int = 1000,
+    ) -> str:
+        """Render formula-safe CSV export of filtered tenant audit entries."""
+        page = self.list_entries(
+            tenant_id=tenant_id,
+            action=action,
+            actor=actor,
+            target_kind=target_kind,
+            since=since,
+            until=until,
+            limit=min(200, limit),
+        )
+        items = list(page.items)
+        cursor = page.next_cursor
+        while cursor is not None and len(items) < limit:
+            nxt = self.list_entries(
+                tenant_id=tenant_id,
+                action=action,
+                actor=actor,
+                target_kind=target_kind,
+                since=since,
+                until=until,
+                cursor=cursor,
+                limit=min(200, limit - len(items)),
+            )
+            items.extend(nxt.items)
+            cursor = nxt.next_cursor
+
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["id", "at", "actor", "action", "target_kind", "target_id", "summary"])
+        for row in items:
+            writer.writerow(
+                [
+                    row.id,
+                    _safe_csv_cell(row.at.isoformat()),
+                    _safe_csv_cell(str(row.actor) if row.actor else ""),
+                    _safe_csv_cell(row.action),
+                    _safe_csv_cell(row.target_kind or ""),
+                    _safe_csv_cell(str(row.target_id) if row.target_id else ""),
+                    _safe_csv_cell(str(row.summary)),
+                ]
+            )
+        return buf.getvalue()

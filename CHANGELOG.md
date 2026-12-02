@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 26 — Extra Verification, Rules-Only Mode, Settings, Retention, Expiry & Notifications (`FR-V-4`, `FR-V-5`, `FR-V-8`, `FR-L-8`, `FR-S-1`, `FR-S-2`, `FR-R-3`, `FR-R-5`, `FR-R-8`)
+
+- **Extra Verification Checks (`tmp.verification.checks`, `verifier.py`, `verification/stage.py`):**
+  - Added cross-source checker (`detect_cross_source_conflicts`, `FR-V-4`) and logical fact contradiction detector (`detect_fact_contradictions`, `FR-V-8`) opening deduplicated high-priority `GateItemORM` rows and downgrading affected unconfirmed threats to `VerificationState.NEEDS_INFO`.
+  - Added alternate-seed/temperature stability sampling (`FR-V-5`: `GatewayRequest.seed` / `temperature_override`, `sample_threat_stability`, `evaluate_stability_verdicts`) flagging divergent verdicts under `threat.risk_override["stability"]` and emitting `"unstable_threats_detected"`.
+- **Rules-Only Capability Detection & Admin Settings / Audit (`tmp.core.common.capabilities`, `platform_settings.py`, `auth_service.py`, `api/routers/settings.py`, `api/routers/audit.py`):**
+  - Added `compute_rules_only_capabilities` (`FR-L-8`) integrated across `engine/stage.py`, `verification/stage.py`, and `GET /settings/llm` exposing `rules_only_mode` and exact `unavailable_capabilities`.
+  - Implemented `GET/PUT /settings/{llm,frameworks,retention}`, `POST /settings/llm/test` (`LLMGateway` canned prompt health check), and `FR-S-2` retention policy sweeps (`apply_retention_policy`) preserving confirmed baseline inputs, enforcing env-var-only secret refs (`api_key_env`), and auditing all changes.
+  - Implemented `GET /audit` (`admin`, `security_lead` RBAC) with `action`/`actor`/`target_kind`/`since`/`until` filters, cursor pagination, tenant isolation, and formula-safe CSV export.
+- **Suppression Candidates, Risk Acceptance Expiry & Signed Webhooks (`0007_step26_suppressions_notifications.py`, `notifications.py`, `review/service.py`, `run_service.py`):**
+  - Added reversible Alembic migration `0007_step26_suppressions_notifications.py` (`0007_suppressions_notifs`) with RLS policies for `suppression_candidates` (`FR-R-3`) and `notifications` (`FR-R-8`).
+  - Rejecting a threat stores a `SuppressionCandidateORM` that automatically annotates matching regenerated threats (`suppression_candidate` metadata + tag) in subsequent runs while preserving evidence rules.
+  - Implemented `ReviewService.accept_threat_risk`, `sweep_expired_risk_acceptances` (`FR-R-5`: transitions expired acceptances back to `PROPOSED` and opens a tracked `RequirementORM` task owned by assignee), and in-app notifications + HMAC-SHA256 webhook dispatches (`X-TMP-Signature`, IDs/summaries only) across assignments, threat state changes, expiries, gate openings, and completed runs (`DEC-0043`).
+
 ### Step 25 — CI Mode (`FR-I-2`, `FR-I-3`)
 
 - **CLI Diff Gate & Remote Token Mode (`tmp.cli.main`, `tmp.cli.client`, `tmp.core.model.diff`):**

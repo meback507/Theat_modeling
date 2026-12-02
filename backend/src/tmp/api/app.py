@@ -14,6 +14,9 @@ from fastapi import APIRouter, FastAPI, Request, Response
 from tmp.api.deps.container import build_runtime
 from tmp.api.errors import register_exception_handlers
 from tmp.api.routers import (
+    audit as audit_router,
+)
+from tmp.api.routers import (
     auth,
     kb,
     ops,
@@ -72,6 +75,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     v1.include_router(versions.router)
     v1.include_router(kb.router)
     v1.include_router(settings_router.router)
+    v1.include_router(audit_router.router)
     v1.include_router(threats_router.router)
     v1.include_router(exports_router.router)
     app.include_router(v1)

@@ -78,6 +78,8 @@ CORE_AND_KB_TABLES = {
     "kb_items",
     "kb_mappings",
     "rule_packs",
+    "suppression_candidates",
+    "notifications",
 }
 
 VULN_TABLES = {

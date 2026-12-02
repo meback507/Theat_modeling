@@ -1,0 +1,64 @@
+"""API schemas for platform settings (`/settings/*`) and audit queries (`/audit`).
+
+Mirrors docs/spec/08-API-SPEC.md §8.
+Requirements: FR-S-1, FR-S-2, FR-L-8, FR-A-5.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from tmp.core.model.platform_settings import (
+    FrameworkSettingsPayload,
+    LLMBudgetSetting,
+    LLMJobClassSetting,
+    LLMProviderSetting,
+    LLMProviderView,
+    LLMSettingsUpdateInput,
+    LLMSettingsViewDTO,
+    LLMTestResultDTO,
+    RetentionSettingsPayload,
+)
+
+__all__ = [
+    "AuditEntryResponse",
+    "AuditListResponse",
+    "FrameworkSettingsPayload",
+    "LLMBudgetSetting",
+    "LLMJobClassSetting",
+    "LLMProviderSetting",
+    "LLMProviderView",
+    "LLMSettingsResponse",
+    "LLMSettingsUpdateRequest",
+    "LLMTestResponse",
+    "RetentionSettingsPayload",
+]
+
+LLMSettingsUpdateRequest = LLMSettingsUpdateInput
+LLMSettingsResponse = LLMSettingsViewDTO
+LLMTestResponse = LLMTestResultDTO
+
+
+class AuditEntryResponse(BaseModel):
+    """Single immutable audit entry (`08-API-SPEC.md` §8)."""
+
+    id: int
+    actor: uuid.UUID | None = None
+    action: str
+    target_kind: str | None = None
+    target_id: uuid.UUID | None = None
+    summary: dict[str, Any] = Field(default_factory=dict)
+    at: dt.datetime
+
+
+class AuditListResponse(BaseModel):
+    """Paginated immutable audit query result."""
+
+    items: list[AuditEntryResponse]
+    next_cursor: str | None = None
+    total: int
+    format: Literal["json"] = "json"

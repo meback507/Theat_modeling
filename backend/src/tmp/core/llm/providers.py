@@ -28,6 +28,7 @@ class ProviderRequest(BaseModel):
     api_base: str | None = None
     api_key: str | None = None
     tools: list[dict[str, Any]] | None = None
+    seed: int | None = None
 
 
 class ProviderResponse(BaseModel):

@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **32 / 40 itemized steps + Phase 1 Exit complete** (Phase 0 & Phase 1 100% done; Phase 2 Steps `21–25` complete, Step `26` & `F7` + Phase 2b `27..31` & `F8` remain, Phases 3–5 remain outlines).
+- **Completion:** **33 / 40 itemized steps + Phase 1 Exit complete** (Phase 0 & Phase 1 100% done; Phase 2 Steps `21–26` backend complete, Step `F7` + Phase 2b `27..31` & `F8` remain, Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** **Step 25 (B) Complete** (`FR-I-2`, `FR-I-3` `tmp diff --fail-on` exit code `2` gate, scoped `Role.CI_CLIENT` remote Bearer API workflow, `--baseline` support on `tmp run start`, and `docs/ci/` snippets for GitHub Actions, GitLab CI, and Jenkins).
+- **Latest Verified Baseline:** **Step 26 (B) Complete** (`FR-V-4`, `FR-V-5`, `FR-V-8` extra verification checks, `FR-L-8` rules-only capabilities, `FR-S-1`/`FR-S-2` settings, retention & audit log export, `FR-R-3` suppression candidates, `FR-R-5` risk-acceptance expiry tasks, `FR-R-8` notifications & HMAC webhooks).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
-| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | In progress | **Steps 21–25 done**; next: **Step 26 (B): Extra verification, rules-only mode, settings, retention, expiry, notifications** |
+| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | In progress | **Steps 21–26 (B) done**; next: **Step F7 (F): Phase 2 screens (`S11`, `S12` complete, `S14`, `S15`, banners)** |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step 25 (B) Complete** (`FR-I-2`, `FR-I-3`) — advancing directly to **Phase 2 / Step 26 (B): Extra verification, rules-only mode, settings, retention, expiry, notifications**.
+**Current Step:** **Step 26 (B) Complete** (`FR-V-4`, `FR-V-5`, `FR-V-8`, `FR-L-8`, `FR-S-1`, `FR-S-2`, `FR-R-3`, `FR-R-5`, `FR-R-8`) — advancing directly to **Phase 2 / Step F7 (F): Phase 2 screens (`S11`, `S12`, `S14`, `S15`, banners)**.
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-01`)
 
@@ -96,7 +96,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 23 (B):** Versions, diff, incremental refresh (`FR-M-4`, `FR-M-7`, `FR-R-4`)
 - [x] **Step 24 (B):** Rich outputs (OTM, DFD, PDF/DOCX/MD, SARIF) and test cases (`FR-O-2`..`FR-O-6`, `FR-T-8`)
 - [x] **Step 25 (B):** CI mode `tmp diff --fail-on` (`FR-I-2`, `FR-I-3`)
-- [ ] **Step 26 (B):** Extra verification, rules-only mode, settings, retention, expiry, notifications (`FR-V-4`, `FR-V-5`, `FR-V-8`, `FR-L-8`, `FR-S-1`, `FR-S-2`, `FR-R-3`, `FR-R-5`, `FR-R-8`)
+- [x] **Step 26 (B):** Extra verification, rules-only mode, settings, retention, expiry, notifications (`FR-V-4`, `FR-V-5`, `FR-V-8`, `FR-L-8`, `FR-S-1`, `FR-S-2`, `FR-R-3`, `FR-R-5`, `FR-R-8`)
 - [ ] **Step F7 (F):** Versions/diff, settings, audit, complete reports, banners (`S11`, `S12`, `S14`, `S15`)
 - [ ] **Phase 2 Exit:** Artifact benchmark + incremental efficiency <= 0.30 + NFR-8 usability + Self-security checklist
 
@@ -116,6 +116,11 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 26 (B) — Extra verification, rules-only mode, settings, retention, expiry, notifications (`2026-12-02`)
+- Added `tmp.verification.checks` implementing cross-source conflict detection (`detect_cross_source_conflicts`, `FR-V-4`), logical fact contradiction detection (`detect_fact_contradictions`, `FR-V-8`), and alternate-seed stability verification (`sample_threat_stability` + `evaluate_stability_verdicts`, `FR-V-5`) integrated cleanly into `verification/stage.py`.
+- Added `tmp.core.common.capabilities.compute_rules_only_capabilities` (`FR-L-8`), admin settings management (`tmp.core.model.platform_settings`, `GET/PUT /settings/{llm,frameworks,retention}`, `POST /settings/llm/test`), automated data retention sweeps (`FR-S-2`), and filtered/paginated/CSV-safe immutable audit queries (`GET /audit`, `FR-A-5`).
+- Added reversible migration `0007_step26_suppressions_notifications.py` (`0007_suppressions_notifs`) with RLS policies on `suppression_candidates` (`FR-R-3`) and `notifications` (`FR-R-8`), threat rejection suppression tracking & re-run annotation, risk-acceptance expiry sweeps spawning owner review `RequirementORM` tasks (`FR-R-5`), and HMAC-SHA256 signed summary-only webhook dispatchers (`DEC-0043`).
 
 ### Step 25 (B) — CI mode (`2026-12-01`)
 - Implemented `tmp diff --base A --head B [--fail-on severity] [--no-fail-on-reopened] [--out FILE]` (`tmp.cli.main`, `tmp.cli.client`) evaluating new and reopened active unmitigated threats against `residual_risk or risk_level`, returning exit code `2` when blocking threats appear (`FR-I-2`, `08-API-SPEC.md` §12), and `0` cleanly when threats are below threshold or mitigated/rejected/risk-accepted.

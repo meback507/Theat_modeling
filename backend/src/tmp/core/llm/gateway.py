@@ -39,6 +39,8 @@ class GatewayRequest(BaseModel):
     run_id: uuid.UUID | None = None
     stage: str | None = None
     tools: list[dict[str, Any]] | None = None
+    seed: int | None = None
+    temperature_override: float | None = None
 
 
 class GatewayOutcome(BaseModel):
@@ -144,16 +146,18 @@ class LLMGateway:
             variables=clean_vars,
             data_blocks=clean_blocks,
         )
-        hash_payload = json.dumps(
-            {
-                "prompt_id": spec.prompt_id,
-                "version": spec.version,
-                "model": job_cfg.model,
-                "vars": clean_vars,
-                "blocks": [b.model_dump() for b in clean_blocks],
-            },
-            sort_keys=True,
-        ).encode("utf-8")
+        hash_dict: dict[str, Any] = {
+            "prompt_id": spec.prompt_id,
+            "version": spec.version,
+            "model": job_cfg.model,
+            "vars": clean_vars,
+            "blocks": [b.model_dump() for b in clean_blocks],
+        }
+        if request.seed is not None:
+            hash_dict["seed"] = request.seed
+        if request.temperature_override is not None:
+            hash_dict["temperature_override"] = request.temperature_override
+        hash_payload = json.dumps(hash_dict, sort_keys=True).encode("utf-8")
         input_hash = hashlib.sha256(hash_payload).hexdigest()
 
         api_key_env = provider_cfg.get("api_key_env")
@@ -163,9 +167,12 @@ class LLMGateway:
         if provider_cfg.get("kind") == "openai_compatible" and not model_name.startswith("openai/"):
             model_name = f"openai/{model_name}"
 
-        temperature = (
-            0.0 if spec.meta.job_class in {"extraction", "vision"} else spec.meta.temperature
-        )
+        if request.temperature_override is not None:
+            temperature = request.temperature_override
+        else:
+            temperature = (
+                0.0 if spec.meta.job_class in {"extraction", "vision"} else spec.meta.temperature
+            )
         cap = self._confidence_cap_for(spec.meta.job_class)
 
         start_ms = time.monotonic()
@@ -190,6 +197,7 @@ class LLMGateway:
                 api_base=str(api_base) if api_base else None,
                 api_key=api_key,
                 tools=None if not spec.meta.allow_tools else request.tools,
+                seed=request.seed,
             )
             prov_resp = self._provider.complete(prov_req)
             total_in += prov_resp.tokens_in

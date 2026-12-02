@@ -5,11 +5,12 @@ Requirements: FR-L-7, FR-A-6.
 
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from tmp.core.common.db import require_tenant_id
@@ -69,3 +70,22 @@ class LLMCallRepository:
         return list(
             self._session.scalars(select(LLMCallORM).where(LLMCallORM.run_id == run_id)).all()
         )
+
+    def count_older_than(self, cutoff: dt.datetime) -> int:
+        """Count tenant-scoped LLM call log rows strictly older than cutoff (FR-S-2)."""
+        _ = require_tenant_id(self._session)
+        return int(
+            self._session.scalar(
+                select(func.count()).select_from(LLMCallORM).where(LLMCallORM.created_at < cutoff)
+            )
+            or 0
+        )
+
+    def delete_older_than(self, cutoff: dt.datetime) -> int:
+        """Delete tenant-scoped LLM call log rows strictly older than cutoff (FR-S-2)."""
+        _ = require_tenant_id(self._session)
+        stmt = delete(LLMCallORM).where(LLMCallORM.created_at < cutoff)
+        result = self._session.execute(stmt)
+        self._session.flush()
+        rowcount = getattr(result, "rowcount", 0)
+        return int(rowcount or 0)

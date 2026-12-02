@@ -10,6 +10,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from tmp.core.common.capabilities import compute_rules_only_capabilities
 from tmp.core.common.config import AppSettings
 from tmp.core.common.db import tenant_session
 from tmp.core.common.exceptions import NotFoundError, ServiceUnavailableError
@@ -24,8 +25,12 @@ from tmp.core.model.orm import (
     NodeORM,
     ProjectORM,
     RunORM,
+    SuppressionCandidateORM,
+    ThreatORM,
+    ThreatTagORM,
 )
 from tmp.core.model.provenance import EvidenceInput
+from tmp.core.model.repos_identity import PlatformRepository
 from tmp.core.model.run_service import StageExecutionOutcome, StageExecutionResult
 from tmp.engine.candidates import generate_candidates_for_run
 from tmp.engine.incremental import prepare_incremental_refresh
@@ -165,8 +170,19 @@ def execute_threat_generation_stage(
             fallback_resolved_candidates.append(c)
         all_candidates = fallback_resolved_candidates
 
-        # 2. Contextual LLM reasoning & Abuse cases (deterministic-only fallback when unconfigured)
-        llm_enabled = provider is not None or bool(settings.llm.providers)
+        # 2. Contextual LLM reasoning & Abuse cases (deterministic fallback in rules-only)
+        llm_setting_row = PlatformRepository(session).get_setting("llm")
+        db_llm_cfg = (
+            dict(llm_setting_row.value)
+            if llm_setting_row is not None and isinstance(llm_setting_row.value, dict)
+            else None
+        )
+        rules_cap = compute_rules_only_capabilities(
+            settings,
+            db_llm_config=db_llm_cfg,
+            provider_override=provider,
+        )
+        llm_enabled = not rules_cap.rules_only_mode
         llm_rejected = 0
         llm_candidates_count = 0
         abuse_candidates_count = 0
@@ -224,11 +240,13 @@ def execute_threat_generation_stage(
                 warnings.append("llm_unavailable_deterministic_only")
         else:
             warnings.append("llm_unavailable_deterministic_only")
+            warnings.append("rules_only_mode")
 
-        # Record framework + prompt metadata on runs.config (NFR-7)
+        # Record framework + prompt + rules-only metadata on runs.config (NFR-7, FR-L-8)
         cfg = dict(run.config)
         cfg["methodology"] = methodology
         cfg["taxonomies"] = taxonomies
+        cfg["rules_only"] = rules_cap.model_dump()
         if inc_meta is not None:
             cfg["incremental"] = inc_meta
         prompt_vers = dict(cfg.get("prompt_versions") or {})
@@ -255,6 +273,56 @@ def execute_threat_generation_stage(
             version_id=version.id,
             merged_threats=merged,
         )
+
+        # Annotate regenerated threats matching a prior suppression candidate (FR-R-3)
+        sup_matched = 0
+        sup_rows = list(
+            session.scalars(
+                select(SuppressionCandidateORM).where(
+                    SuppressionCandidateORM.project_id == project.id,
+                    SuppressionCandidateORM.status == "candidate",
+                )
+            ).all()
+        )
+        if sup_rows:
+            sup_by_key = {s.threat_key: s for s in sup_rows}
+            ver_threats = list(
+                session.scalars(select(ThreatORM).where(ThreatORM.version_id == version.id)).all()
+            )
+            for t_row in ver_threats:
+                cand = sup_by_key.get(t_row.threat_key)
+                if cand is None:
+                    continue
+                sup_matched += 1
+                meta = dict(t_row.risk_override or {})
+                meta["suppression_candidate"] = {
+                    "candidate_id": str(cand.id),
+                    "reason": cand.reason,
+                    "source_threat_id": str(cand.source_threat_id)
+                    if cand.source_threat_id
+                    else None,
+                    "source_version_id": str(cand.source_version_id)
+                    if cand.source_version_id
+                    else None,
+                    "created_at": cand.created_at.isoformat(),
+                }
+                t_row.risk_override = meta
+                has_tag = session.scalar(
+                    select(ThreatTagORM).where(
+                        ThreatTagORM.threat_id == t_row.id,
+                        ThreatTagORM.scheme == "tmp",
+                        ThreatTagORM.code == "suppression_candidate",
+                    )
+                )
+                if has_tag is None:
+                    session.add(
+                        ThreatTagORM(
+                            tenant_id=t_row.tenant_id,
+                            threat_id=t_row.id,
+                            scheme="tmp",
+                            code="suppression_candidate",
+                        )
+                    )
         session.commit()
 
     _ = SourceType
@@ -269,6 +337,7 @@ def execute_threat_generation_stage(
             "threats_created": created_count,
             "threats_existing": existing_count,
             "threats_total": len(merged) + len(carried_threat_keys),
+            "suppression_candidates_matched": sup_matched,
         },
         tokens_in=tokens_in,
         tokens_out=tokens_out,

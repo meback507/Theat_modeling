@@ -12,6 +12,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from tmp.core.common.capabilities import compute_rules_only_capabilities
 from tmp.core.common.config import AppSettings
 from tmp.core.common.db import tenant_session
 from tmp.core.common.exceptions import NotFoundError
@@ -19,7 +20,7 @@ from tmp.core.common.ids import uuid7
 from tmp.core.common.storage import ArtifactStore, FilesystemArtifactStore
 from tmp.core.llm.gateway import LLMGateway
 from tmp.core.llm.providers import LLMProvider
-from tmp.core.model.enums import FactStatus, VerificationState
+from tmp.core.model.enums import FactStatus, ThreatState, VerificationState
 from tmp.core.model.orm import (
     EvidenceORM,
     FactORM,
@@ -33,12 +34,26 @@ from tmp.core.model.orm import (
     ThreatORM,
     ThreatTargetORM,
 )
+from tmp.core.model.repos_identity import PlatformRepository
 from tmp.core.model.run_service import StageExecutionOutcome, StageExecutionResult
+from tmp.verification.checks import (
+    FactSnapshotForCheck,
+    detect_cross_source_conflicts,
+    detect_fact_contradictions,
+    evaluate_stability_verdicts,
+)
 from tmp.verification.evidence_checker import (
     EvidenceSourceIndex,
     extract_diagram_identifiers,
 )
-from tmp.verification.verifier import verify_threat_record
+from tmp.verification.verifier import sample_threat_stability, verify_threat_record
+
+_TERMINAL_STATES = {
+    ThreatState.ACCEPTED,
+    ThreatState.REJECTED,
+    ThreatState.MITIGATED,
+    ThreatState.RISK_ACCEPTED,
+}
 
 
 def _resolve_workspace_candidate(settings: AppSettings, run_id: uuid.UUID) -> Path | None:
@@ -225,23 +240,122 @@ def execute_verifying_stage(
             artifact_store=store,
         )
 
-        llm_enabled = provider is not None or bool(settings.llm.providers)
+        llm_setting_row = PlatformRepository(session).get_setting("llm")
+        db_llm_cfg = (
+            dict(llm_setting_row.value)
+            if llm_setting_row is not None and isinstance(llm_setting_row.value, dict)
+            else None
+        )
+        rules_cap = compute_rules_only_capabilities(
+            settings,
+            db_llm_config=db_llm_cfg,
+            provider_override=provider,
+        )
+        llm_enabled = not rules_cap.rules_only_mode
         gateway = LLMGateway(settings=settings, provider=provider) if llm_enabled else None
         if not llm_enabled:
             warnings.append("llm_unavailable_deterministic_only")
+            warnings.append("rules_only_mode")
+
+        # FR-V-4 (cross-source conflicts) & FR-V-8 (fact contradictions) across all version facts
+        all_version_facts = list(
+            session.scalars(select(FactORM).where(FactORM.version_id == version.id)).all()
+        )
+        all_fact_ids = [f.id for f in all_version_facts]
+        origins_by_fact: dict[uuid.UUID, list[str]] = {}
+        if all_fact_ids:
+            for fev in session.scalars(
+                select(EvidenceORM).where(
+                    EvidenceORM.owner_kind == "fact",
+                    EvidenceORM.owner_id.in_(all_fact_ids),
+                )
+            ).all():
+                origins_by_fact.setdefault(fev.owner_id, []).append(fev.kind)
+
+        fact_snapshots = [
+            FactSnapshotForCheck(
+                id=f.id,
+                subject_kind=f.subject_kind,
+                subject_id=f.subject_id,
+                key=f.key,
+                value=f.value,
+                source_type=f.source_type,
+                origins=tuple(
+                    f"{f.source_type.value}:{okind}"
+                    for okind in (origins_by_fact.get(f.id) or ["none"])
+                ),
+                status=f.status,
+            )
+            for f in all_version_facts
+        ]
+        cross_conflicts = detect_cross_source_conflicts(fact_snapshots)
+        fact_contradictions = detect_fact_contradictions(fact_snapshots)
+
+        conflicting_fact_ids: set[uuid.UUID] = set()
+        gate_items_opened = 0
+
+        for conflict in cross_conflicts:
+            conflicting_fact_ids.update(conflict.affected_fact_ids)
+            if conflict.gate_reason not in existing_gate_reasons:
+                session.add(
+                    GateItemORM(
+                        id=uuid7(),
+                        tenant_id=tenant_id,
+                        run_id=run.id,
+                        version_id=version.id,
+                        fact_id=conflict.affected_fact_ids[0]
+                        if conflict.affected_fact_ids
+                        else None,
+                        node_id=conflict.subject_id if conflict.subject_kind == "node" else None,
+                        reason=conflict.gate_reason[:300],
+                        priority=0.90,
+                        state="open",
+                    )
+                )
+                existing_gate_reasons.add(conflict.gate_reason)
+                gate_items_opened += 1
+
+        for contra in fact_contradictions:
+            conflicting_fact_ids.update(contra.affected_fact_ids)
+            if contra.gate_reason not in existing_gate_reasons:
+                session.add(
+                    GateItemORM(
+                        id=uuid7(),
+                        tenant_id=tenant_id,
+                        run_id=run.id,
+                        version_id=version.id,
+                        fact_id=contra.affected_fact_ids[0] if contra.affected_fact_ids else None,
+                        node_id=contra.subject_id if contra.subject_kind == "node" else None,
+                        reason=contra.gate_reason[:300],
+                        priority=0.92,
+                        state="open",
+                    )
+                )
+                existing_gate_reasons.add(contra.gate_reason)
+                gate_items_opened += 1
 
         verified_cnt = 0
         plausible_cnt = 0
         needs_info_cnt = 0
         blocked_cnt = 0
-        contradicted_cnt = 0
-        gate_items_opened = 0
+        contradicted_cnt = len(fact_contradictions)
         llm_failed_warned = False
         llm_used_successfully = False
+        unstable_cnt = 0
+
+        stability_candidates: list[tuple[ThreatORM, list[str], str]] = []
 
         inc_cfg = run.config.get("incremental") if isinstance(run.config, dict) else None
         carried_keys = (
             set(inc_cfg.get("carried_threat_keys") or []) if isinstance(inc_cfg, dict) else set()
+        )
+        raw_sample_size = (
+            run.config.get("stability_sample_size") if isinstance(run.config, dict) else None
+        )
+        if raw_sample_size is None and db_llm_cfg is not None:
+            raw_sample_size = db_llm_cfg.get("stability_sample_size")
+        stability_sample_size = int(
+            raw_sample_size if raw_sample_size is not None else settings.llm.stability_sample_size
         )
 
         for threat in threats:
@@ -276,14 +390,29 @@ def execute_verifying_stage(
             if decision.sanitized_rationale is not None:
                 threat.risk_rationale = decision.sanitized_rationale
             threat.confidence = decision.confidence
-            threat.verification = decision.verification
-            threat.state = decision.state
+            effective_verif = decision.verification
+            effective_state = decision.state
+
+            # Downgrade threats backed by conflicting or contradictory facts to NEEDS_INFO
+            if any(f.id in conflicting_fact_ids for f in linked_facts):
+                effective_verif = VerificationState.NEEDS_INFO
+                if effective_state not in _TERMINAL_STATES:
+                    effective_state = ThreatState.NEEDS_INFO
+
+            threat.verification = effective_verif
+            threat.state = effective_state
 
             tokens_in += decision.tokens_in
             tokens_out += decision.tokens_out
             cost_usd += decision.cost_usd
             if decision.llm_called and not decision.llm_failed:
                 llm_used_successfully = True
+                if (
+                    decision.llm_verdict is not None
+                    and not decision.blocked
+                    and threat.threat_key not in carried_keys
+                ):
+                    stability_candidates.append((threat, conditions, decision.llm_verdict))
             if decision.llm_failed and not llm_failed_warned:
                 warnings.append("llm_unavailable_deterministic_only")
                 llm_failed_warned = True
@@ -292,9 +421,9 @@ def execute_verifying_stage(
                 blocked_cnt += 1
             if decision.contradicted:
                 contradicted_cnt += 1
-            if decision.verification == VerificationState.VERIFIED:
+            if effective_verif == VerificationState.VERIFIED:
                 verified_cnt += 1
-            elif decision.verification == VerificationState.PLAUSIBLE:
+            elif effective_verif == VerificationState.PLAUSIBLE:
                 plausible_cnt += 1
             else:
                 needs_info_cnt += 1
@@ -323,12 +452,57 @@ def execute_verifying_stage(
                 existing_gate_reasons.add(threat.threat_key)
                 gate_items_opened += 1
 
+        # FR-V-5: Optional alternate-seed stability check on sampled non-carried threats
+        if gateway is not None and stability_sample_size > 0 and stability_candidates:
+            sampled = sorted(stability_candidates, key=lambda item: item[0].threat_key)[
+                :stability_sample_size
+            ]
+            for s_threat, s_conds, p1_verdict in sampled:
+                p2_verdict, st_in, st_out, st_cost = sample_threat_stability(
+                    threat_key=s_threat.threat_key,
+                    title=s_threat.title,
+                    scenario=s_threat.scenario,
+                    evidence=ev_by_threat.get(s_threat.id, []),
+                    required_conditions=s_conds,
+                    source_index=source_index,
+                    gateway=gateway,
+                    run_id=run.id,
+                    session=session,
+                )
+                tokens_in += st_in
+                tokens_out += st_out
+                cost_usd += st_cost
+                if p2_verdict is None:
+                    continue
+                stability = evaluate_stability_verdicts(
+                    threat_id=s_threat.id,
+                    pass1_verdict=p1_verdict,
+                    pass2_verdict=p2_verdict,
+                    sample_seed=42,
+                    temperature=0.35,
+                )
+                meta = dict(s_threat.risk_override or {})
+                meta["stability"] = {
+                    "stable": stability.stable,
+                    "pass1_verdict": stability.pass1_verdict,
+                    "pass2_verdict": stability.pass2_verdict,
+                    "sample_seed": stability.sample_seed,
+                    "temperature": stability.temperature,
+                }
+                s_threat.risk_override = meta
+                if not stability.stable:
+                    unstable_cnt += 1
+
+        if unstable_cnt > 0:
+            warnings.append("unstable_threats_detected")
+
+        cfg = dict(run.config)
+        cfg["rules_only"] = rules_cap.model_dump()
         if llm_used_successfully:
-            cfg = dict(run.config)
             prompt_vers = dict(cfg.get("prompt_versions") or {})
             prompt_vers["P-VERIFY-THREAT"] = "v1"
             cfg["prompt_versions"] = prompt_vers
-            run.config = cfg
+        run.config = cfg
 
         session.commit()
 
@@ -341,6 +515,9 @@ def execute_verifying_stage(
             "needs_info": needs_info_cnt,
             "blocked_invalid_evidence": blocked_cnt,
             "contradicted": contradicted_cnt,
+            "cross_source_conflicts": len(cross_conflicts),
+            "contradictions": len(fact_contradictions),
+            "unstable_threats": unstable_cnt,
             "gate_items_opened": gate_items_opened,
         },
         tokens_in=tokens_in,

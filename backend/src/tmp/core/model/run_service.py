@@ -33,7 +33,13 @@ from tmp.core.common.ids import uuid7
 from tmp.core.model.completeness_policy import evaluate_input_requirements
 from tmp.core.model.enums import RunStatus
 from tmp.core.model.hashing import canonical_json
+from tmp.core.model.notifications import (
+    NoopWebhookDispatcher,
+    WebhookDispatcher,
+    emit_notification_in_session,
+)
 from tmp.core.model.orm import (
+    GateItemORM,
     InputORM,
     ModelVersionORM,
     RunORM,
@@ -289,11 +295,13 @@ class RunService:
         settings: AppSettings,
         dispatcher: RunDispatcher | None = None,
         stage_handler_factory: StageHandlerFactory | None = None,
+        webhook_dispatcher: WebhookDispatcher | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._settings = settings
         self._dispatcher = dispatcher
         self._stage_handler_factory = stage_handler_factory
+        self._webhook_dispatcher: WebhookDispatcher = webhook_dispatcher or NoopWebhookDispatcher()
 
     def set_dispatcher(self, dispatcher: RunDispatcher | None) -> None:
         """Replace async task dispatcher (primarily for worker tests)."""
@@ -906,6 +914,36 @@ class RunService:
                 assert_valid_run_transition(run.status, RunStatus.AWAITING_GATE)
                 run.status = RunStatus.AWAITING_GATE
                 session.flush()
+                if run.result_version_id is not None:
+                    open_gates = int(
+                        session.scalar(
+                            select(func.count())
+                            .select_from(GateItemORM)
+                            .where(
+                                GateItemORM.version_id == run.result_version_id,
+                                GateItemORM.state == "open",
+                            )
+                        )
+                        or 0
+                    )
+                    if open_gates > 0:
+                        emit_notification_in_session(
+                            session,
+                            event_type="gate.opened",
+                            title="Confirmation gate opened",
+                            body=f"Run {run.id} awaits gate review ({open_gates} open items).",
+                            project_id=run.project_id,
+                            user_id=run.created_by,
+                            target_kind="run",
+                            target_id=run.id,
+                            payload={
+                                "run_id": str(run.id),
+                                "version_id": str(run.result_version_id),
+                                "status": RunStatus.AWAITING_GATE.value,
+                                "counts": {"open_gate_items": open_gates},
+                            },
+                            dispatcher=self._webhook_dispatcher,
+                        )
             stages = RunRepository(session).list_stages(run.id)
             dto = self._to_run_dto(run, stages)
             session.commit()
@@ -949,6 +987,22 @@ class RunService:
                 run.status = RunStatus.COMPLETED
                 run.finished_at = dt.datetime.now(dt.UTC)
                 session.flush()
+                emit_notification_in_session(
+                    session,
+                    event_type="run.completed",
+                    title="Analysis run completed",
+                    body=f"Run {run.id} finished cleanly.",
+                    project_id=run.project_id,
+                    user_id=run.created_by,
+                    target_kind="run",
+                    target_id=run.id,
+                    payload={
+                        "run_id": str(run.id),
+                        "version_id": str(run.result_version_id) if run.result_version_id else None,
+                        "status": RunStatus.COMPLETED.value,
+                    },
+                    dispatcher=self._webhook_dispatcher,
+                )
             stages = RunRepository(session).list_stages(run.id)
             dto = self._to_run_dto(run, stages)
             session.commit()

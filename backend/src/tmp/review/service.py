@@ -19,7 +19,13 @@ from tmp.core.common.exceptions import NotFoundError, ServiceUnavailableError, V
 from tmp.core.common.ids import uuid7
 from tmp.core.kb.orm import KBMappingORM
 from tmp.core.model.enums import Layer, Role, Severity, ThreatState, VerificationState
+from tmp.core.model.notifications import (
+    NoopWebhookDispatcher,
+    WebhookDispatcher,
+    emit_notification_in_session,
+)
 from tmp.core.model.orm import (
+    AuditLogORM,
     CommentORM,
     ControlAppliedORM,
     EvidenceORM,
@@ -27,6 +33,7 @@ from tmp.core.model.orm import (
     ModelVersionORM,
     ProjectORM,
     RequirementORM,
+    SuppressionCandidateORM,
     TestCaseORM,
     ThreatFactORM,
     ThreatORM,
@@ -253,6 +260,16 @@ def _to_comment_dto(
     )
 
 
+class ExpirySweepOutcomeDTO(BaseModel):
+    """Counts of expired risk acceptances processed during an expiry sweep (FR-R-5)."""
+
+    as_of_date: dt.date
+    expired_count: int
+    review_tasks_created: int
+    notifications_sent: int
+    threat_ids: list[uuid.UUID] = Field(default_factory=list)
+
+
 class ReviewService:
     """Service coordinating threat lifecycle transitions, comments, bulk ops, and requirements."""
 
@@ -260,10 +277,125 @@ class ReviewService:
         self,
         *,
         session_factory: sessionmaker[Session] | None,
-        settings: AppSettings,
+        settings: AppSettings | None = None,
+        webhook_dispatcher: WebhookDispatcher | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._settings = settings
+        self._dispatcher: WebhookDispatcher = webhook_dispatcher or NoopWebhookDispatcher()
+
+    def _record_rejection_and_suppression(
+        self,
+        session: Session,
+        *,
+        threat: ThreatORM,
+        actor_user_id: uuid.UUID,
+        reason: str,
+    ) -> None:
+        clean_reason = reason.strip()
+        meta = dict(threat.risk_override or {})
+        meta["rejection_reason"] = clean_reason
+        meta["rejected_by"] = str(actor_user_id)
+        meta["rejected_at"] = dt.datetime.now(dt.UTC).isoformat()
+        threat.risk_override = meta
+
+        existing = session.scalar(
+            select(SuppressionCandidateORM).where(
+                SuppressionCandidateORM.project_id == threat.project_id,
+                SuppressionCandidateORM.threat_key == threat.threat_key,
+            )
+        )
+        if existing is None:
+            session.add(
+                SuppressionCandidateORM(
+                    id=uuid7(),
+                    tenant_id=threat.tenant_id,
+                    project_id=threat.project_id,
+                    threat_key=threat.threat_key,
+                    source_threat_id=threat.id,
+                    source_version_id=threat.version_id,
+                    reason=clean_reason,
+                    status="candidate",
+                    created_by=actor_user_id,
+                )
+            )
+        else:
+            existing.reason = clean_reason
+            existing.source_threat_id = threat.id
+            existing.source_version_id = threat.version_id
+            existing.status = "candidate"
+            existing.created_by = actor_user_id
+
+    def _apply_risk_acceptance_metadata(
+        self,
+        threat: ThreatORM,
+        *,
+        actor_user_id: uuid.UUID,
+        expires_on: dt.date,
+        reason: str,
+    ) -> None:
+        if threat.assignee is None:
+            threat.assignee = actor_user_id
+        threat.due_date = expires_on
+        meta = dict(threat.risk_override or {})
+        meta["risk_acceptance"] = {
+            "reason": reason.strip(),
+            "expires_on": expires_on.isoformat(),
+            "accepted_by": str(actor_user_id),
+            "owner": str(threat.assignee),
+            "accepted_at": dt.datetime.now(dt.UTC).isoformat(),
+            "expired": False,
+        }
+        threat.risk_override = meta
+
+    def _emit_threat_change_notifications(
+        self,
+        session: Session,
+        *,
+        threat: ThreatORM,
+        prev_state: ThreatState,
+        prev_assignee: uuid.UUID | None,
+    ) -> None:
+        if threat.assignee != prev_assignee and threat.assignee is not None:
+            emit_notification_in_session(
+                session,
+                event_type="threat.assigned",
+                title=f"Assigned threat: {threat.title}",
+                body=f"Threat {threat.threat_key} was assigned to you for review.",
+                project_id=threat.project_id,
+                user_id=threat.assignee,
+                target_kind="threat",
+                target_id=threat.id,
+                payload={
+                    "threat_id": str(threat.id),
+                    "version_id": str(threat.version_id),
+                    "assignee": str(threat.assignee),
+                    "summary": threat.title,
+                },
+                dispatcher=self._dispatcher,
+            )
+        if threat.state != prev_state:
+            emit_notification_in_session(
+                session,
+                event_type="threat.state_changed",
+                title=f"Threat state changed to {threat.state.value}",
+                body=(
+                    f"Threat {threat.threat_key} transitioned from "
+                    f"{prev_state.value} to {threat.state.value}."
+                ),
+                project_id=threat.project_id,
+                user_id=threat.assignee,
+                target_kind="threat",
+                target_id=threat.id,
+                payload={
+                    "threat_id": str(threat.id),
+                    "version_id": str(threat.version_id),
+                    "state": threat.state.value,
+                    "previous_state": prev_state.value,
+                    "summary": threat.title,
+                },
+                dispatcher=self._dispatcher,
+            )
 
     def _require_factory(self) -> sessionmaker[Session]:
         if self._session_factory is None:
@@ -510,6 +642,8 @@ class ReviewService:
             if threat is None:
                 raise NotFoundError(f"Threat {threat_id} was not found")
 
+            prev_state = threat.state
+            prev_assignee = threat.assignee
             if state is not None:
                 validate_threat_transition(
                     current=threat.state,
@@ -520,24 +654,19 @@ class ReviewService:
                 )
                 threat.state = state
                 if state == ThreatState.REJECTED and reason:
-                    meta = dict(threat.risk_override or {})
-                    meta["rejection_reason"] = reason.strip()
-                    meta["rejected_by"] = str(actor_user_id)
-                    meta["rejected_at"] = dt.datetime.now(dt.UTC).isoformat()
-                    threat.risk_override = meta
+                    self._record_rejection_and_suppression(
+                        session,
+                        threat=threat,
+                        actor_user_id=actor_user_id,
+                        reason=reason,
+                    )
                 elif state == ThreatState.RISK_ACCEPTED and expires_on is not None and reason:
-                    if threat.assignee is None:
-                        threat.assignee = actor_user_id
-                    threat.due_date = expires_on
-                    meta = dict(threat.risk_override or {})
-                    meta["risk_acceptance"] = {
-                        "reason": reason.strip(),
-                        "expires_on": expires_on.isoformat(),
-                        "accepted_by": str(actor_user_id),
-                        "owner": str(threat.assignee),
-                        "accepted_at": dt.datetime.now(dt.UTC).isoformat(),
-                    }
-                    threat.risk_override = meta
+                    self._apply_risk_acceptance_metadata(
+                        threat,
+                        actor_user_id=actor_user_id,
+                        expires_on=expires_on,
+                        reason=reason,
+                    )
 
             if clear_assignee:
                 threat.assignee = None
@@ -547,6 +676,13 @@ class ReviewService:
 
             if due_date is not None:
                 threat.due_date = due_date
+
+            self._emit_threat_change_notifications(
+                session,
+                threat=threat,
+                prev_state=prev_state,
+                prev_assignee=prev_assignee,
+            )
 
             if risk_override is not None:
                 cfg = load_risk_settings_in_session(session, tid)
@@ -695,11 +831,33 @@ class ReviewService:
                         actor_role=actor_role,
                     )
                 for r in rows:
+                    prev_s = r.state
+                    prev_a = r.assignee
                     r.state = target_state
                     if target_state == ThreatState.REJECTED and reason:
-                        meta = dict(r.risk_override or {})
-                        meta["rejection_reason"] = reason.strip()
-                        r.risk_override = meta
+                        self._record_rejection_and_suppression(
+                            session,
+                            threat=r,
+                            actor_user_id=actor_user_id,
+                            reason=reason,
+                        )
+                    elif (
+                        target_state == ThreatState.RISK_ACCEPTED
+                        and expires_on is not None
+                        and reason
+                    ):
+                        self._apply_risk_acceptance_metadata(
+                            r,
+                            actor_user_id=actor_user_id,
+                            expires_on=expires_on,
+                            reason=reason,
+                        )
+                    self._emit_threat_change_notifications(
+                        session,
+                        threat=r,
+                        prev_state=prev_s,
+                        prev_assignee=prev_a,
+                    )
 
             elif action in {"assign", "set_assignee"}:
                 if value is None:
@@ -712,7 +870,14 @@ class ReviewService:
                         raise ValidationError("Assignee must be a valid UUID or null") from exc
                     _verify_tenant_user(session, assignee_uid)
                     for r in rows:
+                        prev_a = r.assignee
                         r.assignee = assignee_uid
+                        self._emit_threat_change_notifications(
+                            session,
+                            threat=r,
+                            prev_state=r.state,
+                            prev_assignee=prev_a,
+                        )
 
             elif action in {"set_due_date", "due_date"}:
                 if value is None:
@@ -884,3 +1049,137 @@ class ReviewService:
                 )
                 for tc in rows
             ]
+
+    def accept_threat_risk(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        threat_id: uuid.UUID,
+        expires_on: dt.date,
+        reason: str,
+        actor_user_id: uuid.UUID,
+        actor_role: Role,
+    ) -> ThreatSummaryDTO:
+        """Accept risk on a threat with Security Lead authorization and expiry date (FR-R-5)."""
+        return self.patch_threat(
+            tenant_id=tenant_id,
+            threat_id=threat_id,
+            actor_user_id=actor_user_id,
+            actor_role=actor_role,
+            state=ThreatState.RISK_ACCEPTED,
+            reason=reason,
+            expires_on=expires_on,
+        )
+
+    def sweep_expired_risk_acceptances(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        project_id: uuid.UUID | None = None,
+        as_of_date: dt.date | None = None,
+        actor_user_id: uuid.UUID | None = None,
+    ) -> ExpirySweepOutcomeDTO:
+        """Expire past-due risk acceptances, spawn review requirements, and notify (FR-R-5)."""
+        ref_date = as_of_date or dt.datetime.now(dt.UTC).date()
+        expired_ids: list[uuid.UUID] = []
+        tasks_created = 0
+        notifications_sent = 0
+
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            tid = require_tenant_id(session)
+            stmt = select(ThreatORM).where(ThreatORM.state == ThreatState.RISK_ACCEPTED)
+            if project_id is not None:
+                stmt = stmt.where(ThreatORM.project_id == project_id)
+            accepted_rows = list(session.scalars(stmt.with_for_update()).all())
+
+            for threat in accepted_rows:
+                meta = dict(threat.risk_override or {})
+                acc_meta = meta.get("risk_acceptance")
+                exp_date: dt.date | None = threat.due_date
+                if isinstance(acc_meta, dict) and acc_meta.get("expires_on"):
+                    try:
+                        exp_date = dt.date.fromisoformat(str(acc_meta["expires_on"]))
+                    except ValueError:
+                        pass
+                if exp_date is None or exp_date > ref_date:
+                    continue
+
+                prev_state = threat.state
+                threat.state = ThreatState.PROPOSED
+                if isinstance(acc_meta, dict):
+                    updated_acc = dict(acc_meta)
+                    updated_acc["expired"] = True
+                    updated_acc["expired_on"] = ref_date.isoformat()
+                    meta["risk_acceptance"] = updated_acc
+                    threat.risk_override = meta
+
+                owner_id = threat.assignee
+                task_title = f"Review expired risk acceptance: {threat.title}"[:240]
+                req = RequirementORM(
+                    id=uuid7(),
+                    tenant_id=tid,
+                    project_id=threat.project_id,
+                    threat_id=threat.id,
+                    title=task_title,
+                    body=(
+                        f"Risk acceptance expired on {exp_date.isoformat()}. "
+                        f"Re-evaluate threat {threat.threat_key}."
+                    ),
+                    standard_ref="TMP-RISK-EXPIRY",
+                    status="open",
+                    owner=owner_id,
+                    due_date=ref_date + dt.timedelta(days=7),
+                )
+                session.add(req)
+                tasks_created += 1
+
+                emit_notification_in_session(
+                    session,
+                    event_type="risk_acceptance.expiring",
+                    title=f"Risk acceptance expired: {threat.title}",
+                    body=(
+                        f"Risk acceptance for {threat.threat_key} expired on "
+                        f"{exp_date.isoformat()}."
+                    ),
+                    project_id=threat.project_id,
+                    user_id=owner_id,
+                    target_kind="threat",
+                    target_id=threat.id,
+                    payload={
+                        "threat_id": str(threat.id),
+                        "version_id": str(threat.version_id),
+                        "owner": str(owner_id) if owner_id else None,
+                        "expires_on": exp_date.isoformat(),
+                        "previous_state": prev_state.value,
+                        "state": ThreatState.PROPOSED.value,
+                        "summary": threat.title,
+                    },
+                    dispatcher=self._dispatcher,
+                )
+                notifications_sent += 1
+
+                session.add(
+                    AuditLogORM(
+                        tenant_id=tid,
+                        actor=actor_user_id,
+                        action="threat.risk_acceptance_expired",
+                        target_kind="threat",
+                        target_id=threat.id,
+                        summary={
+                            "expires_on": exp_date.isoformat(),
+                            "requirement_id": str(req.id),
+                            "owner": str(owner_id) if owner_id else None,
+                        },
+                    )
+                )
+                expired_ids.append(threat.id)
+
+            session.commit()
+
+        return ExpirySweepOutcomeDTO(
+            as_of_date=ref_date,
+            expired_count=len(expired_ids),
+            review_tasks_created=tasks_created,
+            notifications_sent=notifications_sent,
+            threat_ids=expired_ids,
+        )

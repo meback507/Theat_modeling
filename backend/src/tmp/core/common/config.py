@@ -34,6 +34,8 @@ class LLMSettings(BaseModel):
     log_mode: str = "metadata_only"
     llm_confidence_cap: float = 0.8
     vision_confidence_cap: float = 0.5
+    rules_only: bool = False
+    stability_sample_size: int = 0
     providers: list[dict[str, Any]] = Field(default_factory=list)
     job_classes: dict[str, LLMJobClassConfig] = Field(default_factory=dict)
 

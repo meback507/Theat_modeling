@@ -52,6 +52,7 @@ class VerificationDecision:
     cost_usd: float = 0.0
     llm_called: bool = False
     llm_failed: bool = False
+    llm_verdict: str | None = None
 
 
 def propagate_min_confidence(
@@ -223,6 +224,7 @@ def verify_threat_record(
                 tokens_out=outcome.tokens_out,
                 cost_usd=outcome.cost_usd,
                 llm_called=True,
+                llm_verdict=overall,
             )
 
         if overall == "contradicted":
@@ -246,6 +248,7 @@ def verify_threat_record(
                 tokens_out=outcome.tokens_out,
                 cost_usd=outcome.cost_usd,
                 llm_called=True,
+                llm_verdict=overall,
             )
 
         if overall == "plausible" and not has_unknown_fact:
@@ -261,6 +264,7 @@ def verify_threat_record(
                 tokens_out=outcome.tokens_out,
                 cost_usd=outcome.cost_usd,
                 llm_called=True,
+                llm_verdict=overall,
             )
 
         return VerificationDecision(
@@ -275,6 +279,7 @@ def verify_threat_record(
             tokens_out=outcome.tokens_out,
             cost_usd=outcome.cost_usd,
             llm_called=True,
+            llm_verdict=overall,
         )
 
     # Deterministic fallback without LLM verifier: valid evidence keeps PLAUSIBLE unless unknown
@@ -291,4 +296,62 @@ def verify_threat_record(
         sanitized_title=clean_title,
         sanitized_scenario=clean_scenario,
         sanitized_rationale=clean_risk_rat,
+    )
+
+
+def sample_threat_stability(
+    *,
+    threat_key: str,
+    title: str,
+    scenario: str,
+    evidence: Sequence[EvidenceORM | EvidenceInput],
+    required_conditions: Sequence[str],
+    source_index: EvidenceSourceIndex,
+    gateway: LLMGateway,
+    run_id: uuid.UUID | None,
+    session: Session | None,
+    sample_seed: int = 42,
+    sample_temperature: float = 0.35,
+) -> tuple[str | None, int, int, float]:
+    """Re-run P-VERIFY-THREAT with an alternate seed/temperature for stability sampling (FR-V-5)."""
+    ev_check = check_threat_evidence(evidence=evidence, source_index=source_index)
+    if not ev_check.valid:
+        return None, 0, 0, 0.0
+    threat_summary = json.dumps(
+        {
+            "threat_key": threat_key,
+            "title": sanitize_free_text(title, fallback=f"Threat {threat_key}", max_length=300),
+            "scenario": sanitize_free_text(scenario, fallback="Threat scenario redacted.")[:600],
+        },
+        sort_keys=True,
+    )
+    conditions = list(required_conditions) or [
+        "Vulnerable component/behavior exists as described in cited evidence."
+    ]
+    try:
+        outcome = gateway.invoke(
+            GatewayRequest(
+                prompt_id="P-VERIFY-THREAT",
+                prompt_version="v1",
+                variables={
+                    "threat": threat_summary,
+                    "conditions": json.dumps(conditions),
+                },
+                data_blocks=list(ev_check.resolved_excerpts),
+                run_id=run_id,
+                stage="verifying",
+                seed=sample_seed,
+                temperature_override=sample_temperature,
+            ),
+            session=session,
+        )
+    except ServiceUnavailableError:
+        return None, 0, 0, 0.0
+    if outcome.status == "unknown":
+        return "needs_info", outcome.tokens_in, outcome.tokens_out, outcome.cost_usd
+    return (
+        str(outcome.data.get("overall", "needs_info")).lower(),
+        outcome.tokens_in,
+        outcome.tokens_out,
+        outcome.cost_usd,
     )
