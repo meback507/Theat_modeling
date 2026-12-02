@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 30 — Vulnerability Context VEX, Prioritized & Feedback Exports + DB Privilege Isolation (`FR-X-12`..`FR-X-14`)
+
+- **VEX, Prioritized List & Report Exporters (`tmp.vuln.exports`, `api/routers/vuln.py`, `api/schemas/vuln.py`):**
+  - Added schema-validated **OpenVEX v0.2.0** (`vex_openvex`) and **CycloneDX 1.5 JSON VEX** (`vex_cyclonedx`) exporters emitting `not_affected` judgments (with canonical reachability / inline-mitigation justifications) for verified downgraded/unreachable dependency findings (`FR-X-12`).
+  - Added prioritized **CSV** (formula-injection safe), **JSON**, **SARIF 2.1.0** (enriched with `properties.tmp` tier, original severity, mapped node, linked threat, EPSS/KEV, verified controls, and re-review flags), Markdown **management report** (`report`), and JSON **model feedback report** (`feedback` listing confirmed exploits and modeled threats lacking scanner coverage), served via `POST /api/v1/vuln/exports` (`FR-X-13`, `08-API-SPEC.md` §9).
+- **Database & Module Write-Isolation Enforcement (`alembic/versions_vuln/0002_vuln_isolated_role.py`, `tmp.vuln.service`, `core/common/db.py`):**
+  - Added reversible `0002_vuln_isolated_role.py` (`0002_vuln_role`) creating PostgreSQL role `tmp_vuln_runtime` granted `SELECT` ONLY on canonical core/model tables and write access strictly on `vuln_*` tables; switched `VulnService` (`_tenant_session`) to execute under `tmp_vuln_runtime` (`DEC-0048`).
+  - Verified AST zero-import boundary (`FR-X-14`) across all core/model/pipeline modules (`13/13` `import-linter` contracts) and real PostgreSQL `InsufficientPrivilege` rejection using a read-only-to-model DB role (`test_FR_X_12_to_14_*`, `93%` `exports.py` coverage).
+
 ### Step 29 — Vulnerability Context Assessment Engine, Exploit Intel & Downgrade Guard (`FR-X-5`, `FR-X-7`..`FR-X-11`)
 
 - **Exploit Intelligence Ingestion & Per-Attack-Class Control Effectiveness (`tmp.vuln.intel`, `tmp.vuln.guard`, `api/routers/vuln.py`):**

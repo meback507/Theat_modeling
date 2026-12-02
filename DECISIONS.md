@@ -429,6 +429,16 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Preserves 100% compatibility with `03-DATA-MODEL.md`, keeps immutable decision audit history, makes silent or cross-attack-class high/critical downgrades impossible without Security Lead sign-off and expiry, and guarantees LLM output cannot alter tiers (`FR-X-7`).
 
+## DEC-0048: Step 30 Direct File Exports, Embedded VEX Schema Validation & Least-Privilege `tmp_vuln_runtime` Database Role
+- **Step:** Step 30 (VEX/feedback exports and DB write-isolation verification — `FR-X-12`..`FR-X-14`)
+- **Problem:** `08-API-SPEC.md` §9 specifies `POST /api/v1/vuln/exports` (`csv | json | sarif | vex_openvex | vex_cyclonedx | report | feedback`) without a dedicated `vuln_exports` table in `03-DATA-MODEL.md`, while `import-linter` contract #10 forbids `tmp.vuln` from importing `tmp.outputs`, and `11-BUILD-PLAN.md` Step 30 requires validating VEX documents against their schema plus verifying `FR-X-14` write isolation against canonical model tables using PostgreSQL privileges.
+- **Options:**
+  1. Store export rows in core `exports` (violating `FR-X-14` zero-write isolation to non-`vuln_*` tables), import `tmp.outputs` into `tmp.vuln`, and rely only on `tmp_runtime` DB privileges for both core models and `vuln_*`.
+  2. Implement self-contained redacted & CSV-formula-safe exporters (`tmp.vuln.exports`) with built-in JSON Schema validators for OpenVEX v0.2.0 (`OPENVEX_SCHEMA`) and CycloneDX 1.5 JSON VEX (`CYCLONEDX_VEX_SCHEMA`), serving rendered bytes directly as downloadable attachments (`Content-Disposition: attachment`, SHA-256 + `ArtifactStore` persistence) without touching `03-DATA-MODEL.md` tables; AND add reversible migration `0002_vuln_isolated_role.py` (`0002_vuln_role`) creating PostgreSQL role `tmp_vuln_runtime` granted `SELECT` ONLY on canonical tables and `SELECT/INSERT/UPDATE/DELETE` strictly on `vuln_*` tables (`VulnService` defaults `rls_role="tmp_vuln_runtime"` via `_tenant_session`).
+- **Choice:** Option 2.
+- **Reason:** Enforces `FR-X-14` at the PostgreSQL kernel level in runtime operations and tests (`InsufficientPrivilege` on any canonical write), guarantees zero coupling between `tmp.vuln` and `tmp.outputs` (`13/13` `import-linter` contracts kept), validates every generated VEX document against OpenVEX/CycloneDX schemas offline with no network access, and aligns with `08-API-SPEC.md` §9 and `01-SRS.md` FR-X-12/13.
+
+
 
 
 

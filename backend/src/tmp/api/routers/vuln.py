@@ -8,7 +8,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from tmp.api.deps.audit import audited, set_audit_context
@@ -22,6 +22,7 @@ from tmp.api.schemas.vuln import (
     VulnDecisionCreateRequest,
     VulnDecisionResponse,
     VulnDecisionSignOffRequest,
+    VulnExportRequest,
     VulnGroupDetailResponse,
     VulnGroupListResponse,
     VulnGroupMappingRequest,
@@ -604,3 +605,35 @@ def sign_off_vuln_decision(
         summary={"approve": body.approve, "action": dto.action},
     )
     return VulnDecisionResponse.model_validate(dto.model_dump())
+
+
+@router.post("/exports")
+@audited(action="vuln.export.created", target_kind="vuln_export")
+def export_vuln_findings(
+    request: Request,
+    body: VulnExportRequest,
+    principal: AutomationPrincipal,
+    runtime: RuntimeDep,
+) -> Response:
+    """Export prioritized findings, VEX (OpenVEX/CycloneDX), or reports (`FR-X-12`, `FR-X-13`)."""
+    res = runtime.vuln_service.export_findings(
+        tenant_id=principal.tenant_id,
+        fmt=body.format,
+        snapshot_id=body.snapshot_id,
+    )
+    set_audit_context(
+        request,
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        target_id=res.snapshot_id,
+        summary={"format": res.format, "sha256": res.sha256},
+    )
+    return Response(
+        content=res.content,
+        media_type=res.media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{res.filename}"',
+            "X-Artifact-URI": res.storage_uri,
+            "X-Content-SHA256": res.sha256,
+        },
+    )

@@ -176,6 +176,18 @@ class VulnIntelUploadDTO(BaseModel):
     source_date: dt.date
 
 
+class VulnExportFileDTO(BaseModel):
+    """Downloadable Vulnerability Context export envelope stored and served by API (FR-X-12/13)."""
+
+    format: str
+    snapshot_id: uuid.UUID
+    filename: str
+    media_type: str
+    sha256: str
+    storage_uri: str
+    content: bytes
+
+
 class VulnGroupSummaryDTO(BaseModel):
     """Root-cause group summary returned in `GET /api/v1/vuln/findings` (FR-X-3, S13b)."""
 

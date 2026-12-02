@@ -96,6 +96,21 @@ class VulnDecisionSignOffRequest(BaseModel):
     note: str = ""
 
 
+class VulnExportRequest(BaseModel):
+    """Downloadable export request payload (`POST /api/v1/vuln/exports`, `08-API-SPEC.md` §9)."""
+
+    format: Literal[
+        "csv",
+        "json",
+        "sarif",
+        "vex_openvex",
+        "vex_cyclonedx",
+        "report",
+        "feedback",
+    ]
+    snapshot_id: uuid.UUID | None = None
+
+
 VulnImportResponse = VulnImportDTO
 VulnImportBatchResponse = VulnImportBatchResultDTO
 VulnImportListResponse = VulnImportListPageDTO
@@ -123,6 +138,7 @@ __all__ = [
     "VulnDecisionCreateRequest",
     "VulnDecisionResponse",
     "VulnDecisionSignOffRequest",
+    "VulnExportRequest",
     "VulnFindingResponse",
     "VulnGroupDetailResponse",
     "VulnGroupListResponse",

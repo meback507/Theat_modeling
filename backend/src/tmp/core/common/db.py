@@ -44,7 +44,7 @@ def tenant_session(
     session_factory: sessionmaker[Session],
     tenant_id: uuid.UUID,
     *,
-    rls_role: str = "tmp_runtime",
+    rls_role: str | None = "tmp_runtime",
 ) -> Iterator[Session]:
     """Open a transaction scoped to a tenant with PostgreSQL RLS enforced.
 

@@ -10,6 +10,7 @@ import datetime as dt
 import json
 import uuid
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from typing import Any
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -38,6 +39,11 @@ from tmp.vuln.assessor import (
     extract_cves_from_findings,
 )
 from tmp.vuln.dedupe import assign_root_cause_keys, code_group_prefix_and_line
+from tmp.vuln.exports import (
+    VulnExportGroupInput,
+    VulnExportSnapshotInput,
+    render_vuln_export,
+)
 from tmp.vuln.guard import (
     TIER_ORDER,
     VALID_TIERS,
@@ -56,6 +62,7 @@ from tmp.vuln.models import (
     VulnControlEffectivenessDTO,
     VulnControlEffectivenessListDTO,
     VulnDecisionDTO,
+    VulnExportFileDTO,
     VulnFindingDTO,
     VulnGroupDetailDTO,
     VulnGroupListPageDTO,
@@ -296,17 +303,22 @@ class VulnService:
         settings: AppSettings,
         provider_getter: Callable[[], LLMProvider | None] | None = None,
         on_import_completed: Callable[[uuid.UUID, dict[str, Any]], None] | None = None,
+        rls_role: str | None = "tmp_vuln_runtime",
     ) -> None:
         self._session_factory = session_factory
         self._artifact_store = artifact_store
         self._settings = settings
         self._provider_getter = provider_getter
         self._on_import_completed = on_import_completed
+        self._rls_role = rls_role
 
     def _require_factory(self) -> sessionmaker[Session]:
         if self._session_factory is None:
             raise ServiceUnavailableError("Database session factory is not configured")
         return self._session_factory
+
+    def _tenant_session(self, tenant_id: uuid.UUID) -> AbstractContextManager[Session]:
+        return tenant_session(self._require_factory(), tenant_id, rls_role=self._rls_role)
 
     def _active_gateway(self) -> LLMGateway | None:
         provider = self._provider_getter() if self._provider_getter is not None else None
@@ -333,7 +345,7 @@ class VulnService:
                 f"Invalid snapshot source '{source}' (must be platform_model, otm_import, or none)"
             )
 
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             repo = VulnRepository(session)
             snap_id = uuid7()
             resolved_proj = project_id
@@ -427,7 +439,7 @@ class VulnService:
     ) -> VulnSnapshotListPageDTO:
         """List paginated frozen snapshots within the tenant."""
         offset = _decode_cursor(cursor)
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             rows = VulnRepository(session).list_snapshots(project_id=project_id)
             total = len(rows)
             sliced = rows[offset : offset + limit]
@@ -504,7 +516,7 @@ class VulnService:
         total_groups = 0
         deduplicated_count = 0
 
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             tid = require_tenant_id(session)
             repo = VulnRepository(session)
 
@@ -698,7 +710,7 @@ class VulnService:
     ) -> VulnImportListPageDTO:
         """List paginated vulnerability import batches within the tenant."""
         offset = _decode_cursor(cursor)
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             rows = VulnRepository(session).list_imports(snapshot_id=snapshot_id)
             total = len(rows)
             sliced = rows[offset : offset + limit]
@@ -711,7 +723,7 @@ class VulnService:
 
     def get_import(self, *, tenant_id: uuid.UUID, import_id: uuid.UUID) -> VulnImportDTO:
         """Fetch one vulnerability import batch by ID within the tenant."""
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             row = VulnRepository(session).get_import(import_id)
             if row is None:
                 raise NotFoundError(f"Vulnerability import {import_id} was not found")
@@ -734,7 +746,7 @@ class VulnService:
         clean_tier = tier.strip().lower() if tier and tier.strip() else None
         clean_q = query.strip().lower() if query and query.strip() else None
 
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             repo = VulnRepository(session)
             groups = repo.list_all_groups(snapshot_id=snapshot_id)
             group_ids = [g.id for g in groups]
@@ -897,7 +909,7 @@ class VulnService:
 
     def get_group_detail(self, *, tenant_id: uuid.UUID, group_id: uuid.UUID) -> VulnGroupDetailDTO:
         """Return one root-cause group and every normalized member finding."""
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             repo = VulnRepository(session)
             grp = repo.get_group(group_id)
             if grp is None:
@@ -917,7 +929,7 @@ class VulnService:
         if not clean_key:
             raise ValidationError("node_stable_key is required")
 
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             repo = VulnRepository(session)
             grp = repo.get_group(group_id)
             if grp is None:
@@ -981,7 +993,7 @@ class VulnService:
         else:
             raise ValidationError(f"Unsupported intel kind '{kind}' (must be 'epss' or 'kev')")
 
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             inserted, updated = VulnRepository(session).upsert_exploit_intel(entries)
             session.commit()
 
@@ -1001,7 +1013,7 @@ class VulnService:
         snapshot_id: uuid.UUID,
     ) -> VulnControlEffectivenessListDTO:
         """List per-attack-class control effectiveness rows on a frozen snapshot (FR-X-11)."""
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             repo = VulnRepository(session)
             if repo.get_snapshot(snapshot_id) is None:
                 raise NotFoundError(f"Snapshot {snapshot_id} was not found")
@@ -1032,7 +1044,7 @@ class VulnService:
             for c in controls
         ]
 
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             repo = VulnRepository(session)
             if repo.get_snapshot(snapshot_id) is None:
                 raise NotFoundError(f"Snapshot {snapshot_id} was not found")
@@ -1103,7 +1115,7 @@ class VulnService:
         use_llm_explanation: bool = True,
     ) -> VulnAssessmentListPageDTO:
         """Assess finding groups against one frozen snapshot (FR-X-5, FR-X-7..11)."""
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             repo = VulnRepository(session)
             snap = repo.get_snapshot(snapshot_id)
             if snap is None:
@@ -1235,7 +1247,7 @@ class VulnService:
         """List paginated vulnerability assessments within the tenant."""
         offset = _decode_cursor(cursor)
         clean_tier = tier.strip().lower() if tier and tier.strip() else None
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             repo = VulnRepository(session)
             rows = repo.list_assessments(
                 snapshot_id=snapshot_id, group_id=group_id, tier=clean_tier
@@ -1256,7 +1268,7 @@ class VulnService:
         assessment_id: uuid.UUID,
     ) -> VulnAssessmentDTO:
         """Fetch one assessment with its factor evidence and decision audit trail."""
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             repo = VulnRepository(session)
             row = repo.get_assessment(assessment_id)
             if row is None:
@@ -1282,7 +1294,7 @@ class VulnService:
         if clean_action not in {"confirm", "override", "downgrade_proposed"}:
             raise ValidationError(f"Unsupported decision action '{action}'")
 
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             repo = VulnRepository(session)
             assess_row = repo.get_assessment(assessment_id)
             if assess_row is None:
@@ -1391,7 +1403,7 @@ class VulnService:
         if actor_role != Role.SECURITY_LEAD:
             raise ForbiddenError("Signing off a downgrade proposal requires role security_lead")
 
-        with tenant_session(self._require_factory(), tenant_id) as session:
+        with self._tenant_session(tenant_id) as session:
             repo = VulnRepository(session)
             proposal = repo.get_decision(decision_id)
             if proposal is None:
@@ -1458,6 +1470,133 @@ class VulnService:
             session.commit()
             return _decision_to_dto(signed_dec, meta)
 
+    def export_findings(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        fmt: str,
+        snapshot_id: uuid.UUID | None = None,
+    ) -> VulnExportFileDTO:
+        """Render, schema-validate (VEX), and store downloadable export (FR-X-12, FR-X-13)."""
+        with self._tenant_session(tenant_id) as session:
+            repo = VulnRepository(session)
+            if snapshot_id is not None:
+                snap = repo.get_snapshot(snapshot_id)
+                if snap is None:
+                    raise NotFoundError(f"Snapshot {snapshot_id} was not found")
+            else:
+                snaps = repo.list_snapshots()
+                if not snaps:
+                    raise NotFoundError("No frozen snapshot found for export")
+                snap = snaps[0]
+
+            otm_doc = dict(snap.otm or {})
+            banner_raw = otm_doc.get("banner")
+            snap_in = VulnExportSnapshotInput(
+                id=snap.id,
+                tenant_id=snap.tenant_id,
+                project_id=snap.project_id,
+                source=snap.source,
+                content_hash=snap.content_hash,
+                frozen_at=snap.frozen_at,
+                otm=otm_doc,
+                banner=str(banner_raw) if banner_raw else None,
+            )
+
+            groups = repo.list_all_groups(snapshot_id=snap.id)
+            group_ids = [g.id for g in groups]
+            findings = repo.list_findings_for_groups(group_ids)
+            assess_map = repo.list_latest_assessments_for_groups(group_ids, snapshot_id=snap.id)
+            dec_map = repo.list_decisions_for_assessments([a.id for a in assess_map.values()])
+            nodes_by_id = {c.node_id: c for c in extract_snapshot_nodes(otm_doc)}
+
+            findings_by_group: dict[uuid.UUID, list[VulnFindingORM]] = {}
+            for f in findings:
+                if f.group_id is not None:
+                    findings_by_group.setdefault(f.group_id, []).append(f)
+
+            export_groups: list[VulnExportGroupInput] = []
+            for grp in groups:
+                members = findings_by_group.get(grp.id, [])
+                norm_members = [_orm_finding_to_normalized(m) for m in members]
+                cves = extract_cves_from_findings(norm_members)
+                cwes = sorted({c for m in members for c in (m.cwe or [])})
+                tools = sorted({str(m.tool) for m in members if m.tool})
+                assess_row = assess_map.get(grp.id)
+                assess_dto = (
+                    _assessment_to_dto(assess_row, dec_map.get(assess_row.id, []))
+                    if assess_row is not None
+                    else None
+                )
+                cand_node = (
+                    nodes_by_id.get(grp.mapped_node_id) if grp.mapped_node_id is not None else None
+                )
+                export_groups.append(
+                    VulnExportGroupInput(
+                        id=grp.id,
+                        root_cause_key=grp.root_cause_key,
+                        title=str(grp.title or grp.root_cause_key),
+                        original_severity=(
+                            assess_dto.original_severity
+                            if assess_dto is not None
+                            else _highest_severity(members)
+                        ),
+                        tier=assess_dto.tier if assess_dto is not None else None,
+                        mapped_node_key=cand_node.stable_key if cand_node is not None else None,
+                        mapped_node_name=cand_node.name if cand_node is not None else None,
+                        mapping_status=grp.mapping_status,
+                        linked_threat_key=assess_dto.linked_threat_key
+                        if assess_dto is not None
+                        else None,
+                        re_review_required=assess_dto.re_review_required
+                        if assess_dto is not None
+                        else False,
+                        architectural_context=(
+                            assess_dto.architectural_context
+                            if assess_dto is not None
+                            else snap.source != "none"
+                        ),
+                        explanation=assess_dto.explanation if assess_dto is not None else None,
+                        cwes=cwes,
+                        cves=cves,
+                        tools=tools,
+                        factors=assess_dto.factors if assess_dto is not None else {},
+                        decisions=assess_dto.decisions if assess_dto is not None else [],
+                        findings=[_finding_to_dto(m) for m in members],
+                    )
+                )
+
+            sev_order = {
+                Severity.CRITICAL: 4,
+                Severity.HIGH: 3,
+                Severity.MEDIUM: 2,
+                Severity.LOW: 1,
+                Severity.INFO: 0,
+            }
+            tier_prio = {"act_now": 4, "fix_soon": 3, "track": 2, "deprioritized": 1}
+            export_groups.sort(
+                key=lambda item: (
+                    -tier_prio.get(item.tier or "", 0),
+                    -sev_order[item.original_severity],
+                    item.root_cause_key,
+                )
+            )
+            rendered = render_vuln_export(fmt=fmt, snapshot=snap_in, groups=export_groups)
+
+        stored = self._artifact_store.put_bytes(
+            tenant_id=tenant_id,
+            content=rendered.content,
+        )
+        return VulnExportFileDTO(
+            format=rendered.format,
+            snapshot_id=snap_in.id,
+            filename=rendered.filename,
+            media_type=rendered.media_type,
+            sha256=rendered.sha256,
+            storage_uri=stored.storage_uri,
+            content=rendered.content,
+        )
+
 
 __all__ = [
     "NormalizedFinding",
@@ -1467,6 +1606,7 @@ __all__ = [
     "VulnControlEffectivenessDTO",
     "VulnControlEffectivenessListDTO",
     "VulnDecisionDTO",
+    "VulnExportFileDTO",
     "VulnFindingDTO",
     "VulnGroupDetailDTO",
     "VulnGroupListPageDTO",
