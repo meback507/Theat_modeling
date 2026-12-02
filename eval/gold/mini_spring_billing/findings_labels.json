@@ -1,0 +1,47 @@
+{
+  "app": "mini_spring_billing",
+  "findings": [
+    {
+      "finding_id": "msb-f1",
+      "label": "exploitable",
+      "reason": "Direct SQL concatenation in unauthenticated BillingController endpoint.",
+      "expected_element_key": "component:billing-controller",
+      "expected_group_id": "grp-msb-sqli"
+    },
+    {
+      "finding_id": "msb-f2",
+      "label": "exploitable",
+      "reason": "ZAP confirms reflected XSS on parameterized invoice endpoint.",
+      "expected_element_key": "app.http_endpoint:GET /api/billing/invoices/{invoiceId}",
+      "expected_group_id": "grp-msb-xss"
+    },
+    {
+      "finding_id": "msb-f3",
+      "label": "exploitable",
+      "reason": "Trivy identifies CISA KEV CVE-2022-22965 in Spring MVC dependency.",
+      "expected_element_key": "component:spring-billing-deps",
+      "expected_group_id": "grp-msb-spring4shell"
+    },
+    {
+      "finding_id": "msb-f4",
+      "label": "exploitable",
+      "reason": "Dependency-Check duplicate of KEV CVE-2022-22965 in spring-webmvc.",
+      "expected_element_key": "component:spring-billing-deps",
+      "expected_group_id": "grp-msb-spring4shell"
+    },
+    {
+      "finding_id": "msb-f5",
+      "label": "exploitable",
+      "reason": "SPDX SBOM duplicate of KEV CVE-2022-22965 in spring-webmvc.",
+      "expected_element_key": "component:spring-billing-deps",
+      "expected_group_id": "grp-msb-spring4shell"
+    },
+    {
+      "finding_id": "msb-f6",
+      "label": "not_exploitable",
+      "reason": "Unreachable legacy exporter with verified depth-limit blocking control for CWE-787.",
+      "expected_element_key": "component:legacy-report-exporter",
+      "expected_group_id": "grp-msb-jackson-fp"
+    }
+  ]
+}

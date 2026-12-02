@@ -312,7 +312,7 @@ def compute_all_metrics(
     wrongly_downgraded: float | None = None
     vc_mapping_acc: float | None = None
     vc_dedupe_acc: float | None = None
-    if gold_findings is not None and gold_findings.findings:
+    if gold_findings is not None and gold_findings.findings and predicted.vc_triage:
         pred_map = {v.finding_id: v for v in predicted.vc_triage}
         downgraded_count = sum(
             1

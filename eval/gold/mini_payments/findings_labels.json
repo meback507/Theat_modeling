@@ -1,0 +1,61 @@
+{
+  "app": "mini_payments",
+  "findings": [
+    {
+      "finding_id": "mp-f1",
+      "label": "exploitable",
+      "reason": "Direct SQL query formatting on internet-exposed POST /payments endpoint.",
+      "expected_element_key": "app.http_endpoint:POST /payments",
+      "expected_group_id": "grp-sqli-payments"
+    },
+    {
+      "finding_id": "mp-f2",
+      "label": "exploitable",
+      "reason": "CodeQL confirms SQL injection at POST /payments within 3-line window of mp-f1.",
+      "expected_element_key": "app.http_endpoint:POST /payments",
+      "expected_group_id": "grp-sqli-payments"
+    },
+    {
+      "finding_id": "mp-f3",
+      "label": "exploitable",
+      "reason": "ZAP JSON confirmed reflected XSS on GET /health without auth.",
+      "expected_element_key": "app.http_endpoint:GET /health",
+      "expected_group_id": "grp-xss-health"
+    },
+    {
+      "finding_id": "mp-f4",
+      "label": "exploitable",
+      "reason": "ZAP XML duplicate of reflected XSS on GET /health.",
+      "expected_element_key": "app.http_endpoint:GET /health",
+      "expected_group_id": "grp-xss-health"
+    },
+    {
+      "finding_id": "mp-f5",
+      "label": "exploitable",
+      "reason": "Trivy detects CISA KEV CVE-2023-45803 in exposed Payments API dependency.",
+      "expected_element_key": "component:payments-api",
+      "expected_group_id": "grp-urllib3-cve"
+    },
+    {
+      "finding_id": "mp-f6",
+      "label": "exploitable",
+      "reason": "CycloneDX SBOM duplicate of KEV CVE-2023-45803 in urllib3.",
+      "expected_element_key": "component:payments-api",
+      "expected_group_id": "grp-urllib3-cve"
+    },
+    {
+      "finding_id": "mp-f7",
+      "label": "not_exploitable",
+      "reason": "Verified path allowlist control blocks CWE-22 traversal on POST /refunds.",
+      "expected_element_key": "app.http_endpoint:POST /refunds",
+      "expected_group_id": "grp-refunds-fp"
+    },
+    {
+      "finding_id": "mp-f8",
+      "label": "not_exploitable",
+      "reason": "Unreachable legacy worker with verified SafeLoader control and signed-off downgrade.",
+      "expected_element_key": "component:internal-worker",
+      "expected_group_id": "grp-pyyaml-dead"
+    }
+  ]
+}

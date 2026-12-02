@@ -1,0 +1,35 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "mini-spring-billing",
+  "Results": [
+    {
+      "Target": "pom.xml",
+      "Class": "lang-pkgs",
+      "Type": "pom",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2022-22965",
+          "PkgName": "org.springframework:spring-webmvc",
+          "InstalledVersion": "5.3.16",
+          "FixedVersion": "5.3.18",
+          "Severity": "CRITICAL",
+          "CweIDs": ["CWE-94"],
+          "Title": "Spring4Shell remote code execution via data binding",
+          "Description": "Unauthenticated RCE in Spring MVC data binding on JDK9+.",
+          "PkgIdentifier": {"PURL": "pkg:maven/org.springframework/spring-webmvc@5.3.16"}
+        },
+        {
+          "VulnerabilityID": "CVE-2020-36518",
+          "PkgName": "com.fasterxml.jackson.core:jackson-databind",
+          "InstalledVersion": "2.12.6",
+          "FixedVersion": "2.13.2.1",
+          "Severity": "MEDIUM",
+          "CweIDs": ["CWE-787"],
+          "Title": "jackson-databind stack exhaustion in deeply nested trees",
+          "Description": "Deeply nested JSON stack overflow in disabled legacy export component.",
+          "PkgIdentifier": {"PURL": "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.12.6"}
+        }
+      ]
+    }
+  ]
+}

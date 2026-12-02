@@ -1,0 +1,22 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "components": [
+    {
+      "bom-ref": "pkg:pypi/urllib3@1.26.5",
+      "type": "library",
+      "name": "urllib3",
+      "version": "1.26.5",
+      "purl": "pkg:pypi/urllib3@1.26.5"
+    }
+  ],
+  "vulnerabilities": [
+    {
+      "id": "CVE-2023-45803",
+      "cwes": [400],
+      "ratings": [{"severity": "high", "score": 7.5}],
+      "description": "urllib3 redirect body exposure.",
+      "affects": [{"ref": "pkg:pypi/urllib3@1.26.5"}]
+    }
+  ]
+}

@@ -38,6 +38,7 @@ def run_smoke() -> int:
 
     all_passed = True
     last_payload: dict[str, object] = {}
+    vc_benchmarks: dict[str, dict[str, float | None]] = {}
 
     for bench in DEFAULT_BENCHMARKS:
         result = run_evaluation(
@@ -56,9 +57,8 @@ def run_smoke() -> int:
             app_root=app_dir,
         )
 
-        beats_evidence = (
-            result.metrics["evidence_validity_rate"]
-            > baseline_metrics.values["evidence_validity_rate"]
+        beats_evidence = (result.metrics["evidence_validity_rate"] or 0.0) > (
+            baseline_metrics.values["evidence_validity_rate"] or 0.0
         )
         beats_stability = (result.metrics["stability"] or 0.0) > (
             baseline_metrics.values["stability"] or 0.0
@@ -69,6 +69,15 @@ def run_smoke() -> int:
         bench_ok = result.passed and beats_evidence and beats_stability and beats_precision
         if not bench_ok:
             all_passed = False
+
+        if result.metrics.get("vc_mapping_accuracy") is not None:
+            vc_benchmarks[bench] = {
+                "wrongly_downgraded_exploitable_findings": result.metrics.get(
+                    "wrongly_downgraded_exploitable_findings"
+                ),
+                "vc_mapping_accuracy": result.metrics.get("vc_mapping_accuracy"),
+                "vc_dedupe_accuracy": result.metrics.get("vc_dedupe_accuracy"),
+            }
 
         last_payload = {
             "status": "ok" if bench_ok else "failed",
@@ -83,6 +92,12 @@ def run_smoke() -> int:
             "beats_baseline": beats_evidence and beats_stability and beats_precision,
             "violations": [v.model_dump(mode="json") for v in result.violations],
         }
+
+    if vc_benchmarks:
+        last_payload["vc_benchmarks"] = vc_benchmarks
+    if not all_passed:
+        last_payload["status"] = "failed"
+        last_payload["passed"] = False
 
     print(json.dumps(last_payload))
     return 0 if all_passed else 1

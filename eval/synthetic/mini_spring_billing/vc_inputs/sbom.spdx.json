@@ -1,0 +1,30 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "mini-spring-billing-sbom",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Pkg-spring-webmvc",
+      "name": "spring-webmvc",
+      "versionInfo": "5.3.16",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:maven/org.springframework/spring-webmvc@5.3.16"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceType": "advisory",
+          "referenceLocator": "https://nvd.nist.gov/vuln/detail/CVE-2022-22965"
+        }
+      ],
+      "annotations": [
+        {
+          "annotationType": "REVIEW",
+          "comment": "CVE-2022-22965 CWE-94 critical remote code execution"
+        }
+      ]
+    }
+  ]
+}

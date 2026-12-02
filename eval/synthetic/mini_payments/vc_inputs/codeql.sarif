@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "CodeQL",
+          "rules": [
+            {
+              "id": "py/sql-injection",
+              "shortDescription": {"text": "SQL query built from user-controlled request payload"},
+              "properties": {"cwe": ["CWE-89"], "security-severity": "8.8"}
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "py/sql-injection",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {"text": "Tainted request parameter reaches SQL execution sink."},
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {"uri": "./app/main.py"},
+                "region": {"startLine": 44}
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

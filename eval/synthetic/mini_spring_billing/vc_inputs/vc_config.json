@@ -1,0 +1,156 @@
+{
+  "benchmark": "mini_spring_billing",
+  "otm": {
+    "otmVersion": "0.2.0",
+    "project": {"id": "mini-spring-billing", "name": "Mini Spring Billing"},
+    "trustZones": [
+      {"id": "tz_public", "name": "Public Edge"},
+      {"id": "tz_billing", "name": "Billing VPC"}
+    ],
+    "components": [
+      {
+        "id": "comp-billing-ctrl",
+        "name": "BillingController",
+        "type": "component",
+        "parent": {"trustZone": "tz_billing"},
+        "attributes": {
+          "tmp": {
+            "stable_key": "component:billing-controller",
+            "node_type": "component",
+            "layer": "design_code",
+            "file_paths": ["src/main/java/com/example/billing/billingcontroller.java"],
+            "urls": [],
+            "packages": [],
+            "resources": [],
+            "facts": [
+              {"key": "exposure", "value": "internet"},
+              {"key": "authn.required", "value": false},
+              {"key": "data.classification", "value": "restricted_pii"}
+            ]
+          }
+        }
+      },
+      {
+        "id": "ep-get-invoice",
+        "name": "GET /api/billing/invoices/{invoiceId}",
+        "type": "api",
+        "parent": {"trustZone": "tz_public"},
+        "attributes": {
+          "tmp": {
+            "stable_key": "app.http_endpoint:GET /api/billing/invoices/{invoiceId}",
+            "node_type": "app.http_endpoint",
+            "layer": "apis_integrations",
+            "file_paths": [],
+            "urls": ["GET /api/billing/invoices/{invoiceId}"],
+            "packages": [],
+            "resources": [],
+            "facts": [
+              {"key": "exposure", "value": "internet"},
+              {"key": "authn.required", "value": false}
+            ]
+          }
+        }
+      },
+      {
+        "id": "comp-spring-deps",
+        "name": "Spring Billing Dependencies",
+        "type": "component",
+        "parent": {"trustZone": "tz_billing"},
+        "attributes": {
+          "tmp": {
+            "stable_key": "component:spring-billing-deps",
+            "node_type": "component",
+            "layer": "design_code",
+            "file_paths": ["pom.xml"],
+            "urls": [],
+            "packages": ["spring-webmvc", "spring-boot-starter-web"],
+            "resources": [],
+            "facts": [
+              {"key": "exposure", "value": "internet"},
+              {"key": "authn.required", "value": false}
+            ]
+          }
+        }
+      },
+      {
+        "id": "comp-legacy-exporter",
+        "name": "Legacy Report Exporter",
+        "type": "component",
+        "parent": {"trustZone": "tz_billing"},
+        "attributes": {
+          "tmp": {
+            "stable_key": "component:legacy-report-exporter",
+            "node_type": "component",
+            "layer": "design_code",
+            "file_paths": ["src/main/java/com/example/billing/legacyreportexporter.java"],
+            "urls": [],
+            "packages": ["jackson-databind"],
+            "resources": [],
+            "facts": [
+              {"key": "reachability", "value": "unreachable"},
+              {"key": "exposure", "value": "isolated"},
+              {"key": "authn.required", "value": true}
+            ]
+          }
+        }
+      }
+    ],
+    "assets": [
+      {
+        "id": "asset-invoices",
+        "name": "Customer Invoices",
+        "type": "data_asset",
+        "attributes": {
+          "tmp": {
+            "stable_key": "data_asset:customer-invoices",
+            "node_type": "data_asset",
+            "layer": "data"
+          }
+        }
+      }
+    ],
+    "dataflows": [],
+    "threats": [
+      {
+        "id": "th-msb-sqli",
+        "name": "SQL Injection in Invoice Query",
+        "state": "proposed",
+        "attributes": {
+          "tmp": {
+            "threat_key": "component:billing-controller|CWE-89|network",
+            "weakness_class": "CWE-89",
+            "verification": "verified",
+            "confidence": 0.9,
+            "target_node_keys": ["component:billing-controller"]
+          }
+        }
+      }
+    ]
+  },
+  "epss_file": "epss.csv",
+  "kev_file": "kev.json",
+  "imports": [
+    {"file": "semgrep.sarif", "finding_ids": ["msb-f1"]},
+    {"file": "zap.json", "finding_ids": ["msb-f2"]},
+    {"file": "trivy.json", "finding_ids": ["msb-f3", "msb-f6"]},
+    {"file": "depcheck.json", "finding_ids": ["msb-f4"]},
+    {"file": "sbom.spdx.json", "finding_ids": ["msb-f5"]}
+  ],
+  "controls": [
+    {
+      "control_key": "ctrl-jackson-typing-disabled",
+      "attack_class": "CWE-787",
+      "effectiveness": "blocks",
+      "verified": true,
+      "evidence": {"fact_id": "fact-jackson-typing-disabled", "ref": "pom.xml#L18"}
+    },
+    {
+      "control_key": "ctrl-unverified-billing-waf",
+      "attack_class": "CWE-89",
+      "effectiveness": "blocks",
+      "verified": false,
+      "evidence": {"note": "Unverified WAF claim"}
+    }
+  ],
+  "signed_off_decisions": []
+}

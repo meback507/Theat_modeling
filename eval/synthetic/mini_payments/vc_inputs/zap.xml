@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<OWASPZAPReport version="2.14.0">
+  <site name="https://payments.example.com">
+    <alerts>
+      <alertitem>
+        <pluginid>40012</pluginid>
+        <alert>Cross Site Scripting (Reflected)</alert>
+        <riskcode>3</riskcode>
+        <cweid>79</cweid>
+        <desc>Reflected XSS on health endpoint</desc>
+        <instances>
+          <instance>
+            <uri>https://payments.example.com/health?msg=xss</uri>
+            <method>GET</method>
+            <param>msg</param>
+          </instance>
+        </instances>
+      </alertitem>
+    </alerts>
+  </site>
+</OWASPZAPReport>

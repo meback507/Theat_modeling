@@ -1,0 +1,26 @@
+{
+  "@version": "2.14.0",
+  "site": [
+    {
+      "@name": "https://billing.example.com",
+      "alerts": [
+        {
+          "pluginid": "40012",
+          "alert": "Cross Site Scripting (Reflected)",
+          "riskcode": "3",
+          "riskdesc": "High (Medium)",
+          "cweid": "79",
+          "desc": "<p>Reflected XSS in format parameter on invoice endpoint.</p>",
+          "instances": [
+            {
+              "uri": "https://billing.example.com/api/billing/invoices/42?format=html",
+              "method": "GET",
+              "param": "format",
+              "evidence": "<script>alert(1)</script>"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

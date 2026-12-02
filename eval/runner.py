@@ -420,6 +420,13 @@ def analyze_benchmark_static(app_dir: Path, benchmark: str) -> PredictedOutput:
                             )
                         )
 
+    vc_bench_dir = Path(__file__).resolve().parent / "synthetic" / benchmark
+    vc_triage = []
+    if (vc_bench_dir / "vc_inputs" / "vc_config.json").is_file():
+        from eval.vc_runner import evaluate_vc_benchmark
+
+        vc_triage = evaluate_vc_benchmark(vc_bench_dir, benchmark)
+
     threat_keys = [t.threat_key for t in threats]
     return PredictedOutput(
         app=benchmark,
@@ -437,6 +444,7 @@ def analyze_benchmark_static(app_dir: Path, benchmark: str) -> PredictedOutput:
             llm_calls_total=0,
         ),
         supplied_evidence_ids=supplied_ids,
+        vc_triage=vc_triage,
     )
 
 

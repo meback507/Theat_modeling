@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **39 / 40 itemized steps + Phase 1 & Phase 2 Exit complete** (Phase 0, Phase 1, and Phase 2 100% done; Phase 2b **Steps 27–30 (B) & Step F8 (F)** done, **Step 31 (B)** & Phase 2b Exit remain; Phases 3–5 remain outlines).
+- **Completion:** **40 / 40 itemized steps + Phase 1, Phase 2 & Phase 2b Exit complete** (Phase 0, Phase 1, Phase 2, and Phase 2b 100% done; Phases 3–5 ready for outline expansion and sequential execution).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** **Step F8 (F) Complete** (`S13a`–`S13c`: Vulnerability Context snapshots/imports workspace, tier vs original severity inbox, `no-architectural-context` & `stale-snapshot` banners, verified-control downgrade proposal & Security Lead sign-off dialogs, and VEX/SARIF/report exports).
+- **Latest Verified Baseline:** **Step 31 (B) & Phase 2b Exit Complete** (labeled Vulnerability Context benchmark suites achieving `wrongly_downgraded_exploitable_findings: 0.0`, `vc_mapping_accuracy: 1.0`, `vc_dedupe_accuracy: 1.0` + `docs/security/self-threat-model-phase2b.md`).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Complete | **Steps 21–26 (B), F7 (F) & Phase 2 Exit verified** |
-| Phase 2b — Vulnerability Context | Step 27..31, F8 | In progress | **Steps 27–30 (B) & F8 (F) done**; next: **Step 31 (B)** (labeled VC eval — 0 wrongly downgraded) |
-| Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
+| Phase 2b — Vulnerability Context | Step 27..31, F8 | Complete | **Steps 27–31 (B), F8 (F) & Phase 2b Exit verified** (`0.0` wrongly downgraded, `1.0` mapping/dedupe accuracy) |
+| Phase 3 — Cloud Pack & Extras | P3 outline | Next | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step F8 (F) Complete** — advancing directly to **Step 31 (B): Vulnerability Context labeled evaluation (`FR-H-4`, 0 wrongly downgraded)**.
+**Current Step:** **Phase 2b Exit Complete** — ready to expand and start **Phase 3 (Cloud Pack & Extras)**.
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -27,16 +27,14 @@
 
 | Milestone | Remaining Scope | Solo Engineer (Hrs) | AI-Assisted + Review (Hrs) |
 |---|---|---:|---:|
-| **Phase 1 & Phase 2** | **0 steps remaining (Phase 2 Exit complete)** | 0 | 0 |
-| **Phase 2b (Vulnerability Context)** | Step `31` + Phase 2b Exit (`Steps 27–30, F8 done`) | 16 – 24 | 3 – 5 |
-| **Phases 2–2b Subtotal (Detailed)** | **1 itemized step (`31`)** | **16 – 24** | **3 – 5** |
+| **Phase 0 – Phase 2b (Detailed)** | **0 steps remaining (40/40 + all Exit gates complete)** | 0 | 0 |
 | **Phases 3–5 (Outlines)** | Cloud/AI/Adapters, IT Estate, Hardening + pentest | 240 – 370 | 50 – 79 |
-| **Grand Total (All Phases 2b–5)** | **Remaining platform roadmap** | **256 – 394** | **53 – 84** |
+| **Grand Total (Remaining Phases 3–5)** | **Remaining expansion & hardening roadmap** | **240 – 370** | **50 – 79** |
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
-2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has Phase 2 Exit and **Steps 27–30 (B) & F8 (F)** complete (`39 / 40` itemized steps).
-3. Start **Step 31 (B): Vulnerability Context evaluation (`FR-H-4`)**: build labeled exploitable/not-exploitable Vulnerability Context benchmark datasets + gold labels, integrate `eval/runner.py` metrics (`wrongly_downgraded_exploitable_findings == 0`, `vc_mapping_accuracy`, `vc_dedupe_accuracy`), and enforce Phase 2b Exit gate.
+2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–31, F1–F8, and Phase 1 / Phase 2 / Phase 2b Exit gates complete** (`40 / 40` itemized steps).
+3. Expand **Phase 3 (Cloud pack & extras)** outlines from `docs/spec/11-BUILD-PLAN.md` (`FR-D-4`, `FR-D-5`, `FR-T-9`, `FR-T-11`, `FR-T-12`, `FR-C-14`, `FR-O-7`, `FR-X-15`, `FR-K-5`) and start its first step via TDD.
 
 ---
 
@@ -105,7 +103,8 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 29 (B):** Assessment engine and downgrade guard (`FR-X-5`, `FR-X-8`..`FR-X-11`)
 - [x] **Step 30 (B):** VEX/feedback exports and DB write-isolation verification (`FR-X-12`..`FR-X-14`)
 - [x] **Step F8 (F):** Vulnerability Context screens & sign-off flows (`S13a`..`S13c`)
-- [ ] **Step 31 (B):** Vulnerability Context labeled evaluation — **0 wrongly downgraded** (`FR-H-4`)
+- [x] **Step 31 (B):** Vulnerability Context labeled evaluation — **0 wrongly downgraded** (`FR-H-4`)
+- [x] **Phase 2b Exit:** VC evaluation metrics (`wrongly_downgraded == 0`, `mapping >= 0.85`, `dedupe >= 0.90`) & `self-threat-model-phase2b.md`
 
 ### Phases 3–5: Expansion & Hardening
 - [ ] **Phase 3:** Cloud pack & extras (`FR-D-4`, `FR-D-5`, `FR-T-9`, `FR-T-11`, `FR-T-12`, `FR-C-14`, `FR-O-7`, `FR-X-15`, `FR-K-5`)
@@ -115,6 +114,11 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 31 (B) & Phase 2b Exit — Vulnerability Context labeled evaluation (`2026-12-02`)
+- Added labeled multi-tool Vulnerability Context benchmark suites (`eval/synthetic/{mini_payments,mini_spring_billing}/vc_inputs/`, `eval/gold/*/findings_labels.json`) pairing Semgrep, CodeQL, OWASP ZAP (JSON/XML), Trivy, OWASP Dependency-Check, CycloneDX, SPDX, EPSS, and KEV inputs with frozen OTM snapshots, verified vs. unverified controls, and signed-off downgrade proposals (`DEC-0049`).
+- Implemented `eval/vc_runner.py` exercising the real `tmp.vuln` pipeline (`parse_otm_snapshot`, `parse_findings_file`, `assign_root_cause_keys`, `resolve_group_mapping`, `parse_epss_payload`, `parse_kev_payload`, `evaluate_finding_factors`, `compute_deterministic_tier`, `validate_downgrade_proposal`) and integrated it into `eval/runner.py` & `eval/smoke.py`.
+- Verified `wrongly_downgraded_exploitable_findings == 0.0`, `vc_mapping_accuracy == 1.0`, `vc_dedupe_accuracy == 1.0` across both benchmarks (including adversarial unverified-control rejection), created `docs/security/self-threat-model-phase2b.md`, and passed full `./ci/all`.
 
 ### Step F8 (F) — Vulnerability Context screens & sign-off flows (`2026-12-02`)
 - Added typed Vulnerability Context API client (`frontend/src/api/vuln.ts`, `apiRequestBlob` in `api/client.ts`) and `/vuln` workspace route & nav rail integration (`frontend/src/App.tsx`).

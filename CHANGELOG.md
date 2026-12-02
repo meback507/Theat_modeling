@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 31 & Phase 2b Exit — Labeled Vulnerability Context Evaluation & Self-Security Addendum (`FR-H-4`)
+
+- **Labeled Vulnerability Context Benchmark Suite (`eval/synthetic/{mini_payments,mini_spring_billing}/vc_inputs/`, `eval/gold/*/findings_labels.json`):**
+  - Added realistic multi-tool scanner/SBOM/exploit-intel suites (`semgrep.sarif`, `codeql.sarif`, `zap.json`, `zap.xml`, `trivy.json`, `depcheck.json`, `sbom.cdx.json`, `sbom.spdx.json`, `epss.csv`, `kev.json`) paired with frozen OTM snapshots, verified vs. unverified controls, and signed-off downgrade proposals (`DEC-0049`).
+- **VC Evaluation Pipeline & Smoke Integration (`eval/vc_runner.py`, `eval/runner.py`, `eval/smoke.py`, `tests/unit/test_FR_H_4_vuln_context_eval.py`):**
+  - Implemented `evaluate_vc_benchmark` exercising real `tmp.vuln` parsers, deduplicators (`assign_root_cause_keys`), mappers (`resolve_group_mapping`), intel loaders, factor/tier evaluators (`evaluate_finding_factors`, `compute_deterministic_tier`), and `validate_downgrade_proposal`, wired into `analyze_benchmark_static` and `eval/smoke.py` (`vc_benchmarks`).
+  - Verified Phase 2b Exit metrics across both `mini_payments` and `mini_spring_billing` (`wrongly_downgraded_exploitable_findings: 0.0`, `vc_mapping_accuracy: 1.0 >= 0.85`, `vc_dedupe_accuracy: 1.0 >= 0.90`), confirmed adversarial unverified controls never downgrade exploitable items (`mp-f1`..`mp-f6`), and added `docs/security/self-threat-model-phase2b.md`.
+
 ### Step F8 — Vulnerability Context UI Screens (`S13a`–`S13c`), Downgrade Guard & Sign-Off Flows (`FR-X-5`, `FR-X-9`, `FR-X-10`, `FR-X-12`)
 
 - **Typed Vulnerability Context API Client (`frontend/src/api/vuln.ts`, `api/client.ts`):**

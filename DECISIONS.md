@@ -443,3 +443,12 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 
 
 
+
+## DEC-0049: Step 31 Labeled Vulnerability Context Benchmark Manifest (`vc_config.json`) & Non-Overlapping Node Coordinates
+- **Step:** Step 31 (Vulnerability Context evaluation — `FR-H-4`, Phase 2b Exit)
+- **Problem:** `FR-H-4` and `12-TEST-EVAL.md` §2 require an offline evaluation suite measuring `wrongly_downgraded_exploitable_findings == 0`, `vc_mapping_accuracy >= 0.85`, and `vc_dedupe_accuracy >= 0.90` against real normalized `tmp.vuln` output while preserving `eval/runner.py`'s existing Phase 1 static analyzers (which glob `*.py`, `*.java`, `*.md`, `*.yaml`) and respecting `tmp.vuln.mapper`'s file-path scoring without line-range disambiguation.
+- **Options:**
+  1. Synthesize mock `PredictedVCTriage` outputs inside `eval/runner.py` directly from `findings_labels.json`, or duplicate `tmp.vuln` mapping/assessment rules inside `eval/`.
+  2. Store real scanner/SBOM/EPSS/KEV files and frozen OTM snapshots inside `eval/synthetic/<benchmark>/vc_inputs/` (`vc_config.json`, `*.sarif`, `*.json`, `*.xml`, `*.csv` so Phase 1 globs are unaffected), separate URL-matched endpoint nodes from source-file-matched nodes so `resolve_group_mapping` never collides on file paths without line disambiguation, use distinct CWE attack classes for snapshot-wide verified blocking controls so `evaluate_finding_factors` cannot misapply controls to exploitable findings, and execute the real `tmp.vuln` pipeline (`parse_otm_snapshot`, `parse_findings_file`, `assign_root_cause_keys`, `resolve_group_mapping`, `parse_epss_payload`, `parse_kev_payload`, `evaluate_finding_factors`, `compute_deterministic_tier`, `validate_downgrade_proposal`) inside `eval/vc_runner.py`.
+- **Choice:** Option 2.
+- **Reason:** Exercises genuine production parsing, XXE-safe XML ingestion, cross-tool SAST/DAST/SCA deduplication, deterministic mapping, KEV/EPSS escalation, and downgrade-guard rejection offline with zero mocked metrics, zero Phase 1 regressions, and `0.0` wrongly downgraded exploitable findings even under adversarial unverified-control flips.

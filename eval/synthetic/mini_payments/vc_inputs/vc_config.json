@@ -1,0 +1,194 @@
+{
+  "benchmark": "mini_payments",
+  "otm": {
+    "otmVersion": "0.2.0",
+    "project": {"id": "mini-payments", "name": "Mini Payments"},
+    "trustZones": [
+      {"id": "tz_public", "name": "Public Internet"},
+      {"id": "tz_app", "name": "Payments VPC"}
+    ],
+    "components": [
+      {
+        "id": "ep-post-payments",
+        "name": "POST /payments",
+        "type": "api",
+        "parent": {"trustZone": "tz_public"},
+        "attributes": {
+          "tmp": {
+            "stable_key": "app.http_endpoint:POST /payments",
+            "node_type": "app.http_endpoint",
+            "layer": "apis_integrations",
+            "file_paths": ["app/main.py"],
+            "urls": ["POST /payments"],
+            "packages": [],
+            "resources": [],
+            "facts": [
+              {"key": "exposure", "value": "internet"},
+              {"key": "authn.required", "value": false},
+              {"key": "data.classification", "value": "restricted_pii"}
+            ]
+          }
+        }
+      },
+      {
+        "id": "ep-get-health",
+        "name": "GET /health",
+        "type": "api",
+        "parent": {"trustZone": "tz_public"},
+        "attributes": {
+          "tmp": {
+            "stable_key": "app.http_endpoint:GET /health",
+            "node_type": "app.http_endpoint",
+            "layer": "apis_integrations",
+            "file_paths": [],
+            "urls": ["GET /health"],
+            "packages": [],
+            "resources": [],
+            "facts": [
+              {"key": "exposure", "value": "internet"},
+              {"key": "authn.required", "value": false}
+            ]
+          }
+        }
+      },
+      {
+        "id": "comp-payments-api",
+        "name": "Payments API",
+        "type": "component",
+        "parent": {"trustZone": "tz_app"},
+        "attributes": {
+          "tmp": {
+            "stable_key": "component:payments-api",
+            "node_type": "component",
+            "layer": "design_code",
+            "file_paths": ["requirements.txt"],
+            "urls": [],
+            "packages": ["fastapi", "urllib3"],
+            "resources": [],
+            "facts": [
+              {"key": "exposure", "value": "internet"},
+              {"key": "authn.required", "value": true},
+              {"key": "data.classification", "value": "restricted_pii"}
+            ]
+          }
+        }
+      },
+      {
+        "id": "ep-post-refunds",
+        "name": "POST /refunds",
+        "type": "api",
+        "parent": {"trustZone": "tz_app"},
+        "attributes": {
+          "tmp": {
+            "stable_key": "app.http_endpoint:POST /refunds",
+            "node_type": "app.http_endpoint",
+            "layer": "apis_integrations",
+            "file_paths": ["app/refunds.py"],
+            "urls": ["POST /refunds"],
+            "packages": [],
+            "resources": [],
+            "facts": [
+              {"key": "exposure", "value": "internal"},
+              {"key": "authn.required", "value": true}
+            ]
+          }
+        }
+      },
+      {
+        "id": "comp-internal-worker",
+        "name": "Internal Legacy Export Worker",
+        "type": "component",
+        "parent": {"trustZone": "tz_app"},
+        "attributes": {
+          "tmp": {
+            "stable_key": "component:internal-worker",
+            "node_type": "component",
+            "layer": "design_code",
+            "file_paths": ["app/legacy_export.py"],
+            "urls": [],
+            "packages": ["pyyaml"],
+            "resources": [],
+            "facts": [
+              {"key": "reachability", "value": "unreachable"},
+              {"key": "exposure", "value": "isolated"},
+              {"key": "authn.required", "value": true}
+            ]
+          }
+        }
+      }
+    ],
+    "assets": [
+      {
+        "id": "asset-cardholder",
+        "name": "Payment Records",
+        "type": "data_asset",
+        "attributes": {
+          "tmp": {
+            "stable_key": "data_asset:payment-records",
+            "node_type": "data_asset",
+            "layer": "data"
+          }
+        }
+      }
+    ],
+    "dataflows": [],
+    "threats": [
+      {
+        "id": "th-sqli-payments",
+        "name": "SQL Injection in Payment Record Persistence",
+        "state": "proposed",
+        "attributes": {
+          "tmp": {
+            "threat_key": "app.http_endpoint:POST /payments|CWE-89|network",
+            "weakness_class": "CWE-89",
+            "verification": "verified",
+            "confidence": 0.9,
+            "target_node_keys": ["app.http_endpoint:POST /payments"]
+          }
+        }
+      }
+    ]
+  },
+  "epss_file": "epss.csv",
+  "kev_file": "kev.json",
+  "imports": [
+    {"file": "semgrep.sarif", "finding_ids": ["mp-f1", "mp-f7"]},
+    {"file": "codeql.sarif", "finding_ids": ["mp-f2"]},
+    {"file": "zap.json", "finding_ids": ["mp-f3"]},
+    {"file": "zap.xml", "finding_ids": ["mp-f4"]},
+    {"file": "trivy.json", "finding_ids": ["mp-f5", "mp-f8"]},
+    {"file": "sbom.cdx.json", "finding_ids": ["mp-f6"]}
+  ],
+  "controls": [
+    {
+      "control_key": "ctrl-refunds-allowlist",
+      "attack_class": "CWE-22",
+      "effectiveness": "blocks",
+      "verified": true,
+      "evidence": {"fact_id": "fact-refunds-path-allowlist", "ref": "app/refunds.py#L14"}
+    },
+    {
+      "control_key": "ctrl-pyyaml-safeloader",
+      "attack_class": "CWE-502",
+      "effectiveness": "blocks",
+      "verified": true,
+      "evidence": {"fact_id": "fact-pyyaml-safeloader", "ref": "app/legacy_export.py#L22"}
+    },
+    {
+      "control_key": "ctrl-waf-unverified-sqli",
+      "attack_class": "CWE-89",
+      "effectiveness": "blocks",
+      "verified": false,
+      "evidence": {"note": "Unverified claimed WAF rule"}
+    }
+  ],
+  "signed_off_decisions": [
+    {
+      "finding_ids": ["mp-f8"],
+      "target_tier": "deprioritized",
+      "reason": "Legacy export path is unreachable and verified PyYAML SafeLoader prevents arbitrary object instantiation.",
+      "evidence_ids": ["fact-pyyaml-safeloader"],
+      "expires_at": "2099-12-31"
+    }
+  ]
+}

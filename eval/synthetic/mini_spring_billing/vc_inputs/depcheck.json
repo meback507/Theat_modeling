@@ -1,0 +1,19 @@
+{
+  "reportSchema": "1.1",
+  "projectInfo": {"name": "mini-spring-billing"},
+  "dependencies": [
+    {
+      "fileName": "spring-webmvc-5.3.16.jar",
+      "filePath": "/app/lib/spring-webmvc-5.3.16.jar",
+      "packages": [{"id": "pkg:maven/org.springframework/spring-webmvc@5.3.16"}],
+      "vulnerabilities": [
+        {
+          "name": "CVE-2022-22965",
+          "severity": "HIGH",
+          "cwes": ["CWE-94"],
+          "description": "Spring4Shell remote code execution via ClassLoader manipulation."
+        }
+      ]
+    }
+  ]
+}

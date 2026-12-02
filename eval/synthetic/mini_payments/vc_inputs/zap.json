@@ -1,0 +1,26 @@
+{
+  "@version": "2.14.0",
+  "site": [
+    {
+      "@name": "https://payments.example.com",
+      "alerts": [
+        {
+          "pluginid": "40012",
+          "alert": "Cross Site Scripting (Reflected)",
+          "riskcode": "3",
+          "riskdesc": "High (Medium)",
+          "cweid": "79",
+          "desc": "<p>Reflected XSS on /health msg echo parameter.</p>",
+          "instances": [
+            {
+              "uri": "https://payments.example.com/health?msg=test",
+              "method": "GET",
+              "param": "msg",
+              "evidence": "<script>alert(1)</script>"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
