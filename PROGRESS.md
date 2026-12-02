@@ -35,8 +35,8 @@
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
-2. Pull latest `origin/dev` if switching machines (`git pull origin dev`).
-3. Continue **Phase 2b — Step 28..31, F8** under `backend/src/tmp/vuln/` (`alembic_vuln.ini`).
+2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has Phase 2 Exit and **Step 27 (B)** complete (`35 / 40` itemized steps).
+3. Start **Step 28 (B): Frozen snapshots and mapping** (`FR-X-4`..`FR-X-7`): read-only model snapshot reader (`tmp.core.model.snapshots`), `platform_model`/`otm_import`/`none` snapshot endpoints (`POST/GET /api/v1/vuln/snapshots`), deterministic + `P-VULN-MAP` mapping (`tmp.vuln.mapper`), and manual remap (`POST /api/v1/vuln/findings/{groupId}/mapping`).
 
 ---
 
@@ -101,7 +101,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 
 ### Phase 2b: Vulnerability Context (Separate Module)
 - [x] **Step 27 (B):** Importers, normalize, root-cause group (`FR-X-1`..`FR-X-3`, `FR-I-4`)
-- [~] **Step 28 (B):** Frozen snapshots and mapping (`FR-X-4`..`FR-X-7`)
+- [ ] **Step 28 (B):** Frozen snapshots and mapping (`FR-X-4`..`FR-X-7`)
 - [ ] **Step 29 (B):** Assessment engine and downgrade guard (`FR-X-5`, `FR-X-8`..`FR-X-11`)
 - [ ] **Step 30 (B):** VEX/feedback exports and DB write-isolation verification (`FR-X-12`..`FR-X-14`)
 - [ ] **Step F8 (F):** Vulnerability Context screens & sign-off flows (`S13a`..`S13c`)
