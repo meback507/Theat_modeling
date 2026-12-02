@@ -98,6 +98,84 @@ class VulnFindingDTO(BaseModel):
     fingerprint: str
 
 
+class VulnDecisionDTO(BaseModel):
+    """Decision / sign-off record on a contextualized vulnerability assessment (FR-X-9)."""
+
+    id: uuid.UUID
+    assessment_id: uuid.UUID
+    action: Literal[
+        "confirm",
+        "override",
+        "downgrade_proposed",
+        "downgrade_approved",
+        "downgrade_rejected",
+    ]
+    target_tier: str | None = None
+    reason: str | None = None
+    evidence_ids: list[str] = Field(default_factory=list)
+    signed_off_by: uuid.UUID | None = None
+    expires_at: dt.date | None = None
+    re_review_on_snapshot_change: bool = True
+    created_at: dt.datetime
+
+
+class VulnAssessmentDTO(BaseModel):
+    """Contextualized prioritization assessment output (`08-API-SPEC.md` §9, FR-X-8..10)."""
+
+    id: uuid.UUID
+    group_id: uuid.UUID
+    snapshot_id: uuid.UUID
+    tier: Literal["act_now", "fix_soon", "track", "deprioritized"]
+    original_severity: Severity
+    factors: dict[str, Any] = Field(default_factory=dict)
+    linked_threat_key: str | None = None
+    confidence: float | None = None
+    explanation: str | None = None
+    review_again_if: list[str] = Field(default_factory=list)
+    evidence: dict[str, Any] = Field(default_factory=dict)
+    re_review_required: bool = False
+    architectural_context: bool = True
+    decisions: list[VulnDecisionDTO] = Field(default_factory=list)
+    created_at: dt.datetime
+
+
+class VulnAssessmentListPageDTO(BaseModel):
+    """Paginated list of vulnerability assessments."""
+
+    items: list[VulnAssessmentDTO] = Field(default_factory=list)
+    next_cursor: str | None = None
+    total: int
+
+
+class VulnControlEffectivenessDTO(BaseModel):
+    """Per-attack-class control effectiveness record (FR-X-11)."""
+
+    snapshot_id: uuid.UUID
+    control_key: str
+    attack_class: str
+    effectiveness: Literal["none", "reduces", "blocks"]
+    verified: bool
+    evidence: dict[str, Any] = Field(default_factory=dict)
+
+
+class VulnControlEffectivenessListDTO(BaseModel):
+    """List envelope for snapshot control effectiveness records."""
+
+    snapshot_id: uuid.UUID
+    items: list[VulnControlEffectivenessDTO] = Field(default_factory=list)
+    total: int
+
+
+class VulnIntelUploadDTO(BaseModel):
+    """Summary response for EPSS / KEV file uploads (FR-X-5)."""
+
+    kind: Literal["epss", "kev"]
+    records_processed: int
+    inserted: int
+    updated: int
+    source_date: dt.date
+
+
 class VulnGroupSummaryDTO(BaseModel):
     """Root-cause group summary returned in `GET /api/v1/vuln/findings` (FR-X-3, S13b)."""
 
@@ -116,6 +194,8 @@ class VulnGroupSummaryDTO(BaseModel):
     tools: list[str] = Field(default_factory=list)
     cwes: list[str] = Field(default_factory=list)
     sample_locations: list[dict[str, Any]] = Field(default_factory=list)
+    re_review_required: bool = False
+    architectural_context: bool = True
 
 
 class VulnGroupDetailDTO(BaseModel):
@@ -136,6 +216,14 @@ class VulnGroupDetailDTO(BaseModel):
     tools: list[str] = Field(default_factory=list)
     cwes: list[str] = Field(default_factory=list)
     findings: list[VulnFindingDTO] = Field(default_factory=list)
+    assessment_id: uuid.UUID | None = None
+    linked_threat_key: str | None = None
+    factors: dict[str, Any] = Field(default_factory=dict)
+    explanation: str | None = None
+    review_again_if: list[str] = Field(default_factory=list)
+    decisions: list[VulnDecisionDTO] = Field(default_factory=list)
+    re_review_required: bool = False
+    architectural_context: bool = True
 
 
 class VulnGroupListPageDTO(BaseModel):

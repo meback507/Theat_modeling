@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["explanation", "review_again_if"],
+  "properties": {
+    "explanation": {"type": "string", "minLength": 10, "maxLength": 1600},
+    "review_again_if": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {"type": "string", "minLength": 4, "maxLength": 300}
+    }
+  }
+}

@@ -15,10 +15,12 @@ from sqlalchemy.orm import Session
 from tmp.core.common.db import require_tenant_id
 from tmp.core.common.ids import uuid7
 from tmp.core.model.enums import Severity
+from tmp.vuln.intel import ExploitIntelEntry
 from tmp.vuln.orm import (
     VulnAssessmentORM,
     VulnControlEffectivenessORM,
     VulnDecisionORM,
+    VulnExploitIntelORM,
     VulnFindingORM,
     VulnGroupORM,
     VulnImportORM,
@@ -394,3 +396,151 @@ class VulnRepository:
         if sid is None:
             return None
         return self.get_snapshot(sid)
+
+    def upsert_exploit_intel(self, entries: list[ExploitIntelEntry]) -> tuple[int, int]:
+        """Insert or merge EPSS / KEV rows into global `vuln_exploit_intel` catalog."""
+        if not entries:
+            return 0, 0
+        cves = [e.cve for e in entries]
+        existing_rows = {
+            row.cve: row
+            for row in self._session.scalars(
+                select(VulnExploitIntelORM).where(VulnExploitIntelORM.cve.in_(cves))
+            ).all()
+        }
+        inserted = 0
+        updated = 0
+        for item in entries:
+            existing = existing_rows.get(item.cve)
+            if existing is None:
+                self._session.add(
+                    VulnExploitIntelORM(
+                        cve=item.cve,
+                        epss=item.epss,
+                        kev=item.kev,
+                        source_date=item.source_date,
+                    )
+                )
+                inserted += 1
+            else:
+                if item.epss is not None:
+                    existing.epss = item.epss
+                if item.kev is not None:
+                    existing.kev = item.kev
+                existing.source_date = item.source_date
+                updated += 1
+        self._session.flush()
+        return inserted, updated
+
+    def get_exploit_intel_map(self, cves: list[str]) -> dict[str, VulnExploitIntelORM]:
+        clean = sorted({c.strip().upper() for c in cves if c.strip()})
+        if not clean:
+            return {}
+        rows = self._session.scalars(
+            select(VulnExploitIntelORM).where(VulnExploitIntelORM.cve.in_(clean))
+        ).all()
+        return {r.cve: r for r in rows}
+
+    def list_assessments(
+        self,
+        *,
+        snapshot_id: uuid.UUID | None = None,
+        group_id: uuid.UUID | None = None,
+        tier: str | None = None,
+    ) -> list[VulnAssessmentORM]:
+        stmt = select(VulnAssessmentORM).order_by(
+            VulnAssessmentORM.created_at.desc(), VulnAssessmentORM.id.desc()
+        )
+        if snapshot_id is not None:
+            stmt = stmt.where(VulnAssessmentORM.snapshot_id == snapshot_id)
+        if group_id is not None:
+            stmt = stmt.where(VulnAssessmentORM.group_id == group_id)
+        if tier is not None:
+            stmt = stmt.where(VulnAssessmentORM.tier == tier)
+        return list(self._session.scalars(stmt).all())
+
+    def list_latest_assessments_for_groups(
+        self,
+        group_ids: list[uuid.UUID],
+        *,
+        snapshot_id: uuid.UUID | None = None,
+    ) -> dict[uuid.UUID, VulnAssessmentORM]:
+        if not group_ids:
+            return {}
+        stmt = select(VulnAssessmentORM).where(VulnAssessmentORM.group_id.in_(group_ids))
+        if snapshot_id is not None:
+            stmt = stmt.where(VulnAssessmentORM.snapshot_id == snapshot_id)
+        stmt = stmt.order_by(VulnAssessmentORM.created_at.desc(), VulnAssessmentORM.id.desc())
+        out: dict[uuid.UUID, VulnAssessmentORM] = {}
+        for row in self._session.scalars(stmt).all():
+            if row.group_id not in out:
+                out[row.group_id] = row
+        return out
+
+    def get_decision(self, decision_id: uuid.UUID) -> VulnDecisionORM | None:
+        return self._session.scalar(
+            select(VulnDecisionORM).where(VulnDecisionORM.id == decision_id)
+        )
+
+    def list_decisions_for_assessments(
+        self, assessment_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, list[VulnDecisionORM]]:
+        if not assessment_ids:
+            return {}
+        rows = self._session.scalars(
+            select(VulnDecisionORM)
+            .where(VulnDecisionORM.assessment_id.in_(assessment_ids))
+            .order_by(VulnDecisionORM.created_at.asc(), VulnDecisionORM.id.asc())
+        ).all()
+        out: dict[uuid.UUID, list[VulnDecisionORM]] = {}
+        for r in rows:
+            out.setdefault(r.assessment_id, []).append(r)
+        return out
+
+    def flag_re_review_on_snapshot_change(
+        self,
+        *,
+        project_id: uuid.UUID,
+        new_snapshot_id: uuid.UUID,
+        new_content_hash: str,
+    ) -> int:
+        """Flag prior approved/overridden decisions for re-review on snapshot changes."""
+        prior_snaps = list(
+            self._session.scalars(
+                select(VulnSnapshotORM).where(
+                    VulnSnapshotORM.project_id == project_id,
+                    VulnSnapshotORM.id != new_snapshot_id,
+                    VulnSnapshotORM.content_hash != new_content_hash,
+                )
+            ).all()
+        )
+        if not prior_snaps:
+            return 0
+        prior_snap_ids = [s.id for s in prior_snaps]
+        prior_assessments = list(
+            self._session.scalars(
+                select(VulnAssessmentORM).where(VulnAssessmentORM.snapshot_id.in_(prior_snap_ids))
+            ).all()
+        )
+        if not prior_assessments:
+            return 0
+        dec_map = self.list_decisions_for_assessments([a.id for a in prior_assessments])
+        flagged = 0
+        for assess in prior_assessments:
+            decs = dec_map.get(assess.id, [])
+            needs = any(
+                d.re_review_on_snapshot_change
+                and d.action in {"downgrade_approved", "override", "confirm"}
+                for d in decs
+            )
+            if not needs:
+                continue
+            factors = dict(assess.factors or {})
+            factors["re_review_required"] = True
+            factors["re_review_reason"] = "snapshot_changed"
+            factors["superseded_by_snapshot_id"] = str(new_snapshot_id)
+            factors["superseded_by_content_hash"] = new_content_hash
+            assess.factors = factors
+            flagged += 1
+        self._session.flush()
+        return flagged

@@ -14,12 +14,21 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 from tmp.api.deps.audit import audited, set_audit_context
 from tmp.api.deps.auth import CurrentPrincipal, RuntimeDep, require_roles
 from tmp.api.schemas.vuln import (
+    VulnAssessmentListResponse,
+    VulnAssessmentResponse,
+    VulnAssessmentRunRequest,
+    VulnControlEffectivenessListResponse,
+    VulnControlsPutRequest,
+    VulnDecisionCreateRequest,
+    VulnDecisionResponse,
+    VulnDecisionSignOffRequest,
     VulnGroupDetailResponse,
     VulnGroupListResponse,
     VulnGroupMappingRequest,
     VulnImportBatchResponse,
     VulnImportListResponse,
     VulnImportResponse,
+    VulnIntelUploadResponse,
     VulnSnapshotCreateRequest,
     VulnSnapshotListResponse,
     VulnSnapshotResponse,
@@ -48,6 +57,10 @@ AutomationPrincipal = Annotated[
 WriterPrincipal = Annotated[
     Principal,
     Depends(require_roles(Role.ADMIN, Role.SECURITY_LEAD, Role.ANALYST)),
+]
+SecurityLeadPrincipal = Annotated[
+    Principal,
+    Depends(require_roles(Role.SECURITY_LEAD)),
 ]
 
 
@@ -357,3 +370,237 @@ def remap_vuln_finding_group(
         summary={"node_stable_key": dto.mapped_node_key, "status": dto.mapping_status},
     )
     return VulnGroupDetailResponse.model_validate(dto.model_dump())
+
+
+@router.put(
+    "/intel/{kind}",
+    response_model=VulnIntelUploadResponse,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["file"],
+                        "properties": {"file": {"type": "string", "format": "binary"}},
+                    }
+                },
+                "application/json": {"schema": {"type": "object"}},
+                "text/csv": {"schema": {"type": "string"}},
+            },
+        }
+    },
+)
+@audited(action="vuln.intel.uploaded", target_kind="vuln_exploit_intel")
+async def upload_vuln_exploit_intel(
+    request: Request,
+    kind: str,
+    principal: WriterPrincipal,
+    runtime: RuntimeDep,
+) -> VulnIntelUploadResponse:
+    """Upload FIRST EPSS or CISA KEV exploit intel catalog (`FR-X-5`, `08-API-SPEC` §9)."""
+    rate = runtime.upload_limiter.check(f"upload:{principal.tenant_id}:{principal.user_id}")
+    if not rate.allowed:
+        raise RateLimitedError(
+            "Too many upload requests. Try again later.", retry_after=rate.retry_after
+        )
+
+    content_type = request.headers.get("content-type", "").lower()
+    raw_bytes: bytes = b""
+    filename = f"{kind.lower()}.dat"
+    if "multipart/form-data" in content_type:
+        form = await request.form()
+        for field_name in ("file", "files"):
+            item = form.get(field_name)
+            if isinstance(item, StarletteUploadFile):
+                raw_bytes = await item.read()
+                filename = item.filename or filename
+                break
+        if not raw_bytes:
+            raise ValidationError("Multipart file field 'file' is required")
+    else:
+        raw_bytes = await request.body()
+
+    dto = runtime.vuln_service.upload_exploit_intel(
+        tenant_id=principal.tenant_id,
+        kind=kind,
+        content=raw_bytes,
+        filename=filename,
+    )
+    set_audit_context(
+        request,
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        target_id=principal.tenant_id,
+        summary={"kind": dto.kind, "records": dto.records_processed},
+    )
+    return VulnIntelUploadResponse.model_validate(dto.model_dump())
+
+
+@router.get(
+    "/snapshots/{snapshot_id}/controls", response_model=VulnControlEffectivenessListResponse
+)
+def get_vuln_snapshot_controls(
+    snapshot_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+) -> VulnControlEffectivenessListResponse:
+    """List control effectiveness records per attack class on a snapshot (`FR-X-11`)."""
+    res = runtime.vuln_service.list_snapshot_controls(
+        tenant_id=principal.tenant_id, snapshot_id=snapshot_id
+    )
+    return VulnControlEffectivenessListResponse.model_validate(res.model_dump())
+
+
+@router.put(
+    "/snapshots/{snapshot_id}/controls", response_model=VulnControlEffectivenessListResponse
+)
+@audited(action="vuln.controls.updated", target_kind="vuln_snapshot")
+def put_vuln_snapshot_controls(
+    request: Request,
+    snapshot_id: uuid.UUID,
+    body: VulnControlsPutRequest,
+    principal: WriterPrincipal,
+    runtime: RuntimeDep,
+) -> VulnControlEffectivenessListResponse:
+    """Record per-attack-class control effectiveness; `verified=true` requires evidence."""
+    res = runtime.vuln_service.put_snapshot_controls(
+        tenant_id=principal.tenant_id,
+        snapshot_id=snapshot_id,
+        controls=[c.model_dump() for c in body.controls],
+    )
+    set_audit_context(
+        request,
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        target_id=snapshot_id,
+        summary={"controls_count": len(body.controls)},
+    )
+    return VulnControlEffectivenessListResponse.model_validate(res.model_dump())
+
+
+@router.post("/assessments", response_model=VulnAssessmentListResponse)
+@audited(action="vuln.assessment.run", target_kind="vuln_snapshot")
+def run_vuln_assessments(
+    request: Request,
+    body: VulnAssessmentRunRequest,
+    principal: AutomationPrincipal,
+    runtime: RuntimeDep,
+) -> VulnAssessmentListResponse:
+    """Assess finding groups deterministically on a frozen snapshot (+ optional P-VULN-EXPLAIN)."""
+    page = runtime.vuln_service.assess_snapshot(
+        tenant_id=principal.tenant_id,
+        snapshot_id=body.snapshot_id,
+        group_ids=body.group_ids,
+        questionnaire=body.questionnaire,
+        use_llm_explanation=body.use_llm_explanation,
+    )
+    set_audit_context(
+        request,
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        target_id=body.snapshot_id,
+        summary={"assessed": page.total},
+    )
+    return VulnAssessmentListResponse.model_validate(page.model_dump())
+
+
+@router.get("/assessments", response_model=VulnAssessmentListResponse)
+def list_vuln_assessments(
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+    snapshot_id: uuid.UUID | None = None,
+    group_id: uuid.UUID | None = None,
+    tier: str | None = None,
+    re_review_required: bool | None = None,
+    cursor: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> VulnAssessmentListResponse:
+    """List contextualized vulnerability assessments within the tenant."""
+    page = runtime.vuln_service.list_assessments(
+        tenant_id=principal.tenant_id,
+        snapshot_id=snapshot_id,
+        group_id=group_id,
+        tier=tier,
+        re_review_required=re_review_required,
+        cursor=cursor,
+        limit=limit,
+    )
+    return VulnAssessmentListResponse.model_validate(page.model_dump())
+
+
+@router.get("/assessments/{assessment_id}", response_model=VulnAssessmentResponse)
+def get_vuln_assessment(
+    assessment_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+) -> VulnAssessmentResponse:
+    """Read one vulnerability assessment with factor evidence and decisions."""
+    dto = runtime.vuln_service.get_assessment(
+        tenant_id=principal.tenant_id, assessment_id=assessment_id
+    )
+    return VulnAssessmentResponse.model_validate(dto.model_dump())
+
+
+@router.post(
+    "/assessments/{assessment_id}/decisions",
+    response_model=VulnDecisionResponse,
+    status_code=201,
+)
+@audited(action="vuln.decision.created", target_kind="vuln_assessment")
+def create_vuln_decision(
+    request: Request,
+    assessment_id: uuid.UUID,
+    body: VulnDecisionCreateRequest,
+    principal: WriterPrincipal,
+    runtime: RuntimeDep,
+) -> VulnDecisionResponse:
+    """Record a confirm, override, or guarded downgrade proposal (`FR-X-9`, `08-API-SPEC` §9)."""
+    dto = runtime.vuln_service.create_decision(
+        tenant_id=principal.tenant_id,
+        assessment_id=assessment_id,
+        action=body.action,
+        target_tier=body.target_tier,
+        reason=body.reason,
+        evidence_ids=body.evidence_ids,
+        expires_at=body.expires_at,
+        re_review_on_snapshot_change=body.re_review_on_snapshot_change,
+        actor_id=principal.user_id,
+    )
+    set_audit_context(
+        request,
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        target_id=assessment_id,
+        summary={"decision_id": str(dto.id), "action": dto.action, "target_tier": dto.target_tier},
+    )
+    return VulnDecisionResponse.model_validate(dto.model_dump())
+
+
+@router.post("/decisions/{decision_id}/sign-off", response_model=VulnDecisionResponse)
+@audited(action="vuln.decision.signed_off", target_kind="vuln_decision")
+def sign_off_vuln_decision(
+    request: Request,
+    decision_id: uuid.UUID,
+    body: VulnDecisionSignOffRequest,
+    principal: SecurityLeadPrincipal,
+    runtime: RuntimeDep,
+) -> VulnDecisionResponse:
+    """Security Lead sign-off approving or rejecting a downgrade proposal (`FR-X-9`)."""
+    dto = runtime.vuln_service.sign_off_decision(
+        tenant_id=principal.tenant_id,
+        decision_id=decision_id,
+        approve=body.approve,
+        note=body.note,
+        actor_id=principal.user_id,
+        actor_role=principal.role,
+    )
+    set_audit_context(
+        request,
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        target_id=decision_id,
+        summary={"approve": body.approve, "action": dto.action},
+    )
+    return VulnDecisionResponse.model_validate(dto.model_dump())

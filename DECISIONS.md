@@ -420,6 +420,16 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Keeps `tmp.core` strictly independent and `tmp.vuln` completely isolated from canonical writes, preserves deterministic-first + schema-validated LLM fallback (`AGENTS.md` Rule #3), enforces `03-DATA-MODEL.md` snapshot immutability, and keeps unmapped findings visible rather than silent-dropped.
 
+## DEC-0047: Step 29 Guarded Downgrade State, Verified-Control Evidence Resolution & `P-VULN-EXPLAIN` Tier Isolation
+- **Step:** Step 29 (Assessment engine and downgrade guard — `FR-X-5`, `FR-X-7`..`FR-X-11`)
+- **Problem:** `03-DATA-MODEL.md` §3 stores `vuln_decisions(id, tenant_id, assessment_id, action, reason, signed_off_by, expires_at, re_review_on_snapshot_change, created_at)` without a separate `target_tier`, `evidence_ids`, or sign-off state column, while `FR-X-9` & `08-API-SPEC.md` §9 require two-stage guarded downgrades (`downgrade_proposed` -> `security_lead` `sign-off`), strict per-attack-class evidence validation (`FR-X-11`), automatic re-review flags when snapshots/controls/mappings change, and `P-VULN-EXPLAIN` prompt enforcement guaranteeing explanation LLM outputs cannot alter assessment tiers (`FR-X-7`, `09-LLM-PROMPTS.md`).
+- **Options:**
+  1. Alter `03-DATA-MODEL.md` / `0001_vuln_schema.py` to add extra columns (`target_tier`, `evidence_ids`) on `vuln_decisions` and let `P-VULN-EXPLAIN` accept an optional `tier` output field.
+  2. Keep `03-DATA-MODEL.md` DDL untouched: persist pending downgrade targets, validated `evidence_ids`, and approval status inside `vuln_assessments.factors["pending_downgrades"][decision_id]` while keeping `vuln_decisions` append-only (`downgrade_proposed` followed by `downgrade_approved`/`downgrade_rejected` signed by `Role.SECURITY_LEAD`); seed verified platform controls conservatively as `"reduces"` (never auto-assuming `"blocks"` or auto-downgrading `high`/`critical` findings); re-verify all active downgrades whenever `put_snapshot_controls`, `freeze_snapshot` (`content_hash` change), or `remap_finding_group` modifies context (flagging `re_review_required=True` and restoring deterministic tier when verified control protection lapses); and enforce `"additionalProperties": false` in `P-VULN-EXPLAIN/schema.json` alongside unconditional tier isolation in `assessor.draft_tier_explanation`.
+- **Choice:** Option 2.
+- **Reason:** Preserves 100% compatibility with `03-DATA-MODEL.md`, keeps immutable decision audit history, makes silent or cross-attack-class high/critical downgrades impossible without Security Lead sign-off and expiry, and guarantees LLM output cannot alter tiers (`FR-X-7`).
+
+
 
 
 

@@ -348,6 +348,24 @@ def _prompt_variables_and_payload(
                 "rationale": "Matched candidate package usage.",
             },
         )
+    if prompt_id == "P-VULN-EXPLAIN":
+        return (
+            {
+                "tier": "act_now",
+                "original_severity": "critical",
+                "architectural_context_label": f"Frozen platform_model snapshot ({snippet_meta})",
+                "linked_threat_key": "component:orders-service|CWE-89|network",
+                "factors_json": json.dumps(
+                    {"reachability": "reachable", "known_exploitation": {"kev": True}}
+                ),
+            },
+            {
+                "explanation": (
+                    "Original severity critical remains act_now due to reachable exposure."
+                ),
+                "review_again_if": ["Verified blocking control added for CWE-89"],
+            },
+        )
     raise AssertionError(f"Prompt '{prompt_id}' missing Phase 1 exit injection test payload")
 
 
@@ -416,6 +434,7 @@ def test_FR_L_3_FR_V_7_all_prompts_defend_against_all_injection_fixtures() -> No
                 "P-REQ-TESTS",
                 "P-REPORT-SUMMARY",
                 "P-VULN-MAP",
+                "P-VULN-EXPLAIN",
             }:
                 assert outcome.status == "unknown"
 

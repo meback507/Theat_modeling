@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 29 — Vulnerability Context Assessment Engine, Exploit Intel & Downgrade Guard (`FR-X-5`, `FR-X-7`..`FR-X-11`)
+
+- **Exploit Intelligence Ingestion & Per-Attack-Class Control Effectiveness (`tmp.vuln.intel`, `tmp.vuln.guard`, `api/routers/vuln.py`):**
+  - Added FIRST EPSS CSV/JSON and CISA KEV JSON/CSV parsers (`PUT /api/v1/vuln/intel/{kind}`) storing normalized exploit signals into `vuln_exploit_intel`.
+  - Implemented `GET/PUT /api/v1/vuln/snapshots/{id}/controls` enforcing `verified=true` evidence requirements and canonical per-attack-class matching (`FR-X-11`).
+- **Deterministic Factor Assessment & `P-VULN-EXPLAIN` (`tmp.vuln.assessor`, `backend/prompts/P-VULN-EXPLAIN/`):**
+  - Added deterministic evaluation over `reachability`, `exposure`, `authentication`, `data_affected`, `verified_controls`, `known_exploitation` (`EPSS`/`KEV`), and `linked_threat`, supporting `source="none"` snapshots with context questionnaires and explicit `"No architectural context. Ranking uses exploit data only."` labeling (`FR-X-5`, `FR-X-8`, `FR-X-10`).
+  - Added schema-locked `P-VULN-EXPLAIN` prompt and deterministic fallback drafting grounded explanations (`review_again_if`) while guaranteeing LLM outputs can never alter deterministic tiers (`FR-X-7`, `DEC-0047`).
+- **Downgrade Guard, Security Lead Sign-Off & Snapshot-Change Re-Review (`tmp.vuln.guard`, `tmp.vuln.service`, `api/routers/vuln.py`):**
+  - Added `POST/GET /api/v1/vuln/assessments`, `GET /api/v1/vuln/assessments/{id}`, `POST /api/v1/vuln/assessments/{id}/decisions`, and `POST /api/v1/vuln/decisions/{id}/sign-off`.
+  - Blocked direct `override` downgrades on `high`/`critical` findings, enforced verified matching-attack-class control evidence + reason + future expiry + `Role.SECURITY_LEAD` sign-off on `downgrade_proposed`, preserved `original_severity` beside tiers (`FR-X-10`), and automatically triggered `re_review_required` (+ tier restoration on revoked controls) across snapshot, control, and mapping changes (`FR-X-9`).
+
 ### Step 28 — Vulnerability Context Frozen Snapshots & Architecture Mapping (`FR-X-4`..`FR-X-7`)
 
 - **Read-Only Model Snapshot Serializer & Frozen Snapshot Modes (`tmp.core.model.snapshots`, `tmp.vuln.snapshots`):**
