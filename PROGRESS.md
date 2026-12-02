@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **34 / 40 itemized steps + Phase 1 & Phase 2 Exit complete** (Phase 0, Phase 1, and Phase 2 100% done; Phase 2b `27..31` & `F8` remain, Phases 3–5 remain outlines).
+- **Completion:** **35 / 40 itemized steps + Phase 1 & Phase 2 Exit complete** (Phase 0, Phase 1, and Phase 2 100% done; Phase 2b **Step 27 (B)** done, Steps `28..31` & `F8` remain; Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** **Phase 2 Exit Complete** (artifact-only `mini_payments_artifacts` benchmark meets thresholds & beats `plain_llm.py`, incremental efficiency `<= 0.30`, `NFR-8` baseline under 15 minutes, Phase 2 Self-security checklist verified).
+- **Latest Verified Baseline:** **Step 27 (B) Complete** (`FR-X-1`..`FR-X-3`, `FR-I-4`: SARIF, CycloneDX JSON/XML, SPDX JSON, Trivy JSON, Dependency-Check JSON, ZAP JSON/XML parsers, root-cause grouping, `/api/v1/vuln/imports` + `/findings` endpoints, and `tmp findings import` CLI).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Complete | **Steps 21–26 (B), F7 (F) & Phase 2 Exit verified** |
-| Phase 2b — Vulnerability Context | Step 27..31, F8 | In progress | Starting **Step 27 (B)**; strictly isolated module (`vuln_*`) |
+| Phase 2b — Vulnerability Context | Step 27..31, F8 | In progress | **Step 27 (B) done**; next: **Step 28 (B)** (snapshots & mapping) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Phase 2 Exit Complete** — advancing directly to **Phase 2b — Step 27 (B): Importers, normalize, group** (`FR-X-1`..`FR-X-3`, `FR-I-4`).
+**Current Step:** **Step 27 (B) Complete** — advancing directly to **Step 28 (B): Snapshots and mapping** (`FR-X-4`..`FR-X-7`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -28,15 +28,15 @@
 | Milestone | Remaining Scope | Solo Engineer (Hrs) | AI-Assisted + Review (Hrs) |
 |---|---|---:|---:|
 | **Phase 1 & Phase 2** | **0 steps remaining (Phase 2 Exit complete)** | 0 | 0 |
-| **Phase 2b (Vulnerability Context)** | Steps `27..31`, `F8` | 96 – 138 | 19.5 – 30 |
-| **Phases 2–2b Subtotal (Detailed)** | **6 itemized steps (`27..31`, `F8`)** | **96 – 138** | **19.5 – 30** |
+| **Phase 2b (Vulnerability Context)** | Steps `28..31`, `F8` (`Step 27 done`) | 80 – 115 | 16 – 24.5 |
+| **Phases 2–2b Subtotal (Detailed)** | **5 itemized steps (`28..31`, `F8`)** | **80 – 115** | **16 – 24.5** |
 | **Phases 3–5 (Outlines)** | Cloud/AI/Adapters, IT Estate, Hardening + pentest | 240 – 370 | 50 – 79 |
-| **Grand Total (All Phases 2b–5)** | **Remaining platform roadmap** | **336 – 508** | **69.5 – 109** |
+| **Grand Total (All Phases 2b–5)** | **Remaining platform roadmap** | **320 – 485** | **66 – 103.5** |
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
 2. Pull latest `origin/dev` if switching machines (`git pull origin dev`).
-3. Continue **Phase 2b — Step 27..31, F8** under `backend/src/tmp/vuln/` (`alembic_vuln.ini`).
+3. Continue **Phase 2b — Step 28..31, F8** under `backend/src/tmp/vuln/` (`alembic_vuln.ini`).
 
 ---
 
@@ -100,8 +100,8 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Phase 2 Exit:** Artifact benchmark + incremental efficiency <= 0.30 + NFR-8 usability + Self-security checklist
 
 ### Phase 2b: Vulnerability Context (Separate Module)
-- [~] **Step 27 (B):** Importers, normalize, root-cause group (`FR-X-1`..`FR-X-3`, `FR-I-4`)
-- [ ] **Step 28 (B):** Frozen snapshots and mapping (`FR-X-4`..`FR-X-7`)
+- [x] **Step 27 (B):** Importers, normalize, root-cause group (`FR-X-1`..`FR-X-3`, `FR-I-4`)
+- [~] **Step 28 (B):** Frozen snapshots and mapping (`FR-X-4`..`FR-X-7`)
 - [ ] **Step 29 (B):** Assessment engine and downgrade guard (`FR-X-5`, `FR-X-8`..`FR-X-11`)
 - [ ] **Step 30 (B):** VEX/feedback exports and DB write-isolation verification (`FR-X-12`..`FR-X-14`)
 - [ ] **Step F8 (F):** Vulnerability Context screens & sign-off flows (`S13a`..`S13c`)
@@ -115,6 +115,11 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 27 (B) — Importers, normalize, root-cause group (`2026-12-02`)
+- Implemented `tmp.vuln.models`, `tmp.vuln.parsers` (XXE-safe `defusedxml`, size-capped, secret/PII-redacted parsers for SARIF 2.x, CycloneDX JSON/XML, SPDX JSON, Trivy JSON, OWASP Dependency-Check JSON, and OWASP ZAP JSON/XML), and `tmp.vuln.dedupe` (deterministic SHA-256 fingerprints and cross-tool root-cause grouping across SCA CVEs, SAST `±3`-line hits, DAST URLs, and IaC resources).
+- Extended `tmp.vuln.repositories`, added `VulnService` (`tmp.vuln.service`), feature-flagged `/api/v1/vuln/{imports,findings}` routes (`api/routers/vuln.py`, `api/schemas/vuln.py`) gated on `features.vuln_context` / `TMP_FEATURE_VULN_CONTEXT`, and added `tmp findings import [--snapshot S] FILE...` (`tmp.cli.{client,main}`, `FR-I-4`, `DEC-0045`).
+- Verified across Step 27 unit (`test_FR_X_1_to_3_I_4_vuln_importers.py`) and PostgreSQL RLS integration (`test_FR_X_1_to_3_I_4_vuln_import_pipeline.py`) tests (`7` passed, `85%` coverage across `tmp.vuln` + `routers/vuln`, `13/13` `import-linter` contracts kept, `mypy` `0` errors) and full `./ci/all`.
 
 ### Phase 2 Exit — Artifact Benchmark, Incremental Efficiency, NFR-8 Usability & Self-Security Checklist (`2026-12-02`)
 - Created artifact-only synthetic architecture benchmark (`eval/synthetic/mini_payments_artifacts/` + `eval/gold/mini_payments_artifacts/`), extended `eval/runner.py` & `eval/smoke.py` (`DEFAULT_BENCHMARKS`), and proved artifact-pack metrics pass all `12-TEST-EVAL.md` thresholds (`entry_point_recall: 1.0`, `threat_recall: 1.0`, `evidence_validity_rate: 1.0`, `stability: 1.0`, `beats_baseline: true`, `violations: []`).

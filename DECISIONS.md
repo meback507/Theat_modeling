@@ -402,5 +402,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Ensures deterministic rules-only parity across code and artifact pipelines (`FR-L-8`), integrates artifact-pack accuracy continuously into `ci/all` (`eval/smoke.py`), and validates incremental efficiency (`<= 0.30`), `NFR-8` baseline time, and all Self-security controls on real PostgreSQL containers.
 
+## DEC-0045: Step 27 Vulnerability Context Feature Flag Gating, Idempotent Batch Imports & Cross-Tool Root-Cause Grouping
+- **Step:** Step 27 (Importers, normalize, root-cause group — `FR-X-1`..`FR-X-3`, `FR-I-4`)
+- **Problem:** `01-SRS.md` §2.15 and `08-API-SPEC.md` §9 gate `/api/v1/vuln/*` on `features.vuln_context` while requiring idempotency on `POST /vuln/imports`, full OpenAPI visibility matching `08-API-SPEC.md`, strict write isolation away from core model tables (`FR-X-14`), and deterministic cross-tool deduplication across SAST (`SARIF` Semgrep/CodeQL), SCA (`CycloneDX`/`SPDX`/`Trivy`/`Dependency-Check`), and DAST (`OWASP ZAP` JSON/XML) schemas.
+- **Options:**
+  1. Conditionally omit `/vuln` routes from `FastAPI` router registration at startup (dropping them from generated OpenAPI when `features.vuln_context=false`) and add extra un-specced columns to `vuln_imports`/`vuln_groups`.
+  2. Always mount `vuln_router` in `api/app.py` (preserving complete OpenAPI contract parity) while gating every `/api/v1/vuln/*` request via `require_vuln_enabled` (`404 NotFoundError` when `features.vuln_context` is `False`, plus `TMP_FEATURE_VULN_CONTEXT` env override in `config.py`); preserve `03-DATA-MODEL.md` DDL untouched (`0001_vuln_schema.py`) by persisting `idempotency_key`, filename, and batch totals inside `vuln_imports.counts` JSONB and resolving existing `VulnGroupORM` rows scoped to imports sharing the same `snapshot_id`; and combine canonical PURL/CVE/weakness/endpoint root-cause keys with `±3`-line SAST proximity grouping in `tmp.vuln.dedupe`.
+- **Choice:** Option 2.
+- **Reason:** Keeps generated OpenAPI accurate at all times, enforces dynamic feature-flag isolation without touching `vuln_*` migrations unless `vuln_context` is enabled, preserves strict `import-linter` isolation (`13/13` kept) and `03-DATA-MODEL.md` schema alignment, and accurately merges duplicates across all 7 supported formats without false cross-snapshot leakage.
+
 
 

@@ -167,6 +167,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_diff.add_argument("--no-fail-on-reopened", action="store_true", default=False)
     p_diff.add_argument("--out", type=Path, default=None)
 
+    # tmp findings import [--snapshot S] [--tool T] [--format F] FILE...
+    p_findings = sub.add_parser("findings", help="Vulnerability Context finding commands")
+    findings_sub = p_findings.add_subparsers(dest="subcommand", required=True)
+    p_find_import = findings_sub.add_parser(
+        "import", help="Import SARIF, SBOM, Trivy, Dependency-Check, or ZAP files"
+    )
+    p_find_import.add_argument("--snapshot", default=None, dest="snapshot_id")
+    p_find_import.add_argument("--tool", default=None)
+    p_find_import.add_argument("--format", default=None, dest="fmt")
+    p_find_import.add_argument("files", nargs="+", type=Path)
+
     return parser
 
 
@@ -303,6 +314,16 @@ def main(
                     args.out.write_text(json.dumps(gate_res, indent=2), encoding="utf-8")
                 _write_json(out, gate_res)
                 return int(gate_res["exit_code"])
+
+            if args.command == "findings" and args.subcommand == "import":
+                res = client.import_vuln_findings(
+                    file_paths=list(args.files),
+                    snapshot_id=args.snapshot_id,
+                    tool=args.tool,
+                    fmt=args.fmt,
+                )
+                _write_json(out, res)
+                return 0
 
     except (CliError, httpx.HTTPError, yaml.YAMLError, OSError) as exc:
         err.write(f"error: {exc}\n")

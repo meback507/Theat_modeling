@@ -208,6 +208,12 @@ def _apply_env_overrides(data: dict[str, Any]) -> dict[str, Any]:
     if login_max is not None:
         rate_section["login_max_attempts"] = int(login_max)
     data["rate_limits"] = rate_section
+
+    feature_section = dict(data.get("features", {}))
+    vuln_flag = os.environ.get("TMP_FEATURE_VULN_CONTEXT")
+    if vuln_flag is not None:
+        feature_section["vuln_context"] = vuln_flag.strip().lower() in {"1", "true", "yes"}
+    data["features"] = feature_section
     return data
 
 

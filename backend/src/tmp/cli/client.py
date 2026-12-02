@@ -240,3 +240,32 @@ class CliApiClient:
         out_path.write_bytes(dl_resp.content)
         status_doc["saved_to"] = str(out_path)
         return status_doc
+
+    def import_vuln_findings(
+        self,
+        *,
+        file_paths: list[Path],
+        snapshot_id: str | None = None,
+        tool: str | None = None,
+        fmt: str | None = None,
+    ) -> dict[str, Any]:
+        """Upload one or more scanner/SBOM finding files to `/api/v1/vuln/imports` (`FR-I-4`)."""
+        if not file_paths:
+            raise CliError("Provide at least one finding file to import")
+        files_payload: list[tuple[str, tuple[str, bytes, str]]] = []
+        for path in file_paths:
+            if not path.is_file():
+                raise CliError(f"Finding file not found: {path}")
+            files_payload.append(
+                ("files", (path.name, path.read_bytes(), "application/octet-stream"))
+            )
+        form_data: dict[str, str] = {}
+        if snapshot_id:
+            form_data["snapshot_id"] = snapshot_id
+        if tool:
+            form_data["tool"] = tool
+        if fmt:
+            form_data["format"] = fmt
+        resp = self._client.post("/api/v1/vuln/imports", data=form_data, files=files_payload)
+        _raise_for_http_error(resp)
+        return dict(resp.json())

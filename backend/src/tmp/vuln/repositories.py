@@ -273,3 +273,91 @@ class VulnRepository:
                 )
             ).all()
         )
+
+    def list_imports(
+        self,
+        *,
+        snapshot_id: uuid.UUID | None = None,
+    ) -> list[VulnImportORM]:
+        stmt = select(VulnImportORM).order_by(VulnImportORM.imported_at.desc(), VulnImportORM.id)
+        if snapshot_id is not None:
+            stmt = stmt.where(VulnImportORM.snapshot_id == snapshot_id)
+        return list(self._session.scalars(stmt).all())
+
+    def find_imports_by_idempotency_key(self, idempotency_key: str) -> list[VulnImportORM]:
+        rows = list(
+            self._session.scalars(
+                select(VulnImportORM).order_by(VulnImportORM.imported_at.asc(), VulnImportORM.id)
+            ).all()
+        )
+        return [
+            row
+            for row in rows
+            if isinstance(row.counts, dict) and row.counts.get("idempotency_key") == idempotency_key
+        ]
+
+    def list_groups_for_scope(self, *, snapshot_id: uuid.UUID | None) -> list[VulnGroupORM]:
+        """List existing groups linked to imports of the matching snapshot scope."""
+        imp_stmt = select(VulnImportORM.id)
+        if snapshot_id is None:
+            imp_stmt = imp_stmt.where(VulnImportORM.snapshot_id.is_(None))
+        else:
+            imp_stmt = imp_stmt.where(VulnImportORM.snapshot_id == snapshot_id)
+        import_ids = list(self._session.scalars(imp_stmt).all())
+        if not import_ids:
+            return []
+        group_ids = list(
+            self._session.scalars(
+                select(VulnFindingORM.group_id)
+                .where(
+                    VulnFindingORM.import_id.in_(import_ids),
+                    VulnFindingORM.group_id.is_not(None),
+                )
+                .distinct()
+            ).all()
+        )
+        clean_ids = [gid for gid in group_ids if gid is not None]
+        if not clean_ids:
+            return []
+        return list(
+            self._session.scalars(
+                select(VulnGroupORM).where(VulnGroupORM.id.in_(clean_ids)).order_by(VulnGroupORM.id)
+            ).all()
+        )
+
+    def list_all_groups(self, *, snapshot_id: uuid.UUID | None = None) -> list[VulnGroupORM]:
+        if snapshot_id is not None:
+            return self.list_groups_for_scope(snapshot_id=snapshot_id)
+        return list(self._session.scalars(select(VulnGroupORM).order_by(VulnGroupORM.id)).all())
+
+    def list_findings_for_groups(
+        self,
+        group_ids: list[uuid.UUID],
+    ) -> list[VulnFindingORM]:
+        if not group_ids:
+            return []
+        return list(
+            self._session.scalars(
+                select(VulnFindingORM)
+                .where(VulnFindingORM.group_id.in_(group_ids))
+                .order_by(VulnFindingORM.id)
+            ).all()
+        )
+
+    def list_latest_tiers_for_groups(
+        self,
+        group_ids: list[uuid.UUID],
+        *,
+        snapshot_id: uuid.UUID | None = None,
+    ) -> dict[uuid.UUID, str]:
+        if not group_ids:
+            return {}
+        stmt = select(VulnAssessmentORM).where(VulnAssessmentORM.group_id.in_(group_ids))
+        if snapshot_id is not None:
+            stmt = stmt.where(VulnAssessmentORM.snapshot_id == snapshot_id)
+        stmt = stmt.order_by(VulnAssessmentORM.created_at.desc(), VulnAssessmentORM.id.desc())
+        out: dict[uuid.UUID, str] = {}
+        for row in self._session.scalars(stmt).all():
+            if row.group_id not in out:
+                out[row.group_id] = row.tier
+        return out

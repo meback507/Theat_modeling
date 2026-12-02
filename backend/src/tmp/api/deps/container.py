@@ -43,6 +43,7 @@ from tmp.core.model.risk import RiskService
 from tmp.core.model.run_service import RunService
 from tmp.outputs.service import OutputsService
 from tmp.review.service import ReviewService
+from tmp.vuln.service import VulnService
 from tmp.workers.dispatcher import CeleryRunDispatcher
 
 
@@ -68,6 +69,7 @@ class AppRuntime:
     risk_service: RiskService
     review_service: ReviewService
     outputs_service: OutputsService
+    vuln_service: VulnService
     platform_settings_service: PlatformSettingsService
     notification_service: NotificationService
     webhook_dispatcher: WebhookDispatcher
@@ -224,6 +226,11 @@ def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
             webhook_dispatcher=webhook_dispatcher,
         ),
         outputs_service=OutputsService(
+            session_factory=session_factory,
+            artifact_store=artifact_store,
+            settings=cfg,
+        ),
+        vuln_service=VulnService(
             session_factory=session_factory,
             artifact_store=artifact_store,
             settings=cfg,

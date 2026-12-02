@@ -35,6 +35,9 @@ from tmp.api.routers import (
 from tmp.api.routers import (
     threats as threats_router,
 )
+from tmp.api.routers import (
+    vuln as vuln_router,
+)
 from tmp.core.common.config import AppSettings
 
 
@@ -78,6 +81,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     v1.include_router(audit_router.router)
     v1.include_router(threats_router.router)
     v1.include_router(exports_router.router)
+    v1.include_router(vuln_router.router)
     app.include_router(v1)
     return app
 

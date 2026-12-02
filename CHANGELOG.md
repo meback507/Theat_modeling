@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 27 — Vulnerability Context Importers, Normalization, Grouping & CLI (`FR-X-1`..`FR-X-3`, `FR-I-4`)
+
+- **Isolated Finding Parsers & Root-Cause Deduplication (`tmp.vuln.models`, `tmp.vuln.parsers`, `tmp.vuln.dedupe`):**
+  - Implemented XXE-safe (`defusedxml`), size-bounded, secret/PII-redacted parsers and format auto-detection for SARIF 2.x, CycloneDX (JSON/XML), SPDX JSON, Trivy JSON (`Vulnerabilities`, `Misconfigurations`, redacted `Secrets`), OWASP Dependency-Check JSON, and OWASP ZAP (JSON/XML), rejecting empty, corrupt, unrecognized, or XXE payloads with typed `ValidationError` (`422`).
+  - Normalized findings with deterministic per-tool SHA-256 `fingerprint` and canonical cross-tool `root_cause_key` (`pkg:cve|pkg|ver`, `url:weakness|method|path|param`, `res:weakness|resource`, `code:weakness|file|anchor_line` with `±3`-line SAST proximity merging) so Trivy + CycloneDX + SPDX + Dependency-Check, Semgrep + CodeQL, and ZAP JSON + XML duplicates merge cleanly (`FR-X-2`, `FR-X-3`).
+- **`VulnService`, Feature-Flagged `/api/v1/vuln/*` API & CLI (`tmp.vuln.service`, `tmp.vuln.repositories`, `api/routers/vuln.py`, `api/schemas/vuln.py`, `cli/{client,main}.py`):**
+  - Added `POST /api/v1/vuln/imports` (`202`, `AutomationPrincipal` allowing `CI_CLIENT`, multipart `files`/`file`, `Idempotency-Key`, rate limiting, `@audited`), `GET /api/v1/vuln/imports`, `GET /api/v1/vuln/imports/{id}`, `GET /api/v1/vuln/findings` (filtered by severity, mapped, snapshot, tier, `q`), and `GET /api/v1/vuln/findings/{group_id}` gated behind `features.vuln_context` / `TMP_FEATURE_VULN_CONTEXT` (`DEC-0045`).
+  - Added `tmp findings import [--snapshot S] [--tool T] [--format F] FILE...` (`FR-I-4`) talking strictly over HTTP multipart API, verified across Step 27 unit & PostgreSQL RLS integration tests (`85%` coverage across `tmp.vuln` + `routers/vuln`, `13/13` `import-linter` contracts kept).
+
 ### Phase 2 Exit — Artifact Benchmark, Incremental Efficiency, `NFR-8` Usability & Self-Security Checklist
 
 - **Artifact-Only Benchmark & Evaluation (`eval/synthetic/mini_payments_artifacts/`, `eval/gold/mini_payments_artifacts/`, `eval/runner.py`, `eval/smoke.py`):**
