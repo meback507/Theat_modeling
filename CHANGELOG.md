@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step F8 — Vulnerability Context UI Screens (`S13a`–`S13c`), Downgrade Guard & Sign-Off Flows (`FR-X-5`, `FR-X-9`, `FR-X-10`, `FR-X-12`)
+
+- **Typed Vulnerability Context API Client (`frontend/src/api/vuln.ts`, `api/client.ts`):**
+  - Added typed client functions for snapshots (`platform_model`, `otm_import`, `none`), multipart scanner/SBOM imports, EPSS/KEV intel uploads, per-attack-class control effectiveness, deterministic assessments, manual remaps, guarded downgrade proposals, Security Lead sign-off, and blob export downloads (`apiRequestBlob`).
+- **Vulnerability Context Workspace (`S13a`–`S13c`, `frontend/src/features/vuln/VulnerabilityContextScreen.tsx`, `VulnDialogs.tsx`, `App.tsx`):**
+  - Added `/vuln` workspace route and nav item implementing snapshot freezing (`S13a`), scanner & exploit-intel uploads, `raw -> groups` deduplicated inbox (`S13b`) displaying **original severity (`SeverityBadge`) beside tier (`TierBadge`)**, explicit `"no-architectural-context"` (with context questionnaire) and `"stale-snapshot"` `Banner` warnings, and detail inspector (`S13c`) showing factor rationales, model-drafted explanation notice, manual remap, verified-control management, and OpenVEX/CycloneDX VEX/SARIF/CSV/Management/Feedback exports.
+  - Added guarded `ProposeDowngradeDialog` (strictly restricting evidence selection to verified snapshot controls + required reason + expiry + snapshot-change re-review) and `SignOffDowngradeDialog` restricted exclusively to `role === "security_lead"`, passing ESLint, `tsc -b`, `vite build`, and all `32` Vitest + zero-`axe` checks.
+
 ### Step 30 — Vulnerability Context VEX, Prioritized & Feedback Exports + DB Privilege Isolation (`FR-X-12`..`FR-X-14`)
 
 - **VEX, Prioritized List & Report Exporters (`tmp.vuln.exports`, `api/routers/vuln.py`, `api/schemas/vuln.py`):**

@@ -28,6 +28,7 @@ import { RunDetailScreen } from "./features/runs/RunDetailScreen";
 import { SettingsScreen } from "./features/settings/SettingsScreen";
 import { ThreatRegisterScreen } from "./features/threats/ThreatRegisterScreen";
 import { VersionsDiffScreen } from "./features/versions/VersionsDiffScreen";
+import { VulnerabilityContextScreen } from "./features/vuln/VulnerabilityContextScreen";
 import { DesignShowcasePage } from "./routes/DesignShowcasePage";
 
 const NAV_ITEMS: NavItem[] = [
@@ -36,6 +37,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "threats", label: "Threats", href: "/threats" },
   { id: "coverage", label: "Coverage", href: "/coverage" },
   { id: "runs", label: "Runs", href: "/runs" },
+  { id: "vuln", label: "Vuln Context", href: "/vuln", featureFlagged: true },
   { id: "reports", label: "Reports", href: "/reports" },
   { id: "settings", label: "Settings", href: "/settings" },
   { id: "audit", label: "Audit", href: "/audit" },
@@ -51,6 +53,7 @@ type SessionState =
 type ParsedRoute =
   | { kind: "projects" }
   | { kind: "new_project" }
+  | { kind: "vuln" }
   | { kind: "settings" }
   | { kind: "audit" }
   | { kind: "project_overview"; projectId: string }
@@ -73,6 +76,9 @@ function parseAppRoute(locationLike: { pathname: string; search: string }): Pars
   const { pathname, search } = locationLike;
   if (pathname === "/settings" || pathname === "/settings/") {
     return { kind: "settings" };
+  }
+  if (pathname === "/vuln" || pathname === "/vuln/") {
+    return { kind: "vuln" };
   }
   if (pathname === "/audit" || pathname === "/audit/") {
     return { kind: "audit" };
@@ -364,6 +370,7 @@ export function App() {
   const routeProjectId =
     route.kind === "projects" ||
     route.kind === "new_project" ||
+    route.kind === "vuln" ||
     route.kind === "settings" ||
     route.kind === "audit"
       ? selectedProjectId || projects[0]?.id || "default"
@@ -377,19 +384,21 @@ export function App() {
   const activeNav =
     route.kind === "settings"
       ? "settings"
-      : route.kind === "audit"
-        ? "audit"
-        : route.kind === "project_run"
-          ? "runs"
-          : route.kind === "project_model"
-            ? "models"
-            : route.kind === "project_threats"
-              ? "threats"
-              : route.kind === "project_coverage"
-                ? "coverage"
-                : route.kind === "project_reports"
-                  ? "reports"
-                  : "projects";
+      : route.kind === "vuln"
+        ? "vuln"
+        : route.kind === "audit"
+          ? "audit"
+          : route.kind === "project_run"
+            ? "runs"
+            : route.kind === "project_model"
+              ? "models"
+              : route.kind === "project_threats"
+                ? "threats"
+                : route.kind === "project_coverage"
+                  ? "coverage"
+                  : route.kind === "project_reports"
+                    ? "reports"
+                    : "projects";
   const activeTab =
     route.kind === "project_inputs"
       ? "inputs"
@@ -422,6 +431,14 @@ export function App() {
       section: "Navigation",
       onSelect: () => {
         navigateTo("/settings");
+      },
+    },
+    {
+      id: "nav-vuln",
+      label: "Open Vulnerability Context",
+      section: "Navigation",
+      onSelect: () => {
+        navigateTo("/vuln");
       },
     },
     {
@@ -461,6 +478,14 @@ export function App() {
           user={session.user}
           theme={theme}
           onChangeTheme={setTheme}
+        />
+      );
+    }
+    if (route.kind === "vuln") {
+      return (
+        <VulnerabilityContextScreen
+          user={session.user}
+          activeProjectId={selectedProjectId || projects[0]?.id}
         />
       );
     }
@@ -671,6 +696,8 @@ export function App() {
       onNavigate={(item) => {
         if (item.id === "projects") {
           navigateTo("/projects");
+        } else if (item.id === "vuln") {
+          navigateTo("/vuln");
         } else if (item.id === "settings") {
           navigateTo("/settings");
         } else if (item.id === "audit") {
@@ -710,6 +737,7 @@ export function App() {
       tabs={
         route.kind === "projects" ||
         route.kind === "new_project" ||
+        route.kind === "vuln" ||
         route.kind === "settings" ||
         route.kind === "audit"
           ? undefined

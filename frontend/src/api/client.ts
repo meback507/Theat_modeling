@@ -104,6 +104,19 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   return (await res.json()) as T;
 }
 
+export async function apiRequestBlob(
+  path: string,
+  init: RequestInit = {},
+): Promise<{ blob: Blob; filename: string; sha256: string | null }> {
+  const res = await performFetch(path, init);
+  const disposition = res.headers.get("Content-Disposition") ?? "";
+  const match = /filename="?([^";]+)"?/i.exec(disposition);
+  const filename = match?.[1] ?? "export.dat";
+  const sha256 = res.headers.get("X-Content-SHA256");
+  const blob = await res.blob();
+  return { blob, filename, sha256 };
+}
+
 export async function apiRequestVoid(path: string, init: RequestInit = {}): Promise<void> {
   await performFetch(path, init);
 }

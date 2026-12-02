@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **38 / 40 itemized steps + Phase 1 & Phase 2 Exit complete** (Phase 0, Phase 1, and Phase 2 100% done; Phase 2b **Steps 27–30 (B)** done, **Step F8 (F)** & **Step 31 (B)** remain; Phases 3–5 remain outlines).
+- **Completion:** **39 / 40 itemized steps + Phase 1 & Phase 2 Exit complete** (Phase 0, Phase 1, and Phase 2 100% done; Phase 2b **Steps 27–30 (B) & Step F8 (F)** done, **Step 31 (B)** & Phase 2b Exit remain; Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** **Step 30 (B) Complete** (`FR-X-12`..`FR-X-14`: schema-validated OpenVEX/CycloneDX VEX, CSV/JSON/SARIF/management/feedback exports, `POST /api/v1/vuln/exports`, and `tmp_vuln_runtime` DB write-isolation migration).
+- **Latest Verified Baseline:** **Step F8 (F) Complete** (`S13a`–`S13c`: Vulnerability Context snapshots/imports workspace, tier vs original severity inbox, `no-architectural-context` & `stale-snapshot` banners, verified-control downgrade proposal & Security Lead sign-off dialogs, and VEX/SARIF/report exports).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Complete | **Steps 21–26 (B), F7 (F) & Phase 2 Exit verified** |
-| Phase 2b — Vulnerability Context | Step 27..31, F8 | In progress | **Steps 27–30 (B) done**; next: **Step F8 (F)** (`S13a`–`S13c`) & **Step 31 (B)** |
+| Phase 2b — Vulnerability Context | Step 27..31, F8 | In progress | **Steps 27–30 (B) & F8 (F) done**; next: **Step 31 (B)** (labeled VC eval — 0 wrongly downgraded) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step 30 (B) Complete** — advancing directly to **Step F8 (F): Vulnerability Context screens & sign-off flows** (`S13a`..`S13c`).
+**Current Step:** **Step F8 (F) Complete** — advancing directly to **Step 31 (B): Vulnerability Context labeled evaluation (`FR-H-4`, 0 wrongly downgraded)**.
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -28,15 +28,15 @@
 | Milestone | Remaining Scope | Solo Engineer (Hrs) | AI-Assisted + Review (Hrs) |
 |---|---|---:|---:|
 | **Phase 1 & Phase 2** | **0 steps remaining (Phase 2 Exit complete)** | 0 | 0 |
-| **Phase 2b (Vulnerability Context)** | Steps `F8`, `31` (`Steps 27–30 done`) | 32 – 47 | 7 – 10 |
-| **Phases 2–2b Subtotal (Detailed)** | **2 itemized steps (`F8`, `31`)** | **32 – 47** | **7 – 10** |
+| **Phase 2b (Vulnerability Context)** | Step `31` + Phase 2b Exit (`Steps 27–30, F8 done`) | 16 – 24 | 3 – 5 |
+| **Phases 2–2b Subtotal (Detailed)** | **1 itemized step (`31`)** | **16 – 24** | **3 – 5** |
 | **Phases 3–5 (Outlines)** | Cloud/AI/Adapters, IT Estate, Hardening + pentest | 240 – 370 | 50 – 79 |
-| **Grand Total (All Phases 2b–5)** | **Remaining platform roadmap** | **272 – 417** | **57 – 89** |
+| **Grand Total (All Phases 2b–5)** | **Remaining platform roadmap** | **256 – 394** | **53 – 84** |
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
-2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has Phase 2 Exit and **Steps 27–30 (B)** complete (`38 / 40` itemized steps).
-3. Start **Step F8 (F): Vulnerability Context screens & sign-off flows** (`S13a`–`S13c`: snapshot freeze/upload + intel upload, context findings inbox with tier vs original severity + `no-architectural-context` & `stale-snapshot` banners, finding detail drawer with downgrade proposal/Security Lead sign-off dialogs, and VEX/report exports).
+2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has Phase 2 Exit and **Steps 27–30 (B) & F8 (F)** complete (`39 / 40` itemized steps).
+3. Start **Step 31 (B): Vulnerability Context evaluation (`FR-H-4`)**: build labeled exploitable/not-exploitable Vulnerability Context benchmark datasets + gold labels, integrate `eval/runner.py` metrics (`wrongly_downgraded_exploitable_findings == 0`, `vc_mapping_accuracy`, `vc_dedupe_accuracy`), and enforce Phase 2b Exit gate.
 
 ---
 
@@ -104,7 +104,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 28 (B):** Frozen snapshots and mapping (`FR-X-4`..`FR-X-7`)
 - [x] **Step 29 (B):** Assessment engine and downgrade guard (`FR-X-5`, `FR-X-8`..`FR-X-11`)
 - [x] **Step 30 (B):** VEX/feedback exports and DB write-isolation verification (`FR-X-12`..`FR-X-14`)
-- [ ] **Step F8 (F):** Vulnerability Context screens & sign-off flows (`S13a`..`S13c`)
+- [x] **Step F8 (F):** Vulnerability Context screens & sign-off flows (`S13a`..`S13c`)
 - [ ] **Step 31 (B):** Vulnerability Context labeled evaluation — **0 wrongly downgraded** (`FR-H-4`)
 
 ### Phases 3–5: Expansion & Hardening
@@ -115,6 +115,11 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step F8 (F) — Vulnerability Context screens & sign-off flows (`2026-12-02`)
+- Added typed Vulnerability Context API client (`frontend/src/api/vuln.ts`, `apiRequestBlob` in `api/client.ts`) and `/vuln` workspace route & nav rail integration (`frontend/src/App.tsx`).
+- Implemented `VulnerabilityContextScreen.tsx` & `VulnDialogs.tsx` covering `S13a` (context snapshot freeze/select + imports + EPSS/KEV intel upload), `S13b` (deduplicated `raw -> groups` inbox displaying `SeverityBadge` beside `TierBadge`, filters, and OpenVEX/CycloneDX VEX/SARIF/CSV/Management/Feedback exports), and `S13c` (factor breakdown, model-drafted explanation notice, manual remap, verified-control recording, `ProposeDowngradeDialog` restricting selection strictly to verified snapshot controls + expiry, and `SignOffDowngradeDialog` gated to `role === "security_lead"`).
+- Rendered `"no-architectural-context"` (with questionnaire) and `"stale-snapshot"` design-system `Banner` warnings plus loading/empty/feature-disabled/RBAC/error states, passing ESLint (`0` errors), `tsc -b`, `vite build`, and all `32` Vitest + zero-`axe` checks.
 
 ### Step 30 (B) — VEX/feedback exports and DB write-isolation verification (`2026-12-02`)
 - Implemented schema-validated exporters (`tmp.vuln.exports`) for OpenVEX v0.2.0 (`vex_openvex`), CycloneDX 1.5 JSON VEX (`vex_cyclonedx`), CSV (formula-injection safe), JSON, SARIF 2.1.0 (with `properties.tmp` context metadata), Markdown management reports (`report`), and JSON model feedback reports (`feedback` listing confirmed exploits and modeled threats with zero scanner coverage), wired via `POST /api/v1/vuln/exports` returning downloadable attachments (`FR-X-12`, `FR-X-13`, `08-API-SPEC.md` §9).
