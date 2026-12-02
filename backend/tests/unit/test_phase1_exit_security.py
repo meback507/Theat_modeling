@@ -332,6 +332,22 @@ def _prompt_variables_and_payload(
                 ],
             },
         )
+    if prompt_id == "P-VULN-MAP":
+        return (
+            {
+                "finding_summary": json.dumps(
+                    {"tool": "trivy", "rule_id": "CVE-2022-42003", "note": snippet_meta}
+                ),
+                "candidate_nodes_json": json.dumps(
+                    [{"stable_key": "component:billing-service", "name": "Billing"}]
+                ),
+            },
+            {
+                "node_stable_key": "component:billing-service",
+                "confidence": 0.75,
+                "rationale": "Matched candidate package usage.",
+            },
+        )
     raise AssertionError(f"Prompt '{prompt_id}' missing Phase 1 exit injection test payload")
 
 
@@ -399,6 +415,7 @@ def test_FR_L_3_FR_V_7_all_prompts_defend_against_all_injection_fixtures() -> No
                 "P-RISK-FACTORS",
                 "P-REQ-TESTS",
                 "P-REPORT-SUMMARY",
+                "P-VULN-MAP",
             }:
                 assert outcome.status == "unknown"
 

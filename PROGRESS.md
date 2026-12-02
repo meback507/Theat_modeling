@@ -5,21 +5,21 @@
 
 ## Status Summary
 
-- **Completion:** **35 / 40 itemized steps + Phase 1 & Phase 2 Exit complete** (Phase 0, Phase 1, and Phase 2 100% done; Phase 2b **Step 27 (B)** done, Steps `28..31` & `F8` remain; Phases 3–5 remain outlines).
+- **Completion:** **36 / 40 itemized steps + Phase 1 & Phase 2 Exit complete** (Phase 0, Phase 1, and Phase 2 100% done; Phase 2b **Steps 27–28 (B)** done, Steps `29..31` & `F8` remain; Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** **Step 27 (B) Complete** (`FR-X-1`..`FR-X-3`, `FR-I-4`: SARIF, CycloneDX JSON/XML, SPDX JSON, Trivy JSON, Dependency-Check JSON, ZAP JSON/XML parsers, root-cause grouping, `/api/v1/vuln/imports` + `/findings` endpoints, and `tmp findings import` CLI).
+- **Latest Verified Baseline:** **Step 28 (B) Complete** (`FR-X-4`..`FR-X-7`: immutable `platform_model`/`otm_import`/`none` snapshots, deterministic + `P-VULN-MAP` finding-to-node mapping, and manual remap API).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Complete | **Steps 21–26 (B), F7 (F) & Phase 2 Exit verified** |
-| Phase 2b — Vulnerability Context | Step 27..31, F8 | In progress | **Step 27 (B) done**; next: **Step 28 (B)** (snapshots & mapping) |
+| Phase 2b — Vulnerability Context | Step 27..31, F8 | In progress | **Steps 27–28 (B) done**; next: **Step 29 (B)** (assessment engine & downgrade guard) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step 27 (B) Complete** — advancing directly to **Step 28 (B): Snapshots and mapping** (`FR-X-4`..`FR-X-7`).
+**Current Step:** **Step 28 (B) Complete** — advancing directly to **Step 29 (B): Assessment engine and downgrade guard** (`FR-X-5`, `FR-X-8`..`FR-X-11`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -28,15 +28,15 @@
 | Milestone | Remaining Scope | Solo Engineer (Hrs) | AI-Assisted + Review (Hrs) |
 |---|---|---:|---:|
 | **Phase 1 & Phase 2** | **0 steps remaining (Phase 2 Exit complete)** | 0 | 0 |
-| **Phase 2b (Vulnerability Context)** | Steps `28..31`, `F8` (`Step 27 done`) | 80 – 115 | 16 – 24.5 |
-| **Phases 2–2b Subtotal (Detailed)** | **5 itemized steps (`28..31`, `F8`)** | **80 – 115** | **16 – 24.5** |
+| **Phase 2b (Vulnerability Context)** | Steps `29..31`, `F8` (`Steps 27–28 done`) | 64 – 92 | 13 – 19.5 |
+| **Phases 2–2b Subtotal (Detailed)** | **4 itemized steps (`29..31`, `F8`)** | **64 – 92** | **13 – 19.5** |
 | **Phases 3–5 (Outlines)** | Cloud/AI/Adapters, IT Estate, Hardening + pentest | 240 – 370 | 50 – 79 |
-| **Grand Total (All Phases 2b–5)** | **Remaining platform roadmap** | **320 – 485** | **66 – 103.5** |
+| **Grand Total (All Phases 2b–5)** | **Remaining platform roadmap** | **304 – 462** | **63 – 98.5** |
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
-2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has Phase 2 Exit and **Step 27 (B)** complete (`35 / 40` itemized steps).
-3. Start **Step 28 (B): Frozen snapshots and mapping** (`FR-X-4`..`FR-X-7`): read-only model snapshot reader (`tmp.core.model.snapshots`), `platform_model`/`otm_import`/`none` snapshot endpoints (`POST/GET /api/v1/vuln/snapshots`), deterministic + `P-VULN-MAP` mapping (`tmp.vuln.mapper`), and manual remap (`POST /api/v1/vuln/findings/{groupId}/mapping`).
+2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has Phase 2 Exit and **Steps 27–28 (B)** complete (`36 / 40` itemized steps).
+3. Start **Step 29 (B): Assessment engine and downgrade guard** (`FR-X-5`, `FR-X-8`..`FR-X-11`): EPSS/KEV intel ingest (`PUT /vuln/intel/{kind}`), snapshot control-effectiveness overrides (`GET/PUT /vuln/snapshots/{id}/controls`), deterministic assessment engine + `P-VULN-EXPLAIN`, strict downgrade guard (`POST /vuln/assessments/{aid}/decisions`, `POST /vuln/decisions/{did}/sign-off`), and re-review on snapshot changes.
 
 ---
 
@@ -101,7 +101,7 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 
 ### Phase 2b: Vulnerability Context (Separate Module)
 - [x] **Step 27 (B):** Importers, normalize, root-cause group (`FR-X-1`..`FR-X-3`, `FR-I-4`)
-- [ ] **Step 28 (B):** Frozen snapshots and mapping (`FR-X-4`..`FR-X-7`)
+- [x] **Step 28 (B):** Frozen snapshots and mapping (`FR-X-4`..`FR-X-7`)
 - [ ] **Step 29 (B):** Assessment engine and downgrade guard (`FR-X-5`, `FR-X-8`..`FR-X-11`)
 - [ ] **Step 30 (B):** VEX/feedback exports and DB write-isolation verification (`FR-X-12`..`FR-X-14`)
 - [ ] **Step F8 (F):** Vulnerability Context screens & sign-off flows (`S13a`..`S13c`)
@@ -115,6 +115,11 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 28 (B) — Frozen snapshots and mapping (`2026-12-02`)
+- Added read-only model snapshot serializer `read_model_version_snapshot` (`tmp.core.model.snapshots`) exporting canonical nodes, edges, facts, evidence refs, threats, and applied controls into frozen Open Threat Model (OTM) documents with deterministic SHA-256 `content_hash`, alongside `parse_otm_snapshot` and `build_none_snapshot` (`tmp.vuln.snapshots`, `FR-X-4`, `FR-X-5`, `DEC-0046`).
+- Implemented deterministic + validated LLM fallback mapping (`tmp.vuln.mapper`, `backend/prompts/P-VULN-MAP/`) scoring URL/HTTP paths, IaC resources, PURL/packages, and source file paths exclusively against `vuln_snapshots.otm`, keeping unmapped findings visible and exposing `POST/GET /api/v1/vuln/snapshots` and `POST /api/v1/vuln/findings/{group_id}/mapping` (`tmp.vuln.service`, `api/routers/vuln.py`, `FR-X-6`, `FR-X-7`).
+- Verified Step 28 across `test_FR_X_4_to_7_vuln_snapshots_and_mapping.py`, PostgreSQL RLS `test_FR_X_4_to_7_vuln_snapshots_mapping_pipeline.py` (confirming canonical model mutation never alters frozen snapshots), `test_phase1_exit_security.py` prompt injection suite (`P-VULN-MAP`), `mypy --strict`, `13/13` `import-linter` contracts, and `84%` coverage across Step 28 modules.
 
 ### Step 27 (B) — Importers, normalize, root-cause group (`2026-12-02`)
 - Implemented `tmp.vuln.models`, `tmp.vuln.parsers` (XXE-safe `defusedxml`, size-capped, secret/PII-redacted parsers for SARIF 2.x, CycloneDX JSON/XML, SPDX JSON, Trivy JSON, OWASP Dependency-Check JSON, and OWASP ZAP JSON/XML), and `tmp.vuln.dedupe` (deterministic SHA-256 fingerprints and cross-tool root-cause grouping across SCA CVEs, SAST `±3`-line hits, DAST URLs, and IaC resources).

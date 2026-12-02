@@ -234,6 +234,7 @@ def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
             session_factory=session_factory,
             artifact_store=artifact_store,
             settings=cfg,
+            provider_getter=lambda: runtime_box[0].llm_provider_override if runtime_box else None,
         ),
         platform_settings_service=platform_settings_service,
         notification_service=notification_service,

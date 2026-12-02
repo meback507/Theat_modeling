@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 28 — Vulnerability Context Frozen Snapshots & Architecture Mapping (`FR-X-4`..`FR-X-7`)
+
+- **Read-Only Model Snapshot Serializer & Frozen Snapshot Modes (`tmp.core.model.snapshots`, `tmp.vuln.snapshots`):**
+  - Added strict read-only `read_model_version_snapshot` serializer on canonical model tables (`nodes`, `edges`, `facts`, `evidence`, `threats`, `threat_targets`, `controls_applied`) producing frozen Open Threat Model (OTM) JSONB documents with deterministic SHA-256 `content_hash`.
+  - Added `parse_otm_snapshot` (validating uploaded JSON/YAML OTM files with `yaml.safe_load`) and `build_none_snapshot` (explicit `"No architectural context. Ranking uses exploit data only."` banner) (`FR-X-4`, `FR-X-5`, `DEC-0046`).
+- **Deterministic + `P-VULN-MAP` Mapping & Manual Remap API (`tmp.vuln.mapper`, `backend/prompts/P-VULN-MAP/`, `tmp.vuln.service`, `api/routers/vuln.py`):**
+  - Implemented deterministic mapping over frozen `vuln_snapshots.otm` in priority order (URL/HTTP endpoint -> IaC resource -> package/PURL -> source file path) (`FR-X-6`), falling back on ties only to validated `P-VULN-MAP` LLM suggestions capped by `llm_confidence_cap` (`llm_mapped`) while keeping unmapped groups visible (`unmapped`).
+  - Added `POST /api/v1/vuln/snapshots`, `GET /api/v1/vuln/snapshots`, and `POST /api/v1/vuln/findings/{group_id}/mapping` (`manual`, `confidence=1.0`), wired automatic snapshot mapping into `import_findings`, registered `P-VULN-MAP` in prompt injection suite, and verified across unit & PostgreSQL RLS integration tests (`84%` Step 28 module coverage, `13/13` `import-linter` contracts, `mypy --strict` clean on `tmp.core`).
+
 ### Step 27 — Vulnerability Context Importers, Normalization, Grouping & CLI (`FR-X-1`..`FR-X-3`, `FR-I-4`)
 
 - **Isolated Finding Parsers & Root-Cause Deduplication (`tmp.vuln.models`, `tmp.vuln.parsers`, `tmp.vuln.dedupe`):**

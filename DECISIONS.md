@@ -411,5 +411,15 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Keeps generated OpenAPI accurate at all times, enforces dynamic feature-flag isolation without touching `vuln_*` migrations unless `vuln_context` is enabled, preserves strict `import-linter` isolation (`13/13` kept) and `03-DATA-MODEL.md` schema alignment, and accurately merges duplicates across all 7 supported formats without false cross-snapshot leakage.
 
+## DEC-0046: Step 28 Read-Only Core Model Snapshots, Frozen OTM Metadata & Ambiguous Mapping Validation (`P-VULN-MAP`)
+- **Step:** Step 28 (Frozen snapshots and mapping — `FR-X-4`..`FR-X-7`)
+- **Problem:** `FR-X-4` and `FR-X-5` require snapshots (`platform_model`, `otm_import`, `none`) to freeze canonical architecture, facts, threats, and applied controls so subsequent edits to core model tables cannot mutate historical vulnerability evaluations, while `import-linter` forbids `tmp.vuln` from accessing core pipelines and requires `FR-X-14` write isolation. Simultaneously, `03-DATA-MODEL.md` `vuln_groups.mapping_status` restricts values to `auto_mapped`, `llm_mapped`, `manual`, or `unmapped` while keeping unmapped findings visible.
+- **Options:**
+  1. Query `NodeORM`/`FactORM`/`ThreatORM` directly inside `tmp.vuln` at assessment time (creating live coupling to canonical model mutations) or duplicate OTM serialization logic in `tmp.vuln` bypassing `tmp.core.model`.
+  2. Place a single pure read-only serializer `read_model_version_snapshot(...)` inside `tmp.core.model.snapshots` returning a normalized Open Threat Model (OTM) document plus frozen `attributes.tmp` (`file_paths`, `urls`, `packages`, `resources`, `facts`, `controls`) and `threats[]` metadata; freeze that JSONB once at `POST /api/v1/vuln/snapshots` creation into `vuln_snapshots.otm` with deterministic SHA-256 `content_hash`; execute `tmp.vuln.mapper` exclusively against `vuln_snapshots.otm` (URL/method+path -> IaC resource -> package/PURL -> file path/line deterministic rules first, falling back only when unambiguous ties fail to `P-VULN-MAP` validated against valid candidate `node_stable_key`s and capped by `llm_confidence_cap`); and allow Security Leads/Analysts/Admins to re-assign any group via `POST /api/v1/vuln/findings/{group_id}/mapping` (`manual`, confidence `1.0`).
+- **Choice:** Option 2.
+- **Reason:** Keeps `tmp.core` strictly independent and `tmp.vuln` completely isolated from canonical writes, preserves deterministic-first + schema-validated LLM fallback (`AGENTS.md` Rule #3), enforces `03-DATA-MODEL.md` snapshot immutability, and keeps unmapped findings visible rather than silent-dropped.
+
+
 
 

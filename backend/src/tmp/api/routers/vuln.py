@@ -16,9 +16,13 @@ from tmp.api.deps.auth import CurrentPrincipal, RuntimeDep, require_roles
 from tmp.api.schemas.vuln import (
     VulnGroupDetailResponse,
     VulnGroupListResponse,
+    VulnGroupMappingRequest,
     VulnImportBatchResponse,
     VulnImportListResponse,
     VulnImportResponse,
+    VulnSnapshotCreateRequest,
+    VulnSnapshotListResponse,
+    VulnSnapshotResponse,
 )
 from tmp.core.common.exceptions import NotFoundError, RateLimitedError, ValidationError
 from tmp.core.model.auth_service import Principal
@@ -41,6 +45,117 @@ AutomationPrincipal = Annotated[
     Principal,
     Depends(require_roles(Role.ADMIN, Role.SECURITY_LEAD, Role.ANALYST, Role.CI_CLIENT)),
 ]
+WriterPrincipal = Annotated[
+    Principal,
+    Depends(require_roles(Role.ADMIN, Role.SECURITY_LEAD, Role.ANALYST)),
+]
+
+
+def _parse_optional_uuid(raw: object, field_name: str) -> uuid.UUID | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        return uuid.UUID(raw.strip())
+    except ValueError as exc:
+        raise ValidationError(f"Invalid {field_name} UUID") from exc
+
+
+@router.post(
+    "/snapshots",
+    response_model=VulnSnapshotResponse,
+    status_code=201,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {"schema": VulnSnapshotCreateRequest.model_json_schema()},
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["source"],
+                        "properties": {
+                            "source": {
+                                "type": "string",
+                                "enum": ["platform_model", "otm_import", "none"],
+                            },
+                            "project_id": {"type": "string", "format": "uuid"},
+                            "model_version_id": {"type": "string", "format": "uuid"},
+                            "file": {"type": "string", "format": "binary"},
+                        },
+                    }
+                },
+            },
+        }
+    },
+)
+@audited(action="vuln.snapshot.created", target_kind="vuln_snapshot")
+async def create_vuln_snapshot(
+    request: Request,
+    principal: AutomationPrincipal,
+    runtime: RuntimeDep,
+) -> VulnSnapshotResponse:
+    """Freeze an immutable `platform_model`, `otm_import`, or `none` snapshot (FR-X-4, FR-X-5)."""
+    content_type = request.headers.get("content-type", "").lower()
+    if "multipart/form-data" in content_type:
+        form = await request.form()
+        src_raw = form.get("source")
+        source = src_raw.strip() if isinstance(src_raw, str) and src_raw.strip() else "otm_import"
+        proj_id = _parse_optional_uuid(form.get("project_id"), "project_id")
+        ver_id = _parse_optional_uuid(form.get("model_version_id"), "model_version_id")
+        uploaded = form.get("file")
+        otm_bytes: bytes | None = None
+        otm_fname = "architecture.otm.yaml"
+        if isinstance(uploaded, StarletteUploadFile):
+            otm_bytes = await uploaded.read()
+            otm_fname = uploaded.filename or otm_fname
+        dto = runtime.vuln_service.freeze_snapshot(
+            tenant_id=principal.tenant_id,
+            source=source,
+            project_id=proj_id,
+            model_version_id=ver_id,
+            otm_filename=otm_fname,
+            otm_bytes=otm_bytes,
+        )
+    else:
+        try:
+            payload = await request.json()
+        except Exception as exc:
+            raise ValidationError("Expected JSON body or multipart/form-data") from exc
+        body = VulnSnapshotCreateRequest.model_validate(payload)
+        dto = runtime.vuln_service.freeze_snapshot(
+            tenant_id=principal.tenant_id,
+            source=body.source,
+            project_id=body.project_id,
+            model_version_id=body.model_version_id,
+            otm_dict=body.otm,
+        )
+
+    set_audit_context(
+        request,
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        target_id=dto.id,
+        summary={"source": dto.source, "node_count": dto.node_count},
+    )
+    return VulnSnapshotResponse.model_validate(dto.model_dump())
+
+
+@router.get("/snapshots", response_model=VulnSnapshotListResponse)
+def list_vuln_snapshots(
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+    project_id: uuid.UUID | None = None,
+    cursor: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> VulnSnapshotListResponse:
+    """List frozen Vulnerability Context snapshots within the tenant (`08-API-SPEC.md` §9)."""
+    page = runtime.vuln_service.list_snapshots(
+        tenant_id=principal.tenant_id,
+        project_id=project_id,
+        cursor=cursor,
+        limit=limit,
+    )
+    return VulnSnapshotListResponse.model_validate(page.model_dump())
 
 
 @router.post(
@@ -214,5 +329,31 @@ def get_vuln_finding_group(
     dto = runtime.vuln_service.get_group_detail(
         tenant_id=principal.tenant_id,
         group_id=group_id,
+    )
+    return VulnGroupDetailResponse.model_validate(dto.model_dump())
+
+
+@router.post("/findings/{group_id}/mapping", response_model=VulnGroupDetailResponse)
+@audited(action="vuln.finding.remapped", target_kind="vuln_group")
+def remap_vuln_finding_group(
+    request: Request,
+    group_id: uuid.UUID,
+    body: VulnGroupMappingRequest,
+    principal: WriterPrincipal,
+    runtime: RuntimeDep,
+) -> VulnGroupDetailResponse:
+    """Manually remap a finding root-cause group to a snapshot node (`08-API-SPEC.md` §9)."""
+    dto = runtime.vuln_service.remap_finding_group(
+        tenant_id=principal.tenant_id,
+        group_id=group_id,
+        node_stable_key=body.node_stable_key,
+        snapshot_id=body.snapshot_id,
+    )
+    set_audit_context(
+        request,
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        target_id=dto.id,
+        summary={"node_stable_key": dto.mapped_node_key, "status": dto.mapping_status},
     )
     return VulnGroupDetailResponse.model_validate(dto.model_dump())

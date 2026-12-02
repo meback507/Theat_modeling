@@ -40,10 +40,11 @@ class VulnRepository:
         content_hash: str,
         model_version_id: uuid.UUID | None = None,
         otm: dict[str, Any] | None = None,
+        snapshot_id: uuid.UUID | None = None,
     ) -> VulnSnapshotORM:
         tid = require_tenant_id(self._session)
         row = VulnSnapshotORM(
-            id=uuid7(),
+            id=snapshot_id or uuid7(),
             tenant_id=tid,
             project_id=project_id,
             source=source,
@@ -361,3 +362,35 @@ class VulnRepository:
             if row.group_id not in out:
                 out[row.group_id] = row.tier
         return out
+
+    def list_snapshots(self, *, project_id: uuid.UUID | None = None) -> list[VulnSnapshotORM]:
+        stmt = select(VulnSnapshotORM).order_by(
+            VulnSnapshotORM.frozen_at.desc(), VulnSnapshotORM.id
+        )
+        if project_id is not None:
+            stmt = stmt.where(VulnSnapshotORM.project_id == project_id)
+        return list(self._session.scalars(stmt).all())
+
+    def list_snapshot_ids_by_group(self, group_ids: list[uuid.UUID]) -> dict[uuid.UUID, uuid.UUID]:
+        if not group_ids:
+            return {}
+        rows = self._session.execute(
+            select(VulnFindingORM.group_id, VulnImportORM.snapshot_id)
+            .join(VulnImportORM, VulnFindingORM.import_id == VulnImportORM.id)
+            .where(
+                VulnFindingORM.group_id.in_(group_ids),
+                VulnImportORM.snapshot_id.is_not(None),
+            )
+        ).all()
+        out: dict[uuid.UUID, uuid.UUID] = {}
+        for gid, sid in rows:
+            if gid is not None and sid is not None and gid not in out:
+                out[gid] = sid
+        return out
+
+    def find_snapshot_for_group(self, group_id: uuid.UUID) -> VulnSnapshotORM | None:
+        sid_map = self.list_snapshot_ids_by_group([group_id])
+        sid = sid_map.get(group_id)
+        if sid is None:
+            return None
+        return self.get_snapshot(sid)

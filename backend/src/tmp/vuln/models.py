@@ -8,7 +8,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -102,11 +102,14 @@ class VulnGroupSummaryDTO(BaseModel):
     """Root-cause group summary returned in `GET /api/v1/vuln/findings` (FR-X-3, S13b)."""
 
     id: uuid.UUID
+    snapshot_id: uuid.UUID | None = None
     root_cause_key: str
     title: str
     severity: Severity
     tier: str | None = None
     mapped_node_id: uuid.UUID | None = None
+    mapped_node_key: str | None = None
+    mapped_node_name: str | None = None
     mapping_confidence: float | None = None
     mapping_status: str = "unmapped"
     raw_count: int
@@ -119,11 +122,14 @@ class VulnGroupDetailDTO(BaseModel):
     """Full root-cause group detail including member findings and evidence (S13c)."""
 
     id: uuid.UUID
+    snapshot_id: uuid.UUID | None = None
     root_cause_key: str
     title: str
     severity: Severity
     tier: str | None = None
     mapped_node_id: uuid.UUID | None = None
+    mapped_node_key: str | None = None
+    mapped_node_name: str | None = None
     mapping_confidence: float | None = None
     mapping_status: str = "unmapped"
     raw_count: int
@@ -139,3 +145,26 @@ class VulnGroupListPageDTO(BaseModel):
     next_cursor: str | None = None
     total: int
     raw_findings_total: int
+
+
+class VulnSnapshotDTO(BaseModel):
+    """Immutable frozen snapshot metadata (`08-API-SPEC.md` §9, FR-X-4)."""
+
+    id: uuid.UUID
+    tenant_id: uuid.UUID
+    project_id: uuid.UUID | None = None
+    source: Literal["platform_model", "otm_import", "none"]
+    model_version_id: uuid.UUID | None = None
+    content_hash: str
+    frozen_at: dt.datetime
+    node_count: int = 0
+    threat_count: int = 0
+    banner: str | None = None
+
+
+class VulnSnapshotListPageDTO(BaseModel):
+    """Paginated list of frozen snapshots."""
+
+    items: list[VulnSnapshotDTO] = Field(default_factory=list)
+    next_cursor: str | None = None
+    total: int
