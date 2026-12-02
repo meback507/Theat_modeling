@@ -1,0 +1,46 @@
+{
+  "app": "mini_payments_artifacts",
+  "stack": "adapter",
+  "boundaries": [
+    "trust_boundary:internet",
+    "trust_boundary:app_zone",
+    "trust_boundary:db_zone"
+  ],
+  "entry_points": [
+    {
+      "stable_key": "app.http_endpoint:GET /health",
+      "method": "GET",
+      "path": "/health",
+      "authn_required": false
+    },
+    {
+      "stable_key": "app.http_endpoint:POST /payments",
+      "method": "POST",
+      "path": "/payments",
+      "authn_required": true
+    },
+    {
+      "stable_key": "app.http_endpoint:GET /payments/{payment_id}",
+      "method": "GET",
+      "path": "/payments/{payment_id}",
+      "authn_required": true,
+      "authz_check": false
+    }
+  ],
+  "data_stores": [
+    {
+      "stable_key": "datastore:payments-db",
+      "trust_boundary": "trust_boundary:db_zone",
+      "data_classes": ["financial", "pii"]
+    }
+  ],
+  "facts": [],
+  "known_evidence_refs": [
+    "openapi.yaml#/paths/~1health/get",
+    "openapi.yaml#/paths/~1payments/post",
+    "openapi.yaml#/paths/~1payments~1{payment_id}/get",
+    "design.md",
+    "architecture.mmd",
+    "diagram.drawio"
+  ]
+}

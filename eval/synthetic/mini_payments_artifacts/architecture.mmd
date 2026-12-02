@@ -1,0 +1,14 @@
+flowchart LR
+  subgraph internet ["Trust Boundary: Internet"]
+    WebClient["Web Client"]
+  end
+  subgraph app_zone ["Trust Boundary: App Zone"]
+    Gateway["API Gateway"]
+    PaymentsAPI["Payments API Service"]
+  end
+  subgraph db_zone ["Trust Boundary: Data Zone"]
+    PaymentsDB[("Payments PostgreSQL DB")]
+  end
+  WebClient -->|HTTPS TLS| Gateway
+  Gateway -->|JWT Bearer| PaymentsAPI
+  PaymentsAPI -->|TLS SQL| PaymentsDB

@@ -393,5 +393,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
 - **Choice:** Option 2.
 - **Reason:** Preserves `13/13` `import-linter` contracts, zero plaintext secret persistence (`FR-S-1`, `09-LLM-PROMPTS.md`), full provenance on suppression hints (`AGENTS.md` Rule #1), clean rollback under Alembic `varchar(32)`, and zero external network calls unless webhooks are explicitly enabled.
 
+## DEC-0044: Phase 2 Exit Artifact Benchmark (`mini_payments_artifacts`), Rules-Only Document Stage & Usability Checks
+- **Step:** Phase 2 Exit (`11-BUILD-PLAN.md`, `12-TEST-EVAL.md`, `NFR-8`)
+- **Problem:** Phase 2 Exit requires verifying artifact-only architecture analysis against quantitative evaluation thresholds, proving diff & incremental refresh efficiency `<= 0.30` with carried-forward review states intact, confirming `NFR-8` first baseline creation completes well under 15 minutes, and re-running the Self-security checklist. During end-to-end rules-only execution of Approach 2 (`artifact`), `execute_extract_documents_stage` did not check `compute_rules_only_capabilities(...)` before instantiating `LLMGateway`, which could raise `llm_unavailable` in rules-only deployments.
+- **Options:**
+  1. Require an external LLM provider for all `extract_documents` executions and evaluate Phase 2 purely via unit fixtures.
+  2. Guard `execute_extract_documents_stage` with `compute_rules_only_capabilities` (skipping `P-DOC-EXTRACT`, annotating `"llm_unavailable_deterministic_only"` and `"rules_only_mode"` warnings + `run.config["rules_only"]` while preserving deterministic artifact parsing and normalization); add a synthetic artifact-only gold benchmark (`eval/synthetic/mini_payments_artifacts/` + `eval/gold/mini_payments_artifacts/`) and extend `eval/runner.py`/`eval/smoke.py`; verify all Phase 2 Exit acceptance checks in PostgreSQL (`tests/integration/test_phase2_exit_eval_and_usability.py`); and document Phase 2 security surfaces in `docs/security/self-threat-model-phase2.md`.
+- **Choice:** Option 2.
+- **Reason:** Ensures deterministic rules-only parity across code and artifact pipelines (`FR-L-8`), integrates artifact-pack accuracy continuously into `ci/all` (`eval/smoke.py`), and validates incremental efficiency (`<= 0.30`), `NFR-8` baseline time, and all Self-security controls on real PostgreSQL containers.
+
 
 

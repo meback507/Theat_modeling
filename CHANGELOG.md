@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Phase 2 Exit — Artifact Benchmark, Incremental Efficiency, `NFR-8` Usability & Self-Security Checklist
+
+- **Artifact-Only Benchmark & Evaluation (`eval/synthetic/mini_payments_artifacts/`, `eval/gold/mini_payments_artifacts/`, `eval/runner.py`, `eval/smoke.py`):**
+  - Added synthetic artifact-only architecture pack (`openapi.yaml`, `architecture.mmd`, `diagram.drawio`, `design.md`) with labeled gold model/threats and OpenAPI + architectural CWE baseline evaluation; extended `eval/smoke.py` (`DEFAULT_BENCHMARKS`) so `ci/all` continuously verifies artifact-only benchmarks (`entry_point_recall: 1.0`, `threat_recall: 1.0`, `evidence_validity_rate: 1.0`, `stability: 1.0`, `beats_baseline: true`, `violations: []`).
+- **Rules-Only Document Extraction Parity (`tmp/ingestion/artifacts/stage.py`, `DEC-0044`):**
+  - Added `compute_rules_only_capabilities` guard in `execute_extract_documents_stage` so Approach 2 (`artifact`) runs complete cleanly in rules-only mode without requiring live LLM calls while emitting explicit `"llm_unavailable_deterministic_only"` and `"rules_only_mode"` warnings.
+- **Phase 2 Exit PostgreSQL Suite & Self-Security Addendum (`tests/integration/test_phase2_exit_eval_and_usability.py`, `docs/security/self-threat-model-phase2.md`):**
+  - Verified full PostgreSQL Approach 2 pipeline -> eval thresholds + exports (`pdf`, `otm`, `sarif`, `svg`), diff + incremental refresh efficiency (`<= 0.30`) with preserved review states, `NFR-8` baseline creation well under 15 minutes, draw.io XXE / malformed OTM rejection, `CI_CLIENT` `403` isolation, formula-safe audit CSV export, and full `./ci/all` (`200` backend tests, `89.48%` coverage; `30` Vitest tests; `vite build`; `pip_audit` `0` CVEs; `npm audit --omit=dev` `0` CVEs).
+
 ### Step F7 — Phase 2 Screens (`S11`, `S12` Complete, `S14`, `S15`, Rules-Only & Budget Banners)
 
 - **Versions & Diff Screen (`S11`, `frontend/src/features/versions/VersionsDiffScreen.tsx`, `frontend/src/api/runs.ts`):**

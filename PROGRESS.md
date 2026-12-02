@@ -5,39 +5,38 @@
 
 ## Status Summary
 
-- **Completion:** **34 / 40 itemized steps + Phase 1 Exit complete** (Phase 0 & Phase 1 100% done; Phase 2 Steps `21–26` and `F7` complete, **Phase 2 Exit** + Phase 2b `27..31` & `F8` remain, Phases 3–5 remain outlines).
+- **Completion:** **34 / 40 itemized steps + Phase 1 & Phase 2 Exit complete** (Phase 0, Phase 1, and Phase 2 100% done; Phase 2b `27..31` & `F8` remain, Phases 3–5 remain outlines).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** **Step F7 (F) Complete** (`S11` Versions & Diff, `S12` all 11 export formats + test cases option, `S14` tabbed Admin Settings + LLM connection test, `S15` Lead/Admin Audit Log filters & CSV export, and Rules-Only / Budget banners).
+- **Latest Verified Baseline:** **Phase 2 Exit Complete** (artifact-only `mini_payments_artifacts` benchmark meets thresholds & beats `plain_llm.py`, incremental efficiency `<= 0.30`, `NFR-8` baseline under 15 minutes, Phase 2 Self-security checklist verified).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
 | Phase 0 — Foundation | Step 0..5, F1 | Complete | All Phase 0 Definition-of-Done gates passed (`Steps 0..5, F1`) |
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
-| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | In progress | **Steps 21–26 (B) & F7 (F) done**; next: **Phase 2 Exit checks** |
-| Phase 2b — Vulnerability Context | Step 27..31, F8 | Not started | 6 steps; strictly isolated module (`vuln_*`) |
+| Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Complete | **Steps 21–26 (B), F7 (F) & Phase 2 Exit verified** |
+| Phase 2b — Vulnerability Context | Step 27..31, F8 | In progress | Starting **Step 27 (B)**; strictly isolated module (`vuln_*`) |
 | Phase 3 — Cloud Pack & Extras | P3 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step F7 (F) Complete** (`S11`, `S12`, `S14`, `S15`, banners) — advancing directly to **Phase 2 Exit checks** (`11-BUILD-PLAN.md`: artifact-only benchmark, diff/incremental efficiency `<= 0.30`, `NFR-8` baseline time check, Self-security checklist).
+**Current Step:** **Phase 2 Exit Complete** — advancing directly to **Phase 2b — Step 27 (B): Importers, normalize, group** (`FR-X-1`..`FR-X-3`, `FR-I-4`).
 
-### Remaining Work Effort Estimate (Snapshot `2026-12-01`)
+### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
 *(Engineering judgment ranges covering `AGENTS.md` DoD gates — TDD tests, >=80% coverage, strict typing, migrations, UI states/E2E, and eval tuning; phases 3–5 carry +-35% outline variance.)*
 
 | Milestone | Remaining Scope | Solo Engineer (Hrs) | AI-Assisted + Review (Hrs) |
 |---|---|---:|---:|
-| **Phase 1 MVP Remaining** | **0 steps remaining (Phase 1 Exit complete)** | 0 | 0 |
-| **Phase 2 (Artifacts/Outputs/CI)** | Step `26`, `F7`, Phase 2 Exit (`Steps 21–25 done`) | 52 – 76 | 11 – 16 |
+| **Phase 1 & Phase 2** | **0 steps remaining (Phase 2 Exit complete)** | 0 | 0 |
 | **Phase 2b (Vulnerability Context)** | Steps `27..31`, `F8` | 96 – 138 | 19.5 – 30 |
-| **Phases 2–2b Subtotal (Detailed)** | **8 itemized steps + Phase 2 exit gate** | **148 – 214** | **30.5 – 46** |
+| **Phases 2–2b Subtotal (Detailed)** | **6 itemized steps (`27..31`, `F8`)** | **96 – 138** | **19.5 – 30** |
 | **Phases 3–5 (Outlines)** | Cloud/AI/Adapters, IT Estate, Hardening + pentest | 240 – 370 | 50 – 79 |
-| **Grand Total (All Phases 2–5)** | **Remaining platform roadmap** | **388 – 584** | **80.5 – 125** |
+| **Grand Total (All Phases 2b–5)** | **Remaining platform roadmap** | **336 – 508** | **69.5 – 109** |
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
 2. Pull latest `origin/dev` if switching machines (`git pull origin dev`).
-3. Start **Step 26 (B): Extra verification & settings** (`FR-V-4`, `FR-V-5`, `FR-V-8`, `FR-L-8`, `FR-S-1`, `FR-S-2`, `FR-R-3`, `FR-R-5`, `FR-R-8`).
+3. Continue **Phase 2b — Step 27..31, F8** under `backend/src/tmp/vuln/` (`alembic_vuln.ini`).
 
 ---
 
@@ -98,10 +97,10 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 25 (B):** CI mode `tmp diff --fail-on` (`FR-I-2`, `FR-I-3`)
 - [x] **Step 26 (B):** Extra verification, rules-only mode, settings, retention, expiry, notifications (`FR-V-4`, `FR-V-5`, `FR-V-8`, `FR-L-8`, `FR-S-1`, `FR-S-2`, `FR-R-3`, `FR-R-5`, `FR-R-8`)
 - [x] **Step F7 (F):** Versions/diff, settings, audit, complete reports, banners (`S11`, `S12`, `S14`, `S15`)
-- [ ] **Phase 2 Exit:** Artifact benchmark + incremental efficiency <= 0.30 + NFR-8 usability + Self-security checklist
+- [x] **Phase 2 Exit:** Artifact benchmark + incremental efficiency <= 0.30 + NFR-8 usability + Self-security checklist
 
 ### Phase 2b: Vulnerability Context (Separate Module)
-- [ ] **Step 27 (B):** Importers, normalize, root-cause group (`FR-X-1`..`FR-X-3`, `FR-I-4`)
+- [~] **Step 27 (B):** Importers, normalize, root-cause group (`FR-X-1`..`FR-X-3`, `FR-I-4`)
 - [ ] **Step 28 (B):** Frozen snapshots and mapping (`FR-X-4`..`FR-X-7`)
 - [ ] **Step 29 (B):** Assessment engine and downgrade guard (`FR-X-5`, `FR-X-8`..`FR-X-11`)
 - [ ] **Step 30 (B):** VEX/feedback exports and DB write-isolation verification (`FR-X-12`..`FR-X-14`)
@@ -116,6 +115,11 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Phase 2 Exit — Artifact Benchmark, Incremental Efficiency, NFR-8 Usability & Self-Security Checklist (`2026-12-02`)
+- Created artifact-only synthetic architecture benchmark (`eval/synthetic/mini_payments_artifacts/` + `eval/gold/mini_payments_artifacts/`), extended `eval/runner.py` & `eval/smoke.py` (`DEFAULT_BENCHMARKS`), and proved artifact-pack metrics pass all `12-TEST-EVAL.md` thresholds (`entry_point_recall: 1.0`, `threat_recall: 1.0`, `evidence_validity_rate: 1.0`, `stability: 1.0`, `beats_baseline: true`, `violations: []`).
+- Added `compute_rules_only_capabilities` guard in `tmp.ingestion.artifacts.stage.execute_extract_documents_stage` (`DEC-0044`) so Approach 2 (`artifact`) pipelines execute deterministically in rules-only deployments while surfacing explicit capability warnings.
+- Verified PostgreSQL Phase 2 Exit suite (`tests/integration/test_phase2_exit_eval_and_usability.py`), incremental refresh efficiency `<= 0.30` with preserved review states, `NFR-8` baseline creation well under 15 minutes, draw.io XXE rejection, `CI_CLIENT` `403` isolation, formula-safe CSV audit export, `docs/security/self-threat-model-phase2.md`, `pip_audit` (`0` CVEs), `npm audit --omit=dev` (`0` CVEs), and full `./ci/all` (`200` backend tests, `89.48%` coverage; `30` Vitest tests; `vite build`).
 
 ### Step F7 (F) — Phase 2 screens (`2026-12-02`)
 - Implemented `S11` Versions & Diff (`VersionsDiffScreen.tsx`, `api/runs.ts`, `/projects/:id/versions`) with version dropdown comparisons, side-by-side Model/Threat delta panels, `[Set as baseline]` incremental run trigger, and JSON diff download (`FR-M-4`, `FR-R-4`).

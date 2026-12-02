@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info:
+  title: Mini Payments API (Artifact Pack)
+  version: "1.0.0"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    PaymentRecord:
+      type: object
+      properties:
+        payment_id:
+          type: string
+        account_number:
+          type: string
+        customer_email:
+          type: string
+        amount_cents:
+          type: integer
+paths:
+  /health:
+    get:
+      summary: Public liveness probe
+      security: []
+      responses:
+        "200":
+          description: Service alive
+  /payments:
+    post:
+      summary: Submit a card payment
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentRecord"
+      responses:
+        "201":
+          description: Payment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRecord"
+  /payments/{payment_id}:
+    get:
+      summary: Fetch payment by payment_id
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: payment_id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Payment details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRecord"

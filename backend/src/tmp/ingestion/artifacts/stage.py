@@ -12,6 +12,7 @@ from collections.abc import Mapping, Sequence
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from tmp.core.common.capabilities import compute_rules_only_capabilities
 from tmp.core.common.config import AppSettings
 from tmp.core.common.db import tenant_session
 from tmp.core.common.exceptions import NotFoundError, ValidationError
@@ -31,6 +32,7 @@ from tmp.core.model.orm import (
     RunORM,
 )
 from tmp.core.model.provenance import EvidenceInput, EvidenceKind
+from tmp.core.model.repos_identity import PlatformRepository
 from tmp.core.model.run_service import StageExecutionOutcome, StageExecutionResult
 from tmp.core.model.service import ModelService
 from tmp.ingestion.artifacts.documents import (
@@ -573,7 +575,28 @@ def execute_extract_documents_stage(
 
         version = ensure_run_draft_version(session=session, run=run, label="extract_documents")
         svc = ModelService(session)
-        gateway = llm_gateway or LLMGateway(settings=settings, provider=llm_provider)
+        llm_setting_row = PlatformRepository(session).get_setting("llm")
+        db_llm_cfg = (
+            dict(llm_setting_row.value)
+            if llm_setting_row is not None and isinstance(llm_setting_row.value, dict)
+            else None
+        )
+        rules_cap = compute_rules_only_capabilities(
+            settings,
+            db_llm_config=db_llm_cfg,
+            provider_override=llm_gateway or llm_provider,
+        )
+        gateway = (
+            None
+            if rules_cap.rules_only_mode
+            else (llm_gateway or LLMGateway(settings=settings, provider=llm_provider))
+        )
+        if gateway is None:
+            warnings.append("llm_unavailable_deterministic_only")
+            warnings.append("rules_only_mode")
+            cfg = dict(run.config)
+            cfg["rules_only"] = rules_cap.model_dump()
+            run.config = cfg
 
         for inp in _load_run_input_rows(session, run):
             if inp.kind not in {"document", "diagram"}:
@@ -613,6 +636,10 @@ def execute_extract_documents_stage(
 
             if not passages:
                 warnings.append(f"Document '{filename}' yielded no extractable text passages")
+                continue
+
+            if gateway is None:
+                docs_processed += 1
                 continue
 
             ext_res: DocumentExtractionResult = run_document_extraction(

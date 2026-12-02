@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net">
+  <diagram id="payments-arch" name="Payments Architecture">
+    <mxGraphModel>
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="b_app" value="App Zone" style="swimlane;rounded=0;" vertex="1" parent="1" />
+        <mxCell id="n_api" value="Payments API Service" style="rounded=1;whiteSpace=wrap;" vertex="1" parent="b_app" />
+        <mxCell id="b_db" value="Data Zone" style="swimlane;rounded=0;" vertex="1" parent="1" />
+        <mxCell id="n_db" value="Payments PostgreSQL DB" style="shape=cylinder3;" vertex="1" parent="b_db" />
+        <mxCell id="e_db" value="SQL Queries" edge="1" parent="1" source="n_api" target="n_db" />
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
