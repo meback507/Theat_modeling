@@ -13,6 +13,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from tmp.core.model.platform_settings import (
+    AdaptersSettingsUpdateInput,
+    AdaptersSettingsViewDTO,
     FrameworkSettingsPayload,
     LLMBudgetSetting,
     LLMJobClassSetting,
@@ -25,6 +27,8 @@ from tmp.core.model.platform_settings import (
 )
 
 __all__ = [
+    "AdaptersSettingsResponse",
+    "AdaptersSettingsUpdateRequest",
     "AuditEntryResponse",
     "AuditListResponse",
     "FrameworkSettingsPayload",
@@ -38,6 +42,8 @@ __all__ = [
     "RetentionSettingsPayload",
 ]
 
+AdaptersSettingsUpdateRequest = AdaptersSettingsUpdateInput
+AdaptersSettingsResponse = AdaptersSettingsViewDTO
 LLMSettingsUpdateRequest = LLMSettingsUpdateInput
 LLMSettingsResponse = LLMSettingsViewDTO
 LLMTestResponse = LLMTestResultDTO

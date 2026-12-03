@@ -76,6 +76,7 @@ class AppRuntime:
     notification_service: NotificationService
     webhook_dispatcher: WebhookDispatcher
     llm_provider_override: LLMProvider | None = None
+    adapter_transport_override: Any | None = None
 
 
 def build_runtime(settings: AppSettings | None = None) -> AppRuntime:

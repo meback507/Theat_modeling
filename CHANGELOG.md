@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 36 — Optional Jira, DefectDojo & SonarQube Adapters (`FR-O-7`, `FR-X-15`)
+
+- **Isolated Adapter Clients (`tmp.adapters.{http_base,jira,defectdojo,sonarqube}`):**
+  - Added shared env-var credential ref checks, redacted HTTP execution (`ExternalServiceError`), and SARIF v2.1.0 normalization (`http_base.py`) with zero ORM or domain-pipeline imports (`87%` adapter coverage, `13/13` `import-linter` contracts).
+  - Implemented `JiraAdapter` (issue push and two-way status reconciliation), `DefectDojoAdapter` (`import-scan` SARIF push and paginated finding pull), and `SonarQubeAdapter` (`api/issues/search` live pull into normalized Vulnerability Context findings).
+- **Adapter Settings & API Bridge (`platform_settings.py`, `api/routers/{settings,adapters}.py`):**
+  - Added Admin `GET/PUT /api/v1/settings/adapters` rejecting inline secrets cleanly (`422`) and `@audited` sync routes `POST /api/v1/adapters/jira/sync`, `/defectdojo/sync`, and `/sonarqube/pull` bridging to `ReviewService` / `VulnService` while keeping standalone operation 100% independent (`DEC-0054`).
+
 ### Step 35 — KB Update Dry-Run Diff & Feature-Flagged Rule Learning (`FR-K-5`, `FR-C-14`)
 
 - **Reversible KB Version Updates & Dry-Run Diff (`tmp.core.kb.{importer,orm,repositories,service}`, `api/routers/kb.py`):**

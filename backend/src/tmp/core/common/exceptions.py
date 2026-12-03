@@ -102,3 +102,10 @@ class ConfigurationError(DomainError):
 
     code = "internal_error"
     status_code = 500
+
+
+class ExternalServiceError(DomainError):
+    """Raised when an optional external adapter HTTP request fails."""
+
+    code = "external_service_error"
+    status_code = 502

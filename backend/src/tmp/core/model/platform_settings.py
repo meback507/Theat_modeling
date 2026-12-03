@@ -41,6 +41,7 @@ from tmp.core.model.repos_identity import PlatformRepository
 LLM_SETTINGS_KEY = "llm"
 FRAMEWORK_SETTINGS_KEY = "frameworks"
 RETENTION_SETTINGS_KEY = "retention"
+ADAPTER_SETTINGS_KEY = "adapters"
 
 SUPPORTED_METHODOLOGIES: tuple[str, ...] = ("stride", "pasta", "linddun")
 SUPPORTED_TAXONOMIES: tuple[str, ...] = (
@@ -183,6 +184,121 @@ class LLMSettingsViewDTO(BaseModel):
     rules_only_mode: bool = True
     rules_only_reason: str = "no_llm_provider_configured"
     unavailable_capabilities: list[str] = Field(default_factory=list)
+
+
+class _EnvSecretRefMixin:
+    @staticmethod
+    def _validate_optional_env_ref(value: str | None, field_name: str) -> str | None:
+        if value is None or not value.strip():
+            return None
+        clean = value.strip()
+        _assert_no_inline_secret(clean, field_name)
+        if not _ENV_VAR_RE.match(clean):
+            raise ValueError(f"{field_name} must match ^[A-Z][A-Z0-9_]{{1,127}}$")
+        return clean
+
+    @staticmethod
+    def _validate_optional_http_url(value: str | None, field_name: str) -> str | None:
+        if value is None or not value.strip():
+            return None
+        clean = value.strip().rstrip("/")
+        if not (clean.startswith("https://") or clean.startswith("http://")):
+            raise ValueError(f"{field_name} must use http:// or https://")
+        _assert_no_inline_secret(clean, field_name)
+        return clean
+
+
+class AdapterJiraSetting(BaseModel):
+    """Optional Jira Cloud/Data Center integration configuration (`FR-O-7`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    base_url: str | None = Field(default=None, max_length=512)
+    project_key: str | None = Field(default=None, max_length=64)
+    email_env: str | None = Field(default=None, max_length=128)
+    token_env: str | None = Field(default=None, max_length=128)
+    issue_type: str = Field(default="Task", max_length=64)
+
+    @field_validator("base_url")
+    @classmethod
+    def _check_url(cls, v: str | None) -> str | None:
+        return _EnvSecretRefMixin._validate_optional_http_url(v, "jira.base_url")
+
+    @field_validator("email_env", "token_env")
+    @classmethod
+    def _check_env(cls, v: str | None) -> str | None:
+        return _EnvSecretRefMixin._validate_optional_env_ref(v, "jira.credential_env")
+
+
+class AdapterDefectDojoSetting(BaseModel):
+    """Optional DefectDojo integration configuration (`FR-O-7`, `FR-X-15`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    base_url: str | None = Field(default=None, max_length=512)
+    engagement_id: int | None = Field(default=None, ge=1)
+    token_env: str | None = Field(default=None, max_length=128)
+    product_id: int | None = Field(default=None, ge=1)
+
+    @field_validator("base_url")
+    @classmethod
+    def _check_url(cls, v: str | None) -> str | None:
+        return _EnvSecretRefMixin._validate_optional_http_url(v, "defectdojo.base_url")
+
+    @field_validator("token_env")
+    @classmethod
+    def _check_env(cls, v: str | None) -> str | None:
+        return _EnvSecretRefMixin._validate_optional_env_ref(v, "defectdojo.token_env")
+
+
+class AdapterSonarQubeSetting(BaseModel):
+    """Optional SonarQube integration configuration (`FR-X-15`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    base_url: str | None = Field(default=None, max_length=512)
+    project_key: str | None = Field(default=None, max_length=128)
+    token_env: str | None = Field(default=None, max_length=128)
+    organization: str | None = Field(default=None, max_length=128)
+
+    @field_validator("base_url")
+    @classmethod
+    def _check_url(cls, v: str | None) -> str | None:
+        return _EnvSecretRefMixin._validate_optional_http_url(v, "sonarqube.base_url")
+
+    @field_validator("token_env")
+    @classmethod
+    def _check_env(cls, v: str | None) -> str | None:
+        return _EnvSecretRefMixin._validate_optional_env_ref(v, "sonarqube.token_env")
+
+
+class AdaptersSettingsUpdateInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    jira: AdapterJiraSetting = Field(default_factory=AdapterJiraSetting)
+    defectdojo: AdapterDefectDojoSetting = Field(default_factory=AdapterDefectDojoSetting)
+    sonarqube: AdapterSonarQubeSetting = Field(default_factory=AdapterSonarQubeSetting)
+
+
+class AdapterJiraView(AdapterJiraSetting):
+    configured: bool = False
+
+
+class AdapterDefectDojoView(AdapterDefectDojoSetting):
+    configured: bool = False
+
+
+class AdapterSonarQubeView(AdapterSonarQubeSetting):
+    configured: bool = False
+
+
+class AdaptersSettingsViewDTO(BaseModel):
+    jira: AdapterJiraView = Field(default_factory=AdapterJiraView)
+    defectdojo: AdapterDefectDojoView = Field(default_factory=AdapterDefectDojoView)
+    sonarqube: AdapterSonarQubeView = Field(default_factory=AdapterSonarQubeView)
 
 
 class LLMTestResultDTO(BaseModel):
@@ -500,6 +616,79 @@ class PlatformSettingsService:
             )
             session.commit()
             return payload
+
+    @staticmethod
+    def _env_ready(env_name: str | None) -> bool:
+        return bool(env_name and os.environ.get(env_name, "").strip())
+
+    def _build_adapters_view(self, raw: dict[str, Any] | None) -> AdaptersSettingsViewDTO:
+        parsed = AdaptersSettingsUpdateInput.model_validate(raw or {})
+        return AdaptersSettingsViewDTO(
+            jira=AdapterJiraView(
+                **parsed.jira.model_dump(),
+                configured=bool(
+                    parsed.jira.enabled
+                    and parsed.jira.base_url
+                    and parsed.jira.project_key
+                    and self._env_ready(parsed.jira.email_env)
+                    and self._env_ready(parsed.jira.token_env)
+                ),
+            ),
+            defectdojo=AdapterDefectDojoView(
+                **parsed.defectdojo.model_dump(),
+                configured=bool(
+                    parsed.defectdojo.enabled
+                    and parsed.defectdojo.base_url
+                    and parsed.defectdojo.engagement_id
+                    and self._env_ready(parsed.defectdojo.token_env)
+                ),
+            ),
+            sonarqube=AdapterSonarQubeView(
+                **parsed.sonarqube.model_dump(),
+                configured=bool(
+                    parsed.sonarqube.enabled
+                    and parsed.sonarqube.base_url
+                    and parsed.sonarqube.project_key
+                    and self._env_ready(parsed.sonarqube.token_env)
+                ),
+            ),
+        )
+
+    def get_adapters_settings(self, *, tenant_id: uuid.UUID) -> AdaptersSettingsViewDTO:
+        """Read optional Jira/DefectDojo/SonarQube adapter settings without leaking secrets."""
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            row = PlatformRepository(session).get_setting(ADAPTER_SETTINGS_KEY)
+            raw = row.value if row is not None and isinstance(row.value, dict) else {}
+            return self._build_adapters_view(raw)
+
+    def update_adapters_settings(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        actor_user_id: uuid.UUID,
+        payload: AdaptersSettingsUpdateInput,
+    ) -> AdaptersSettingsViewDTO:
+        """Persist optional adapter settings storing env-var refs cleanly (`FR-O-7`, `FR-X-15`)."""
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            tid = require_tenant_id(session)
+            data = payload.model_dump(mode="json")
+            PlatformRepository(session).set_setting(key=ADAPTER_SETTINGS_KEY, value=data)
+            session.add(
+                AuditLogORM(
+                    tenant_id=tid,
+                    actor=actor_user_id,
+                    action="settings.adapters.updated",
+                    target_kind="settings",
+                    target_id=tid,
+                    summary={
+                        "jira_enabled": payload.jira.enabled,
+                        "defectdojo_enabled": payload.defectdojo.enabled,
+                        "sonarqube_enabled": payload.sonarqube.enabled,
+                    },
+                )
+            )
+            session.commit()
+            return self._build_adapters_view(data)
 
     def update_webhook_settings(
         self,

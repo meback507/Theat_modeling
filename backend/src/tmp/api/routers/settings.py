@@ -13,6 +13,8 @@ from tmp.api.deps.audit import audited, set_audit_context
 from tmp.api.deps.auth import RuntimeDep, require_roles
 from tmp.api.schemas.risk import RiskSettingsPayload
 from tmp.api.schemas.settings import (
+    AdaptersSettingsResponse,
+    AdaptersSettingsUpdateRequest,
     FrameworkSettingsPayload,
     LLMSettingsResponse,
     LLMSettingsUpdateRequest,
@@ -143,4 +145,27 @@ def update_retention_settings(
         llm_prompts_days=body.llm_prompts_days,
         audit_log_days=body.audit_log_days,
         exports_days=body.exports_days,
+    )
+
+
+@router.get("/adapters", response_model=AdaptersSettingsResponse)
+def get_adapters_settings(
+    principal: AdminPrincipal,
+    runtime: RuntimeDep,
+) -> AdaptersSettingsResponse:
+    """Read optional external Jira/DefectDojo/SonarQube adapter configuration (`admin`)."""
+    return runtime.platform_settings_service.get_adapters_settings(tenant_id=principal.tenant_id)
+
+
+@router.put("/adapters", response_model=AdaptersSettingsResponse)
+def update_adapters_settings(
+    body: AdaptersSettingsUpdateRequest,
+    principal: AdminPrincipal,
+    runtime: RuntimeDep,
+) -> AdaptersSettingsResponse:
+    """Update optional adapter URLs and env-var credential references (`admin`)."""
+    return runtime.platform_settings_service.update_adapters_settings(
+        tenant_id=principal.tenant_id,
+        actor_user_id=principal.user_id,
+        payload=body,
     )

@@ -15,11 +15,11 @@
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Complete | **Steps 21–26 (B), F7 (F) & Phase 2 Exit verified** |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Complete | **Steps 27–31 (B), F8 (F) & Phase 2b Exit verified** (`0.0` wrongly downgraded, `1.0` mapping/dedupe accuracy) |
-| Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | In progress | **Steps 32–35 (B) done**; next: **Step 36 (B)** (Optional Jira, DefectDojo & SonarQube adapters) |
+| Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | In progress | **Steps 32–36 (B) done**; next: **Step F9 (F)** (Phase 3 UI workflows) |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step 36 (B)** — Optional Jira, DefectDojo & SonarQube adapters (`tmp/adapters/`, `FR-O-7`, `FR-X-15`).
+**Current Step:** **Step F9 (F)** — Phase 3 UI workflows (`S3`, `S9`, `S14` KB diff/rules/adapters, PASTA & attack tree).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -111,8 +111,8 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 33 (B):** Feature-flagged vision diagram extraction (`P-DIAGRAM-VISION`, `FR-D-5`)
 - [x] **Step 34 (B):** AI/LLM OWASP & ATLAS analysis, PASTA workflow & attack trees (`FR-T-9`, `FR-T-11`, `FR-T-12`)
 - [x] **Step 35 (B):** KB update dry-run diff & feature-flagged rule learning (`FR-K-5`, `FR-C-14`)
-- [~] **Step 36 (B):** Optional Jira, DefectDojo & SonarQube adapters (`tmp/adapters/`, `FR-O-7`, `FR-X-15`)
-- [ ] **Step F9 (F):** Phase 3 UI workflows (`S3`, `S9`, `S14` KB diff/rules/adapters, PASTA & attack tree)
+- [x] **Step 36 (B):** Optional Jira, DefectDojo & SonarQube adapters (`tmp/adapters/`, `FR-O-7`, `FR-X-15`)
+- [~] **Step F9 (F):** Phase 3 UI workflows (`S3`, `S9`, `S14` KB diff/rules/adapters, PASTA & attack tree)
 - [ ] **Step 37 (B):** Phase 3 Exit — Cloud/AI benchmark, prompt injection & CI verification
 
 ### Phases 4–5: Expansion & Hardening
@@ -122,6 +122,10 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 36 (B) — Optional Jira, DefectDojo & SonarQube adapters (`2026-12-03`)
+- Implemented isolated HTTP clients strictly inside `tmp.adapters.{http_base,jira,defectdojo,sonarqube}` (`87%` coverage, `94%` Jira, `85%` SonarQube, `83%` DefectDojo) using env-var credential references, secret/PII redaction, and SARIF v2.1.0 serialization with zero ORM/domain imports (`13/13` `import-linter` contracts).
+- Added Admin `GET/PUT /api/v1/settings/adapters` (`422` on inline secrets, non-admin `403`) and `@audited` sync endpoints `POST /api/v1/adapters/{jira/sync,defectdojo/sync,sonarqube/pull}` supporting offline `MockTransport` reconciliation against `ReviewService` and `VulnService` while keeping core workflows standalone (`FR-O-7`, `FR-X-15`, `DEC-0054`).
 
 ### Step 35 (B) — KB update dry-run diff & feature-flagged rule learning (`2026-12-03`)
 - Added reversible KB version updates (`compute_kb_import_diff`, `apply_kb_import`, `rollback_kb_import`, migration `0008_kb_rev_draft_rules`, `91%` `importer.py` / `90%` `service.py` / `93%` `repositories.py`) exposed via Admin `@audited` routes `POST /api/v1/kb/import` (`dry_run=true` default, non-admin `403`) and `POST /api/v1/kb/import/rollback` (`FR-K-5`).
