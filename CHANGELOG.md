@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 34 — AI/LLM OWASP & ATLAS Analysis, PASTA Workflow & Attack Trees (`FR-T-9`, `FR-T-11`, `FR-T-12`)
+
+- **AI/LLM KB Taxonomies, Detection & Rules (`backend/kb/`, `backend/rules/llm/`, `tmp.ingestion.code.ai_detect`):**
+  - Expanded `frameworks_standards.yaml` (`owasp_llm` `LLM01`–`LLM10`), `weaknesses_patterns.yaml` (`atlas` `AML.T0020`–`AML.T0056` + cross-mappings), and `SUPPORTED_TAXONOMIES` (`owasp_llm`, `atlas`).
+  - Added `tmp.ingestion.code.ai_detect` (`detect_ai_components`) identifying LLM SDKs, RAG vector stores, and agent orchestrators while marking unverified prompt/guardrail controls strictly as `unknown` with `searched[]`; added validated rules `AI-002`..`AI-005` with `.test.yaml` unknown-handling cases (`92%` coverage on `ai_detect.py`).
+- **PASTA 7-Stage Workflow & Evidence-Grounded Attack Trees (`tmp.engine.{methodology,attack_tree,merge}`, `tmp.review.service`, `tmp.api.routers.threats`):**
+  - Implemented `tmp.engine.methodology` (`PASTA_STAGE_DEFINITIONS`, `classify_threat_pasta_stage`, `build_pasta_workflow_plan`) and additive `PASTA:Stage<N>` tagging in `merge.py` when `methodology == "pasta"` without altering default STRIDE analysis (`86%` coverage).
+  - Implemented `tmp.engine.attack_tree` (`build_attack_tree_for_threat`, `render_attack_tree_mermaid`) deriving deterministic AND/OR attack trees and Mermaid graphs grounded in real threat facts, tags, controls, and unknown gaps (`97%` coverage), exposed via `GET /api/v1/threats/{threat_id}/attack-tree` and `GET /api/v1/versions/{version_id}/pasta` (`DEC-0052`).
+
 ### Step 33 — Feature-Flagged Image & PDF Vision Diagram Extraction (`FR-D-5`, `FR-L-2`)
 
 - **Shared Extractor & Vision Diagram Pipeline (`tmp.ingestion.artifacts.{documents,vision,stage}`):**

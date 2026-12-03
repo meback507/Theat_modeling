@@ -1,0 +1,25 @@
+cases:
+  - name: missing rate limit on llm triggers candidate
+    graph:
+      nodes:
+        - {type: component, name: Chat API, stable_key: "component:chat-api"}
+      facts:
+        - {subject: "component:chat-api", key: ai.component.type, value: llm_app, confidence: 0.95}
+        - {subject: "component:chat-api", key: rate_limit.present, value: false, searched: ["app/chat.py"], confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown rate limit emits needs_info
+    graph:
+      nodes:
+        - {type: component, name: Chat API, stable_key: "component:chat-api"}
+      facts:
+        - {subject: "component:chat-api", key: ai.component.type, value: llm_app, confidence: 0.95}
+        - {subject: "component:chat-api", key: rate_limit.present, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 1, needs_info: true}
+  - name: rate limited llm emits nothing
+    graph:
+      nodes:
+        - {type: component, name: Chat API, stable_key: "component:chat-api"}
+      facts:
+        - {subject: "component:chat-api", key: ai.component.type, value: llm_app, confidence: 0.95}
+        - {subject: "component:chat-api", key: rate_limit.present, value: true, confidence: 0.95}
+    expect: {emitted: 0}

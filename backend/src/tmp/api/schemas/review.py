@@ -191,3 +191,40 @@ class ThreatBulkResponse(BaseModel):
     updated_count: int
     updated_ids: list[uuid.UUID] = Field(default_factory=list)
     action: str
+
+
+class AttackTreeNodeResponse(BaseModel):
+    node_id: str
+    kind: Literal["goal", "and_gate", "or_gate", "leaf_condition", "mitigation"]
+    label: str
+    weakness_class: str | None = None
+    status: Literal["satisfied", "open", "mitigated", "unknown"]
+    evidence_refs: list[str] = Field(default_factory=list)
+    fact_keys: list[str] = Field(default_factory=list)
+    control_id: str | None = None
+    children: list[AttackTreeNodeResponse] = Field(default_factory=list)
+
+
+class ThreatAttackTreeResponse(BaseModel):
+    threat_id: uuid.UUID
+    threat_key: str
+    root: AttackTreeNodeResponse
+    summary: dict[str, Any] = Field(default_factory=dict)
+    mermaid_diagram: str
+
+
+class PastaStageSummaryResponse(BaseModel):
+    stage_number: int
+    stage_id: str
+    code: str
+    title: str
+    objective: str
+    element_count: int = 0
+    threat_count: int = 0
+    highlights: list[str] = Field(default_factory=list)
+    threat_keys: list[str] = Field(default_factory=list)
+
+
+class PastaWorkflowResponse(BaseModel):
+    methodology: str
+    stages: list[PastaStageSummaryResponse] = Field(default_factory=list)

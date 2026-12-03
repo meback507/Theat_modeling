@@ -28,9 +28,11 @@ from tmp.core.model.orm import (
     AuditLogORM,
     CommentORM,
     ControlAppliedORM,
+    EdgeORM,
     EvidenceORM,
     FactORM,
     ModelVersionORM,
+    NodeORM,
     ProjectORM,
     RequirementORM,
     SuppressionCandidateORM,
@@ -48,6 +50,8 @@ from tmp.core.model.risk import (
     load_risk_settings_in_session,
 )
 from tmp.core.model.run_service import _decode_cursor, _encode_cursor
+from tmp.engine.attack_tree import AttackTreeDTO, build_attack_tree_for_threat
+from tmp.engine.methodology import PastaWorkflowPlan, build_pasta_workflow_plan
 from tmp.review.state_machine import extract_mentions, validate_threat_transition
 
 
@@ -1183,3 +1187,156 @@ class ReviewService:
             notifications_sent=notifications_sent,
             threat_ids=expired_ids,
         )
+
+    def get_threat_attack_tree(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        threat_id: uuid.UUID,
+    ) -> AttackTreeDTO:
+        """Build an evidence-grounded AND/OR attack tree for one threat (FR-T-11)."""
+        dossier = self.get_threat_detail(tenant_id=tenant_id, threat_id=threat_id)
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            target_names: list[str] = []
+            if dossier.target_ids:
+                node_rows = session.scalars(
+                    select(NodeORM).where(NodeORM.id.in_(dossier.target_ids))
+                ).all()
+                edge_rows = session.scalars(
+                    select(EdgeORM).where(EdgeORM.id.in_(dossier.target_ids))
+                ).all()
+                target_names.extend(n.stable_key for n in node_rows)
+                target_names.extend(e.stable_key for e in edge_rows)
+
+            ev_rows = list(
+                session.scalars(
+                    select(EvidenceORM).where(
+                        EvidenceORM.owner_kind == "fact",
+                        EvidenceORM.owner_id.in_(
+                            [f.id for f in dossier.facts] or [uuid.UUID(int=0)]
+                        ),
+                    )
+                ).all()
+            )
+            ev_by_fact: dict[uuid.UUID, list[str]] = {}
+            for ev in ev_rows:
+                ev_by_fact.setdefault(ev.owner_id, []).append(ev.ref)
+
+            fact_rows = list(
+                session.scalars(
+                    select(FactORM).where(
+                        FactORM.id.in_([f.id for f in dossier.facts] or [uuid.UUID(int=0)])
+                    )
+                ).all()
+            )
+            searched_by_fact = {f.id: list(f.searched or []) for f in fact_rows}
+
+        return build_attack_tree_for_threat(
+            threat_id=dossier.id,
+            threat_key=dossier.threat_key,
+            title=dossier.title,
+            weakness_class=dossier.weakness_class or "unclassified",
+            attack_vector=dossier.attack_vector or "unspecified",
+            state=dossier.state,
+            verification=dossier.verification,
+            target_names=sorted(set(target_names)),
+            facts=[
+                {
+                    "id": str(f.id),
+                    "key": f.key,
+                    "value": f.value,
+                    "status": f.status,
+                    "searched": searched_by_fact.get(f.id, []),
+                    "evidence_refs": ev_by_fact.get(f.id, [e.ref for e in dossier.evidence[:2]]),
+                }
+                for f in dossier.facts
+            ],
+            controls=[
+                {
+                    "control_id": c.control_id,
+                    "status": c.status,
+                    "standard_refs": c.standard_refs,
+                }
+                for c in dossier.controls
+            ],
+            tags=[(t.scheme, t.code) for t in dossier.tags],
+            requirements=[{"title": r.title, "status": r.status} for r in dossier.requirements],
+        )
+
+    def get_pasta_workflow(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        version_id: uuid.UUID,
+    ) -> PastaWorkflowPlan:
+        """Organize a version's graph, facts, and threats across PASTA Stages 1-7 (FR-T-12)."""
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            ver = session.scalar(select(ModelVersionORM).where(ModelVersionORM.id == version_id))
+            if ver is None:
+                raise NotFoundError(f"Model version {version_id} was not found")
+            proj = session.scalar(select(ProjectORM).where(ProjectORM.id == ver.project_id))
+            methodology = str((proj.methodology if proj is not None else None) or "stride")
+
+            nodes = list(
+                session.scalars(select(NodeORM).where(NodeORM.version_id == version_id)).all()
+            )
+            edges = list(
+                session.scalars(select(EdgeORM).where(EdgeORM.version_id == version_id)).all()
+            )
+            facts = list(
+                session.scalars(select(FactORM).where(FactORM.version_id == version_id)).all()
+            )
+            threats = list(
+                session.scalars(select(ThreatORM).where(ThreatORM.version_id == version_id)).all()
+            )
+            tids = [t.id for t in threats]
+            tags_by_threat: dict[uuid.UUID, list[dict[str, str]]] = {}
+            ctrl_counts: dict[uuid.UUID, int] = {}
+            if tids:
+                for tg in session.scalars(
+                    select(ThreatTagORM).where(ThreatTagORM.threat_id.in_(tids))
+                ).all():
+                    tags_by_threat.setdefault(tg.threat_id, []).append(
+                        {"scheme": tg.scheme, "code": tg.code}
+                    )
+                for ctrl in session.scalars(
+                    select(ControlAppliedORM).where(ControlAppliedORM.threat_id.in_(tids))
+                ).all():
+                    ctrl_counts[ctrl.threat_id] = ctrl_counts.get(ctrl.threat_id, 0) + 1
+
+            return build_pasta_workflow_plan(
+                methodology=methodology,
+                nodes=[
+                    {
+                        "stable_key": n.stable_key,
+                        "name": n.name,
+                        "type": n.type,
+                        "layer": n.layer.value if n.layer else "",
+                    }
+                    for n in nodes
+                ],
+                edges=[{"stable_key": e.stable_key, "type": e.type} for e in edges],
+                facts=[
+                    {
+                        "key": f.key,
+                        "value": f.value,
+                        "layer": f.layer.value if f.layer else "",
+                    }
+                    for f in facts
+                ],
+                threats=[
+                    {
+                        "id": str(t.id),
+                        "threat_key": t.threat_key,
+                        "title": t.title,
+                        "weakness_class": t.weakness_class,
+                        "attack_vector": t.attack_vector,
+                        "layer": t.layer.value,
+                        "risk_level": t.risk_level.value if t.risk_level else None,
+                        "verification": t.verification.value,
+                        "tags": tags_by_threat.get(t.id, []),
+                        "control_count": ctrl_counts.get(t.id, 0),
+                    }
+                    for t in threats
+                ],
+            )

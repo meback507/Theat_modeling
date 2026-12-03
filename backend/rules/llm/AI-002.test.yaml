@@ -1,0 +1,28 @@
+cases:
+  - name: wildcard privilege on agent triggers candidate
+    graph:
+      nodes:
+        - {type: component, name: Ops Agent, stable_key: "component:ops-agent"}
+      facts:
+        - {subject: "component:ops-agent", key: ai.component.type, value: agent, confidence: 0.95}
+        - {subject: "component:ops-agent", key: deploy.runtime_identity_privileges, value: ["tool:*"], confidence: 0.9}
+        - {subject: "component:ops-agent", key: authz.function_level_check, value: true, confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown authz emits needs_info
+    graph:
+      nodes:
+        - {type: component, name: Ops Agent, stable_key: "component:ops-agent"}
+      facts:
+        - {subject: "component:ops-agent", key: ai.component.type, value: agent, confidence: 0.95}
+        - {subject: "component:ops-agent", key: deploy.runtime_identity_privileges, value: ["read:kb"], confidence: 0.9}
+        - {subject: "component:ops-agent", key: authz.function_level_check, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 1, needs_info: true}
+  - name: least privilege and authz enforced emits nothing
+    graph:
+      nodes:
+        - {type: component, name: Ops Agent, stable_key: "component:ops-agent"}
+      facts:
+        - {subject: "component:ops-agent", key: ai.component.type, value: agent, confidence: 0.95}
+        - {subject: "component:ops-agent", key: deploy.runtime_identity_privileges, value: ["read:kb"], confidence: 0.9}
+        - {subject: "component:ops-agent", key: authz.function_level_check, value: true, confidence: 0.95}
+    expect: {emitted: 0}

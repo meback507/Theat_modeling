@@ -15,11 +15,11 @@
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Complete | **Steps 21–26 (B), F7 (F) & Phase 2 Exit verified** |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Complete | **Steps 27–31 (B), F8 (F) & Phase 2b Exit verified** (`0.0` wrongly downgraded, `1.0` mapping/dedupe accuracy) |
-| Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | In progress | **Steps 32–33 (B) done**; next: **Step 34 (B)** (AI/LLM OWASP & ATLAS, PASTA workflow, Attack Trees) |
+| Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | In progress | **Steps 32–34 (B) done**; next: **Step 35 (B)** (KB update dry-run diff & rule learning) |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step 34 (B)** — AI/LLM OWASP & ATLAS analysis, PASTA workflow and attack trees (`FR-T-9`, `FR-T-11`, `FR-T-12`).
+**Current Step:** **Step 35 (B)** — KB update dry-run diff & feature-flagged rule learning (`FR-K-5`, `FR-C-14`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -109,8 +109,8 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ### Phase 3: Cloud Pack & Extras
 - [x] **Step 32 (B):** Cloud rule pack, Visio (`.vsdx`/`.vdx`) & Lucidchart parsers (`FR-D-4`)
 - [x] **Step 33 (B):** Feature-flagged vision diagram extraction (`P-DIAGRAM-VISION`, `FR-D-5`)
-- [~] **Step 34 (B):** AI/LLM OWASP & ATLAS analysis, PASTA workflow & attack trees (`FR-T-9`, `FR-T-11`, `FR-T-12`)
-- [ ] **Step 35 (B):** KB update dry-run diff & feature-flagged rule learning (`FR-K-5`, `FR-C-14`)
+- [x] **Step 34 (B):** AI/LLM OWASP & ATLAS analysis, PASTA workflow & attack trees (`FR-T-9`, `FR-T-11`, `FR-T-12`)
+- [~] **Step 35 (B):** KB update dry-run diff & feature-flagged rule learning (`FR-K-5`, `FR-C-14`)
 - [ ] **Step 36 (B):** Optional Jira, DefectDojo & SonarQube adapters (`tmp/adapters/`, `FR-O-7`, `FR-X-15`)
 - [ ] **Step F9 (F):** Phase 3 UI workflows (`S3`, `S9`, `S14` KB diff/rules/adapters, PASTA & attack tree)
 - [ ] **Step 37 (B):** Phase 3 Exit — Cloud/AI benchmark, prompt injection & CI verification
@@ -122,6 +122,10 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 34 (B) — AI/LLM OWASP & ATLAS analysis, PASTA workflow & attack trees (`2026-12-03`)
+- Added `tmp.ingestion.code.ai_detect` (`detect_ai_components`, `92%` coverage) detecting LLM/RAG/agent frameworks with explicit `unknown` + `searched[]` handling, expanded `owasp_llm` & `atlas` KB catalogs and `AI-002..AI-005` rule packs with `.test.yaml` suites (`FR-T-9`).
+- Added `tmp.engine.methodology` (`86%` coverage) for optional 7-stage PASTA workflow organization + additive `PASTA:Stage<N>` tagging (`FR-T-12`), deterministic AND/OR `tmp.engine.attack_tree` (`97%` coverage) with Mermaid export (`FR-T-11`), and read-only endpoints `GET /api/v1/threats/{threat_id}/attack-tree` & `GET /api/v1/versions/{version_id}/pasta` (`DEC-0052`), verified across unit and PostgreSQL integration suites.
 
 ### Step 33 (B) — Feature-flagged vision diagram extraction (`2026-12-03`)
 - Refactored `documents.py` LLM extraction normalization into shared `apply_extraction_payload` and added `tmp.ingestion.artifacts.vision` (`extract_vision_diagram_blocks`, `run_vision_diagram_extraction`) validating PNG/JPEG/`%PDF-` headers cleanly with zero native image decoding (`DEC-0051`).

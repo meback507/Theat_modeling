@@ -1,0 +1,29 @@
+id: AI-003
+version: 1
+pack: llm
+title: LLM output consumed without encoding or validation controls
+layer: ai_components
+applies_to:
+  node_type: component
+  where:
+    - fact: ai.component.type
+      in: [llm_app, agent, rag]
+requires_facts:
+  - ai.component.type
+  - output.encoding
+condition:
+  all:
+    - fact: output.encoding
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: high
+weakness_class: llm_improper_output_handling
+attack_vector: downstream_injection_via_llm_response
+tags:
+  - {scheme: OWASP-LLM, code: LLM05}
+  - {scheme: CWE, code: "94"}
+  - {scheme: STRIDE, code: T}
+scenario_template: >
+  Generated output from {target.name} is passed downstream without schema validation or output encoding, risking XSS, SQL injection, or code execution.
+mitigation_refs: [MIT-LLM-GUARD, MIT-INPUT-PARAM]
+test_hints: [llm_outputs_schema_validated_and_encoded]

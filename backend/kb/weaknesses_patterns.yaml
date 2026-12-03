@@ -121,11 +121,30 @@ bundles:
       version: "4.7"
       license: "Apache-2.0"
     items:
+      - code: AML.T0020
+        title: Poison Training Data
+        body: {summary: "Corrupting datasets or RAG stores to alter model behavior."}
+      - code: AML.T0029
+        title: Denial of ML Service
+        body: {summary: "Sending costly prompts to exhaust model compute or quotas."}
+      - code: AML.T0040
+        title: ML Model Inference API Access
+        body: {summary: "Querying exposed inference endpoints to probe capabilities or extract data."}
+      - code: AML.T0048
+        title: Exfiltration via ML Inference API
+        body: {summary: "Recovering sensitive training or indexed context from model responses."}
       - code: AML.T0051
         title: LLM Prompt Injection
         body: {summary: "Malicious instructions embedded in untrusted prompt text."}
       - code: AML.T0054
         title: LLM Jailbreak
         body: {summary: "Bypassing system safety instructions using crafted inputs."}
+      - code: AML.T0056
+        title: LLM Meta Prompt Extraction
+        body: {summary: "Eliciting confidential system prompt directives via crafted queries."}
     mappings:
       - {from_source: atlas, from_code: AML.T0051, to_source: owasp_llm, to_code: LLM01, kind: relates_to}
+      - {from_source: atlas, from_code: AML.T0048, to_source: owasp_llm, to_code: LLM02, kind: relates_to}
+      - {from_source: atlas, from_code: AML.T0020, to_source: owasp_llm, to_code: LLM04, kind: relates_to}
+      - {from_source: atlas, from_code: AML.T0056, to_source: owasp_llm, to_code: LLM07, kind: relates_to}
+      - {from_source: atlas, from_code: AML.T0029, to_source: owasp_llm, to_code: LLM10, kind: relates_to}

@@ -62,7 +62,9 @@ def merge_threat_candidates(
     unconfirmed_model: bool = False,
 ) -> list[MergedThreatRecord]:
     """Group duplicate candidates by canonical_threat_key, unioning tags/evidence/rules (FR-T-4)."""
-    _ = methodology
+    from tmp.engine.methodology import classify_threat_pasta_stage
+
+    active_methodology = (methodology or "stride").strip().lower()
     grouped: dict[str, list[ThreatCandidate]] = {}
     for cand in candidates:
         grouped.setdefault(cand.canonical_threat_key, []).append(cand)
@@ -93,6 +95,15 @@ def merge_threat_candidates(
 
         # Union tags across all candidates; place selected taxonomy schemes first deterministically
         raw_tags = {(t.scheme, t.code) for c in group for t in c.tags}
+        if active_methodology == "pasta":
+            pasta_stage = classify_threat_pasta_stage(
+                layer=best_title_cand.layer.value,
+                tags=sorted(raw_tags),
+                attack_vector=best_title_cand.attack_vector,
+                weakness_class=best_title_cand.weakness_class,
+                has_controls=False,
+            )
+            raw_tags.add(("PASTA", pasta_stage.code))
         ordered_tags = sorted(
             raw_tags,
             key=lambda pair: (

@@ -63,6 +63,30 @@ bundles:
       - code: LLM02
         title: Sensitive Information Disclosure
         body: {summary: "Unfiltered model output leaking protected context."}
+      - code: LLM03
+        title: Supply Chain
+        body: {summary: "Compromised models, adapters, datasets, or LLM dependencies."}
+      - code: LLM04
+        title: Data and Model Poisoning
+        body: {summary: "Manipulated training or RAG corpus introducing backdoors or bias."}
+      - code: LLM05
+        title: Improper Output Handling
+        body: {summary: "Model output passed unsanitized to code, SQL, HTML, or shells."}
+      - code: LLM06
+        title: Excessive Agency
+        body: {summary: "LLM agents granted excessive permissions, tools, or autonomy."}
+      - code: LLM07
+        title: System Prompt Leakage
+        body: {summary: "Extraction of confidential system prompts or embedded rules."}
+      - code: LLM08
+        title: Vector and Embedding Weaknesses
+        body: {summary: "Weak tenant/ACL isolation in RAG vector stores and embeddings."}
+      - code: LLM09
+        title: Misinformation
+        body: {summary: "Hallucinated or ungrounded outputs accepted without verification."}
+      - code: LLM10
+        title: Unbounded Consumption
+        body: {summary: "Missing rate limits or token quotas permitting denial of wallet/service."}
     mappings: []
 
   - source:

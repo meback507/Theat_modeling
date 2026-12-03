@@ -1,0 +1,29 @@
+id: AI-005
+version: 1
+pack: llm
+title: AI inference endpoint lacks rate limits or unbounded consumption controls
+layer: ai_components
+applies_to:
+  node_type: component
+  where:
+    - fact: ai.component.type
+      in: [llm_app, agent, rag, ml_model]
+requires_facts:
+  - ai.component.type
+  - rate_limit.present
+condition:
+  all:
+    - fact: rate_limit.present
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: medium
+weakness_class: llm_unbounded_consumption
+attack_vector: inference_token_quota_exhaustion
+tags:
+  - {scheme: OWASP-LLM, code: LLM10}
+  - {scheme: ATLAS, code: AML.T0029}
+  - {scheme: CWE, code: "770"}
+scenario_template: >
+  AI component {target.name} lacks verified rate limiting or token quota bounds, allowing resource exhaustion or denial-of-wallet attacks.
+mitigation_refs: [MIT-RATE-LIMIT, MIT-LLM-GUARD]
+test_hints: [inference_requests_bounded_by_rate_limit_and_max_tokens]

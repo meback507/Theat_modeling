@@ -1,0 +1,28 @@
+cases:
+  - name: rag with pii and untrusted prompts emits threat
+    graph:
+      nodes:
+        - {type: component, name: RAG Service, stable_key: "component:rag"}
+      facts:
+        - {subject: "component:rag", key: ai.component.type, value: rag, confidence: 0.9}
+        - {subject: "component:rag", key: data.classes, value: [pii], confidence: 0.9}
+        - {subject: "component:rag", key: ai.prompt_input_untrusted, value: true, confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown untrusted status with sensitive data emits needs_info
+    graph:
+      nodes:
+        - {type: component, name: RAG Service, stable_key: "component:rag"}
+      facts:
+        - {subject: "component:rag", key: ai.component.type, value: rag, confidence: 0.9}
+        - {subject: "component:rag", key: data.classes, value: [financial], confidence: 0.9}
+        - {subject: "component:rag", key: ai.prompt_input_untrusted, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 1, needs_info: true}
+  - name: isolated trusted prompts emit nothing
+    graph:
+      nodes:
+        - {type: component, name: RAG Service, stable_key: "component:rag"}
+      facts:
+        - {subject: "component:rag", key: ai.component.type, value: rag, confidence: 0.9}
+        - {subject: "component:rag", key: data.classes, value: [pii], confidence: 0.9}
+        - {subject: "component:rag", key: ai.prompt_input_untrusted, value: false, confidence: 0.95}
+    expect: {emitted: 0}

@@ -38,6 +38,7 @@ from tmp.ingestion.code.acquire import (
     cleanup_workspace,
 )
 from tmp.ingestion.code.adapters import run_matching_adapters
+from tmp.ingestion.code.ai_detect import detect_ai_components
 from tmp.ingestion.code.assembler import (
     ensure_run_draft_version,
     load_version_graph_inputs,
@@ -312,7 +313,8 @@ def execute_security_facts_stage(
         repo_dir=work_dir,
     )
     secret_facts = scan_repository_secrets(tree)
-    all_facts = [*semgrep_facts, *secret_facts]
+    ai_facts = detect_ai_components(tree).facts
+    all_facts = [*semgrep_facts, *secret_facts, *ai_facts]
 
     with tenant_session(session_factory, tenant_id) as session:
         run = session.scalar(select(RunORM).where(RunORM.id == run_id))

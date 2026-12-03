@@ -1,0 +1,31 @@
+id: AI-002
+version: 1
+pack: llm
+title: AI agent operates with excessive permissions or missing function authorization
+layer: ai_components
+applies_to:
+  node_type: component
+  where:
+    - fact: ai.component.type
+      in: [agent, llm_app]
+requires_facts:
+  - ai.component.type
+  - deploy.runtime_identity_privileges
+condition:
+  any:
+    - fact: deploy.runtime_identity_privileges
+      wildcard_privilege: true
+    - fact: authz.function_level_check
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: high
+weakness_class: llm_excessive_agency
+attack_vector: overprivileged_agent_tool_execution
+tags:
+  - {scheme: OWASP-LLM, code: LLM06}
+  - {scheme: ATLAS, code: AML.T0051}
+  - {scheme: CWE, code: "285"}
+scenario_template: >
+  AI component {target.name} invokes external tools or identities without constrained least-privilege authorization, enabling excessive agency if manipulated.
+mitigation_refs: [MIT-LLM-GUARD, MIT-LEAST-PRIV, MIT-AUTHZ-FUNC]
+test_hints: [ai_agent_tools_scoped_and_human_gated]

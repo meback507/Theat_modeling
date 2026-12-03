@@ -43,7 +43,14 @@ FRAMEWORK_SETTINGS_KEY = "frameworks"
 RETENTION_SETTINGS_KEY = "retention"
 
 SUPPORTED_METHODOLOGIES: tuple[str, ...] = ("stride", "pasta", "linddun")
-SUPPORTED_TAXONOMIES: tuple[str, ...] = ("cwe", "capec", "attack", "owasp_api")
+SUPPORTED_TAXONOMIES: tuple[str, ...] = (
+    "cwe",
+    "capec",
+    "attack",
+    "owasp_api",
+    "owasp_llm",
+    "atlas",
+)
 
 _ENV_VAR_RE = re.compile(r"^[A-Z][A-Z0-9_]{1,127}$")
 _INLINE_SECRET_RE = re.compile(
@@ -58,7 +65,9 @@ def _default_methodologies() -> list[Literal["stride", "pasta", "linddun"]]:
     return ["stride"]
 
 
-def _default_taxonomies() -> list[Literal["cwe", "capec", "attack", "owasp_api"]]:
+def _default_taxonomies() -> list[
+    Literal["cwe", "capec", "attack", "owasp_api", "owasp_llm", "atlas"]
+]:
     return ["cwe", "capec", "attack", "owasp_api"]
 
 
@@ -198,7 +207,9 @@ class FrameworkSettingsPayload(BaseModel):
         default_factory=_default_methodologies, min_length=1
     )
     default_methodology: Literal["stride", "pasta", "linddun"] = "stride"
-    enabled_taxonomies: list[Literal["cwe", "capec", "attack", "owasp_api"]] = Field(
+    enabled_taxonomies: list[
+        Literal["cwe", "capec", "attack", "owasp_api", "owasp_llm", "atlas"]
+    ] = Field(
         default_factory=_default_taxonomies,
         min_length=1,
     )

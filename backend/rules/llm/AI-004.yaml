@@ -1,0 +1,32 @@
+id: AI-004
+version: 1
+pack: llm
+title: AI or RAG component risks leaking sensitive data in model responses
+layer: ai_components
+applies_to:
+  node_type: component
+  where:
+    - fact: ai.component.type
+      in: [llm_app, rag, ml_model]
+requires_facts:
+  - ai.component.type
+  - data.classes
+  - ai.prompt_input_untrusted
+condition:
+  all:
+    - fact: data.classes
+      contains_any: [pii, financial, credentials, secrets]
+    - fact: ai.prompt_input_untrusted
+      is: [true, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: high
+weakness_class: llm_sensitive_data_disclosure
+attack_vector: rag_corpus_or_prompt_data_exfiltration
+tags:
+  - {scheme: OWASP-LLM, code: LLM02}
+  - {scheme: OWASP-LLM, code: LLM08}
+  - {scheme: ATLAS, code: AML.T0048}
+scenario_template: >
+  AI component {target.name} processes sensitive context classes under untrusted or unverified prompt paths, risking cross-tenant or PII disclosure.
+mitigation_refs: [MIT-LLM-GUARD, MIT-AUTHZ-OBJ]
+test_hints: [rag_retrieval_enforces_caller_acl_and_redaction]

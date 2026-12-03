@@ -17,11 +17,13 @@ from tmp.api.schemas.review import (
     CommentCreateRequest,
     CommentListResponse,
     CommentResponse,
+    PastaWorkflowResponse,
     RequirementCreateRequest,
     RequirementListResponse,
     RequirementPatchRequest,
     RequirementResponse,
     RiskAcceptRequest,
+    ThreatAttackTreeResponse,
     ThreatBulkRequest,
     ThreatBulkResponse,
     ThreatDetailResponse,
@@ -351,3 +353,31 @@ def patch_project_requirement(
         summary={"project_id": str(project_id), "status": dto.status},
     )
     return RequirementResponse.model_validate(dto.model_dump())
+
+
+@router.get("/threats/{threat_id}/attack-tree", response_model=ThreatAttackTreeResponse)
+def get_threat_attack_tree(
+    threat_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+) -> ThreatAttackTreeResponse:
+    """Return an evidence-grounded AND/OR attack tree for a selected threat (FR-T-11)."""
+    dto = runtime.review_service.get_threat_attack_tree(
+        tenant_id=principal.tenant_id,
+        threat_id=threat_id,
+    )
+    return ThreatAttackTreeResponse.model_validate(dto.model_dump())
+
+
+@router.get("/versions/{version_id}/pasta", response_model=PastaWorkflowResponse)
+def get_version_pasta_workflow(
+    version_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+) -> PastaWorkflowResponse:
+    """Return PASTA Stages 1-7 workflow organization for a model version (FR-T-12)."""
+    plan = runtime.review_service.get_pasta_workflow(
+        tenant_id=principal.tenant_id,
+        version_id=version_id,
+    )
+    return PastaWorkflowResponse.model_validate(plan.model_dump())

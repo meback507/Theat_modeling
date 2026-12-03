@@ -1,0 +1,25 @@
+cases:
+  - name: unencoded output triggers candidate
+    graph:
+      nodes:
+        - {type: component, name: Chat App, stable_key: "component:chat-app"}
+      facts:
+        - {subject: "component:chat-app", key: ai.component.type, value: llm_app, confidence: 0.95}
+        - {subject: "component:chat-app", key: output.encoding, value: false, searched: ["app/chat.py"], confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown encoding emits needs_info
+    graph:
+      nodes:
+        - {type: component, name: Chat App, stable_key: "component:chat-app"}
+      facts:
+        - {subject: "component:chat-app", key: ai.component.type, value: llm_app, confidence: 0.95}
+        - {subject: "component:chat-app", key: output.encoding, value: {unknown: true}, status: unknown, confidence: 0.4}
+    expect: {emitted: 1, needs_info: true}
+  - name: verified output encoding emits nothing
+    graph:
+      nodes:
+        - {type: component, name: Chat App, stable_key: "component:chat-app"}
+      facts:
+        - {subject: "component:chat-app", key: ai.component.type, value: llm_app, confidence: 0.95}
+        - {subject: "component:chat-app", key: output.encoding, value: true, confidence: 0.95}
+    expect: {emitted: 0}
