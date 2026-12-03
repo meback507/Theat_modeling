@@ -43,6 +43,11 @@ from tmp.ingestion.artifacts.stage import (
 )
 from tmp.ingestion.artifacts.structurizr import parse_structurizr_dsl
 from tmp.ingestion.artifacts.visio import parse_visio_bytes
+from tmp.ingestion.artifacts.vision import (
+    extract_vision_diagram_blocks,
+    is_vision_image_filename,
+    run_vision_diagram_extraction,
+)
 
 __all__ = [
     "ArtifactEvidenceSpec",
@@ -65,6 +70,8 @@ __all__ = [
     "execute_normalize_model_stage",
     "execute_parse_artifacts_stage",
     "extract_document_passages",
+    "extract_vision_diagram_blocks",
+    "is_vision_image_filename",
     "parse_artifact_bytes",
     "parse_drawio_xml",
     "parse_graphql_sdl",
@@ -79,4 +86,5 @@ __all__ = [
     "persist_normalizer_and_mvm",
     "plan_normalizer_proposals",
     "run_document_extraction",
+    "run_vision_diagram_extraction",
 ]

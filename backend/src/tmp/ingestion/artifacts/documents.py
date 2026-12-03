@@ -28,6 +28,7 @@ from tmp.core.llm.gateway import GatewayRequest, LLMGateway
 from tmp.core.llm.prompts import DataBlock
 from tmp.core.llm.providers import LLMProvider
 from tmp.core.model.enums import FactStatus, Layer, SourceType
+from tmp.core.model.provenance import EvidenceKind
 from tmp.ingestion.artifacts.models import (
     DEFAULT_MAX_ARTIFACT_BYTES,
     ArtifactEvidenceSpec,
@@ -335,6 +336,7 @@ def _evidence_for_ids(
     batch: Sequence[DocumentPassage],
     filename: str,
     redactor: Redactor,
+    evidence_kind: EvidenceKind = "document",
 ) -> tuple[ArtifactEvidenceSpec | None, tuple[ArtifactEvidenceSpec, ...]]:
     resolved: list[ArtifactEvidenceSpec] = []
     for raw_id in ev_ids:
@@ -346,21 +348,354 @@ def _evidence_for_ids(
             continue
         passage = batch[idx]
         redacted_excerpt = redactor.redact(passage.text).text[:580]
+        spec_path = (
+            f"#/pages/{passage.page}/passages/{passage.passage_id}"
+            if passage.page is not None
+            else f"#/passages/{passage.passage_id}"
+        )
+        if evidence_kind == "diagram":
+            spec_path = f"#/page-{passage.page or 1}"
         resolved.append(
             ArtifactEvidenceSpec(
-                kind="document",
+                kind=evidence_kind,
                 ref=filename,
                 line_start=passage.start_line,
                 line_end=passage.end_line,
-                spec_path=f"#/passages/{passage.passage_id}"
-                if passage.page is None
-                else f"#/pages/{passage.page}/passages/{passage.passage_id}",
+                spec_path=spec_path,
                 excerpt=redacted_excerpt,
             )
         )
     if not resolved:
         return None, ()
     return resolved[0], tuple(resolved)
+
+
+def apply_extraction_payload(
+    *,
+    data: dict[str, Any],
+    batch: Sequence[DocumentPassage],
+    filename: str,
+    redactor: Redactor,
+    confidence_cap: float,
+    extractor: str,
+    evidence_kind: EvidenceKind,
+    mark_vision: bool,
+    nodes: list[ParsedArtifactNode],
+    edges: list[ParsedArtifactEdge],
+    facts: list[ParsedArtifactFact],
+    unresolved: list[dict[str, str]],
+    name_to_node: dict[str, tuple[str, str]],
+) -> None:
+    """Normalize validated P-DOC-EXTRACT / P-DIAGRAM-VISION JSON into artifact graph items."""
+
+    def _cap(val: Any, default: float = 0.65) -> float:
+        try:
+            parsed = float(val)
+        except (TypeError, ValueError):
+            parsed = default
+        return min(confidence_cap, max(0.05, parsed))
+
+    def _vision_marker(
+        node_type: str,
+        ident: str,
+        conf: float,
+        primary_ev: ArtifactEvidenceSpec,
+    ) -> None:
+        if not mark_vision:
+            return
+        facts.append(
+            ParsedArtifactFact(
+                subject_kind="node",
+                subject_node_type=node_type,
+                subject_identity=ident,
+                key="artifact.vision_extracted",
+                value={"source_diagram": filename, "page": batch[0].page or 1},
+                status=FactStatus.PROPOSED,
+                confidence=conf,
+                source_type=SourceType.LLM,
+                extractor=extractor,
+                layer=layer_for_node_type(node_type),
+                evidence=(primary_ev,),
+            )
+        )
+
+    for comp in data.get("components", []):
+        if not isinstance(comp, dict):
+            continue
+        primary_ev, _ = _evidence_for_ids(
+            ev_ids=comp.get("evidence_ids", ()),
+            batch=batch,
+            filename=filename,
+            redactor=redactor,
+            evidence_kind=evidence_kind,
+        )
+        cname = str(comp.get("name", "")).strip()
+        if primary_ev is None or not cname:
+            unresolved.append({"item": cname or "component", "reason": "missing_passage_evidence"})
+            continue
+        raw_type = str(comp.get("type", "")).strip()
+        node_type = classify_known_element_token(raw_type) or "artifact.unresolved_shape"
+        ident = _slug_identity(cname)
+        conf = _cap(comp.get("confidence", 0.65))
+        tech = str(comp.get("technology", "")).strip()
+        attrs: dict[str, Any] = {
+            "extraction_tier": "vision" if mark_vision else "llm",
+            "source_document": filename,
+            "raw_type": raw_type,
+        }
+        if mark_vision:
+            attrs["vision_extracted"] = True
+            attrs["requires_gate_confirmation"] = True
+        if tech:
+            attrs["technology"] = tech
+        nodes.append(
+            ParsedArtifactNode(
+                stable_identity=ident,
+                node_type=node_type,
+                name=cname,
+                layer=layer_for_node_type(node_type),
+                attrs=attrs,
+                evidence=primary_ev,
+                confidence=conf,
+            )
+        )
+        name_to_node[cname.lower()] = (node_type, ident)
+        _vision_marker(node_type, ident, conf, primary_ev)
+
+    for actor in data.get("actors", []):
+        if not isinstance(actor, dict):
+            continue
+        primary_ev, _ = _evidence_for_ids(
+            ev_ids=actor.get("evidence_ids", ()),
+            batch=batch,
+            filename=filename,
+            redactor=redactor,
+            evidence_kind=evidence_kind,
+        )
+        aname = str(actor.get("name", "")).strip()
+        if primary_ev is None or not aname:
+            unresolved.append({"item": aname or "actor", "reason": "missing_passage_evidence"})
+            continue
+        akind = str(actor.get("kind", "user_role")).strip().lower()
+        node_type = (
+            "external_system"
+            if akind == "external_party"
+            else "component"
+            if akind == "service_identity"
+            else "actor"
+        )
+        ident = _slug_identity(aname)
+        conf = _cap(0.75, 0.75)
+        attrs = {
+            "actor_kind": akind,
+            "extraction_tier": "vision" if mark_vision else "llm",
+            "source_document": filename,
+        }
+        if mark_vision:
+            attrs["vision_extracted"] = True
+            attrs["requires_gate_confirmation"] = True
+        nodes.append(
+            ParsedArtifactNode(
+                stable_identity=ident,
+                node_type=node_type,
+                name=aname,
+                layer=layer_for_node_type(node_type),
+                attrs=attrs,
+                evidence=primary_ev,
+                confidence=conf,
+            )
+        )
+        name_to_node[aname.lower()] = (node_type, ident)
+        _vision_marker(node_type, ident, conf, primary_ev)
+
+    for boundary in data.get("boundaries", []):
+        if not isinstance(boundary, dict):
+            continue
+        primary_ev, _ = _evidence_for_ids(
+            ev_ids=boundary.get("evidence_ids", ()),
+            batch=batch,
+            filename=filename,
+            redactor=redactor,
+            evidence_kind=evidence_kind,
+        )
+        bname = str(boundary.get("name", "")).strip()
+        if primary_ev is None or not bname:
+            unresolved.append({"item": bname or "boundary", "reason": "missing_passage_evidence"})
+            continue
+        bident = _slug_identity(bname)
+        bconf = _cap(0.7, 0.7)
+        b_attrs: dict[str, Any] = {
+            "extraction_tier": "vision" if mark_vision else "llm",
+            "source_document": filename,
+        }
+        if mark_vision:
+            b_attrs["vision_extracted"] = True
+            b_attrs["requires_gate_confirmation"] = True
+        nodes.append(
+            ParsedArtifactNode(
+                stable_identity=bident,
+                node_type="trust_boundary",
+                name=bname,
+                layer=Layer.DEPLOYMENT_ENV,
+                attrs=b_attrs,
+                evidence=primary_ev,
+                confidence=bconf,
+            )
+        )
+        name_to_node[bname.lower()] = ("trust_boundary", bident)
+        _vision_marker("trust_boundary", bident, bconf, primary_ev)
+        for child_raw in boundary.get("contains", []):
+            child_name = str(child_raw).strip()
+            resolved_child = name_to_node.get(child_name.lower())
+            if resolved_child is not None:
+                c_type, c_ident = resolved_child
+                edges.append(
+                    ParsedArtifactEdge(
+                        edge_type="contains",
+                        src_node_type="trust_boundary",
+                        src_identity=bident,
+                        dst_node_type=c_type,
+                        dst_identity=c_ident,
+                        attrs={"source_document": filename},
+                        evidence=primary_ev,
+                        confidence=bconf,
+                    )
+                )
+
+    for flow in data.get("flows", []):
+        if not isinstance(flow, dict):
+            continue
+        primary_ev, ev_tuple = _evidence_for_ids(
+            ev_ids=flow.get("evidence_ids", ()),
+            batch=batch,
+            filename=filename,
+            redactor=redactor,
+            evidence_kind=evidence_kind,
+        )
+        src_name = str(flow.get("from", "")).strip()
+        dst_name = str(flow.get("to", "")).strip()
+        if primary_ev is None or not src_name or not dst_name:
+            unresolved.append(
+                {"item": f"{src_name}->{dst_name}", "reason": "missing_passage_evidence"}
+            )
+            continue
+
+        src_ref = name_to_node.get(src_name.lower()) or ("component", _slug_identity(src_name))
+        dst_ref = name_to_node.get(dst_name.lower()) or ("component", _slug_identity(dst_name))
+        base_conf = _cap(0.65, 0.65)
+        for missing_name, missing_ref in ((src_name, src_ref), (dst_name, dst_ref)):
+            if missing_name.lower() not in name_to_node:
+                m_attrs: dict[str, Any] = {
+                    "extraction_tier": "vision" if mark_vision else "llm",
+                    "source_document": filename,
+                }
+                if mark_vision:
+                    m_attrs["vision_extracted"] = True
+                    m_attrs["requires_gate_confirmation"] = True
+                nodes.append(
+                    ParsedArtifactNode(
+                        stable_identity=missing_ref[1],
+                        node_type=missing_ref[0],
+                        name=missing_name,
+                        layer=layer_for_node_type(missing_ref[0]),
+                        attrs=m_attrs,
+                        evidence=primary_ev,
+                        confidence=base_conf,
+                    )
+                )
+                name_to_node[missing_name.lower()] = missing_ref
+                _vision_marker(missing_ref[0], missing_ref[1], base_conf, primary_ev)
+
+        conf = _cap(flow.get("confidence", 0.65))
+        proto = str(flow.get("protocol", "")).strip()
+        authn = str(flow.get("authn", "")).strip()
+        d_classes = [
+            str(dc).strip().lower() for dc in flow.get("data_classes", []) if str(dc).strip()
+        ]
+        flow_attrs: dict[str, Any] = {
+            "extraction_tier": "vision" if mark_vision else "llm",
+            "source_document": filename,
+        }
+        flow_attrs.update(extract_flow_attributes(proto))
+        if proto:
+            flow_attrs["protocol"] = proto
+        if authn:
+            flow_attrs["authn"] = authn
+        if d_classes:
+            flow_attrs["data_classes"] = d_classes
+
+        edges.append(
+            ParsedArtifactEdge(
+                edge_type="data_flow",
+                src_node_type=src_ref[0],
+                src_identity=src_ref[1],
+                dst_node_type=dst_ref[0],
+                dst_identity=dst_ref[1],
+                attrs=flow_attrs,
+                evidence=primary_ev,
+                confidence=conf,
+            )
+        )
+        if proto:
+            facts.append(
+                ParsedArtifactFact(
+                    subject_kind="edge",
+                    edge_type="data_flow",
+                    edge_src_type=src_ref[0],
+                    edge_src_identity=src_ref[1],
+                    edge_dst_type=dst_ref[0],
+                    edge_dst_identity=dst_ref[1],
+                    key="flow.protocol",
+                    value=proto,
+                    status=FactStatus.PROPOSED,
+                    confidence=conf,
+                    source_type=SourceType.LLM,
+                    extractor=extractor,
+                    layer=Layer.APIS_INTEGRATIONS,
+                    evidence=ev_tuple,
+                )
+            )
+        if d_classes:
+            facts.append(
+                ParsedArtifactFact(
+                    subject_kind="node",
+                    subject_node_type=dst_ref[0],
+                    subject_identity=dst_ref[1],
+                    key="data.classes",
+                    value=d_classes,
+                    status=FactStatus.PROPOSED,
+                    confidence=conf,
+                    source_type=SourceType.LLM,
+                    extractor=extractor,
+                    layer=Layer.DATA,
+                    evidence=ev_tuple,
+                )
+            )
+        if authn:
+            facts.append(
+                ParsedArtifactFact(
+                    subject_kind="node",
+                    subject_node_type=dst_ref[0],
+                    subject_identity=dst_ref[1],
+                    key="authn.mechanism",
+                    value=authn,
+                    status=FactStatus.PROPOSED,
+                    confidence=conf,
+                    source_type=SourceType.LLM,
+                    extractor=extractor,
+                    layer=Layer.IDENTITY_ACCESS,
+                    evidence=ev_tuple,
+                )
+            )
+
+    for u_item in data.get("unresolved", []):
+        if isinstance(u_item, dict):
+            unresolved.append(
+                {
+                    "item": str(u_item.get("item", "unknown")),
+                    "reason": str(u_item.get("reason", "unresolved")),
+                }
+            )
 
 
 def run_document_extraction(
@@ -432,279 +767,21 @@ def run_document_extraction(
                     )
             continue
 
-        # 1. Extract components
-        for comp in data.get("components", []):
-            if not isinstance(comp, dict):
-                continue
-            primary_ev, _ = _evidence_for_ids(
-                ev_ids=comp.get("evidence_ids", ()),
-                batch=batch,
-                filename=filename,
-                redactor=redactor,
-            )
-            cname = str(comp.get("name", "")).strip()
-            if primary_ev is None or not cname:
-                unresolved.append(
-                    {"item": cname or "component", "reason": "missing_passage_evidence"}
-                )
-                continue
-            raw_type = str(comp.get("type", "")).strip()
-            node_type = classify_known_element_token(raw_type) or "artifact.unresolved_shape"
-            ident = _slug_identity(cname)
-            conf = min(
-                active_settings.llm.llm_confidence_cap,
-                max(0.1, float(comp.get("confidence", 0.65))),
-            )
-            tech = str(comp.get("technology", "")).strip()
-            attrs: dict[str, Any] = {
-                "extraction_tier": "llm",
-                "source_document": filename,
-                "raw_type": raw_type,
-            }
-            if tech:
-                attrs["technology"] = tech
-            nodes.append(
-                ParsedArtifactNode(
-                    stable_identity=ident,
-                    node_type=node_type,
-                    name=cname,
-                    layer=layer_for_node_type(node_type),
-                    attrs=attrs,
-                    evidence=primary_ev,
-                    confidence=conf,
-                )
-            )
-            name_to_node[cname.lower()] = (node_type, ident)
-
-        # 2. Extract actors
-        for actor in data.get("actors", []):
-            if not isinstance(actor, dict):
-                continue
-            primary_ev, _ = _evidence_for_ids(
-                ev_ids=actor.get("evidence_ids", ()),
-                batch=batch,
-                filename=filename,
-                redactor=redactor,
-            )
-            aname = str(actor.get("name", "")).strip()
-            if primary_ev is None or not aname:
-                unresolved.append({"item": aname or "actor", "reason": "missing_passage_evidence"})
-                continue
-            akind = str(actor.get("kind", "user_role")).strip().lower()
-            node_type = (
-                "external_system"
-                if akind == "external_party"
-                else "component"
-                if akind == "service_identity"
-                else "actor"
-            )
-            ident = _slug_identity(aname)
-            nodes.append(
-                ParsedArtifactNode(
-                    stable_identity=ident,
-                    node_type=node_type,
-                    name=aname,
-                    layer=layer_for_node_type(node_type),
-                    attrs={
-                        "actor_kind": akind,
-                        "extraction_tier": "llm",
-                        "source_document": filename,
-                    },
-                    evidence=primary_ev,
-                    confidence=min(active_settings.llm.llm_confidence_cap, 0.75),
-                )
-            )
-            name_to_node[aname.lower()] = (node_type, ident)
-
-        # 3. Extract boundaries and containment edges
-        for boundary in data.get("boundaries", []):
-            if not isinstance(boundary, dict):
-                continue
-            primary_ev, _ = _evidence_for_ids(
-                ev_ids=boundary.get("evidence_ids", ()),
-                batch=batch,
-                filename=filename,
-                redactor=redactor,
-            )
-            bname = str(boundary.get("name", "")).strip()
-            if primary_ev is None or not bname:
-                unresolved.append(
-                    {"item": bname or "boundary", "reason": "missing_passage_evidence"}
-                )
-                continue
-            bident = _slug_identity(bname)
-            nodes.append(
-                ParsedArtifactNode(
-                    stable_identity=bident,
-                    node_type="trust_boundary",
-                    name=bname,
-                    layer=Layer.DEPLOYMENT_ENV,
-                    attrs={"extraction_tier": "llm", "source_document": filename},
-                    evidence=primary_ev,
-                    confidence=min(active_settings.llm.llm_confidence_cap, 0.7),
-                )
-            )
-            name_to_node[bname.lower()] = ("trust_boundary", bident)
-            for child_raw in boundary.get("contains", []):
-                child_name = str(child_raw).strip()
-                resolved_child = name_to_node.get(child_name.lower())
-                if resolved_child is not None:
-                    c_type, c_ident = resolved_child
-                    edges.append(
-                        ParsedArtifactEdge(
-                            edge_type="contains",
-                            src_node_type="trust_boundary",
-                            src_identity=bident,
-                            dst_node_type=c_type,
-                            dst_identity=c_ident,
-                            attrs={"source_document": filename},
-                            evidence=primary_ev,
-                            confidence=min(active_settings.llm.llm_confidence_cap, 0.7),
-                        )
-                    )
-
-        # 4. Extract flows & grounded flow/data-class facts
-        for flow in data.get("flows", []):
-            if not isinstance(flow, dict):
-                continue
-            primary_ev, ev_tuple = _evidence_for_ids(
-                ev_ids=flow.get("evidence_ids", ()),
-                batch=batch,
-                filename=filename,
-                redactor=redactor,
-            )
-            src_name = str(flow.get("from", "")).strip()
-            dst_name = str(flow.get("to", "")).strip()
-            if primary_ev is None or not src_name or not dst_name:
-                unresolved.append(
-                    {"item": f"{src_name}->{dst_name}", "reason": "missing_passage_evidence"}
-                )
-                continue
-
-            src_ref = name_to_node.get(src_name.lower()) or ("component", _slug_identity(src_name))
-            dst_ref = name_to_node.get(dst_name.lower()) or ("component", _slug_identity(dst_name))
-            if src_name.lower() not in name_to_node:
-                nodes.append(
-                    ParsedArtifactNode(
-                        stable_identity=src_ref[1],
-                        node_type=src_ref[0],
-                        name=src_name,
-                        layer=layer_for_node_type(src_ref[0]),
-                        attrs={"extraction_tier": "llm", "source_document": filename},
-                        evidence=primary_ev,
-                        confidence=min(active_settings.llm.llm_confidence_cap, 0.65),
-                    )
-                )
-                name_to_node[src_name.lower()] = src_ref
-            if dst_name.lower() not in name_to_node:
-                nodes.append(
-                    ParsedArtifactNode(
-                        stable_identity=dst_ref[1],
-                        node_type=dst_ref[0],
-                        name=dst_name,
-                        layer=layer_for_node_type(dst_ref[0]),
-                        attrs={"extraction_tier": "llm", "source_document": filename},
-                        evidence=primary_ev,
-                        confidence=min(active_settings.llm.llm_confidence_cap, 0.65),
-                    )
-                )
-                name_to_node[dst_name.lower()] = dst_ref
-
-            conf = min(
-                active_settings.llm.llm_confidence_cap,
-                max(0.1, float(flow.get("confidence", 0.65))),
-            )
-            proto = str(flow.get("protocol", "")).strip()
-            authn = str(flow.get("authn", "")).strip()
-            d_classes = [
-                str(dc).strip().lower() for dc in flow.get("data_classes", []) if str(dc).strip()
-            ]
-
-            flow_attrs: dict[str, Any] = {
-                "extraction_tier": "llm",
-                "source_document": filename,
-            }
-            flow_attrs.update(extract_flow_attributes(proto))
-            if proto:
-                flow_attrs["protocol"] = proto
-            if authn:
-                flow_attrs["authn"] = authn
-            if d_classes:
-                flow_attrs["data_classes"] = d_classes
-
-            edges.append(
-                ParsedArtifactEdge(
-                    edge_type="data_flow",
-                    src_node_type=src_ref[0],
-                    src_identity=src_ref[1],
-                    dst_node_type=dst_ref[0],
-                    dst_identity=dst_ref[1],
-                    attrs=flow_attrs,
-                    evidence=primary_ev,
-                    confidence=conf,
-                )
-            )
-            if proto:
-                facts.append(
-                    ParsedArtifactFact(
-                        subject_kind="edge",
-                        edge_type="data_flow",
-                        edge_src_type=src_ref[0],
-                        edge_src_identity=src_ref[1],
-                        edge_dst_type=dst_ref[0],
-                        edge_dst_identity=dst_ref[1],
-                        key="flow.protocol",
-                        value=proto,
-                        status=FactStatus.PROPOSED,
-                        confidence=conf,
-                        source_type=SourceType.LLM,
-                        extractor="llm:P-DOC-EXTRACT",
-                        layer=Layer.APIS_INTEGRATIONS,
-                        evidence=ev_tuple,
-                    )
-                )
-            if d_classes:
-                facts.append(
-                    ParsedArtifactFact(
-                        subject_kind="node",
-                        subject_node_type=dst_ref[0],
-                        subject_identity=dst_ref[1],
-                        key="data.classes",
-                        value=d_classes,
-                        status=FactStatus.PROPOSED,
-                        confidence=conf,
-                        source_type=SourceType.LLM,
-                        extractor="llm:P-DOC-EXTRACT",
-                        layer=Layer.DATA,
-                        evidence=ev_tuple,
-                    )
-                )
-            if authn:
-                facts.append(
-                    ParsedArtifactFact(
-                        subject_kind="node",
-                        subject_node_type=dst_ref[0],
-                        subject_identity=dst_ref[1],
-                        key="authn.mechanism",
-                        value=authn,
-                        status=FactStatus.PROPOSED,
-                        confidence=conf,
-                        source_type=SourceType.LLM,
-                        extractor="llm:P-DOC-EXTRACT",
-                        layer=Layer.IDENTITY_ACCESS,
-                        evidence=ev_tuple,
-                    )
-                )
-
-        # 5. Collect unresolved notes explicitly returned by LLM
-        for u_item in data.get("unresolved", []):
-            if isinstance(u_item, dict):
-                unresolved.append(
-                    {
-                        "item": str(u_item.get("item", "unknown")),
-                        "reason": str(u_item.get("reason", "unresolved")),
-                    }
-                )
+        apply_extraction_payload(
+            data=data,
+            batch=batch,
+            filename=filename,
+            redactor=redactor,
+            confidence_cap=active_settings.llm.llm_confidence_cap,
+            extractor="llm:P-DOC-EXTRACT",
+            evidence_kind="document",
+            mark_vision=False,
+            nodes=nodes,
+            edges=edges,
+            facts=facts,
+            unresolved=unresolved,
+            name_to_node=name_to_node,
+        )
 
     return DocumentExtractionResult(
         filename=filename,

@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 33 — Feature-Flagged Image & PDF Vision Diagram Extraction (`FR-D-5`, `FR-L-2`)
+
+- **Shared Extractor & Vision Diagram Pipeline (`tmp.ingestion.artifacts.{documents,vision,stage}`):**
+  - Refactored `P-DOC-EXTRACT` normalization into shared `apply_extraction_payload` in `documents.py` cleanly parameterized across document and vision flows.
+  - Added `tmp.ingestion.artifacts.vision` (`extract_vision_diagram_blocks`, `run_vision_diagram_extraction`) validating PNG/JPEG/`%PDF-` headers safely, gating execution on `features.vision_input` (`TMP_FEATURE_VISION_INPUT`, emitting `"vision_input_feature_disabled"` when off), invoking `P-DIAGRAM-VISION` (`job_class="vision"`, `allow_tools=false`), strictly capping every confidence `<= 0.5`, and persisting proposed `artifact.vision_extracted` facts so all vision items route through Confirmation Gate review (`DEC-0051`).
+  - Wired `.png`, `.jpg`/`.jpeg`, and diagram/scanned `.pdf` handling into `execute_extract_documents_stage`, verified across unit (`84%` `vision.py` coverage, prompt-injection fixtures) and PostgreSQL RLS pipeline tests (`GateService.get_gate_queue`).
+
 ### Step 32 — Cloud Rule Pack, Visio (`.vsdx`/`.vdx`) & Lucidchart Parsers (`FR-D-4`)
 
 - **Cloud Rule Pack (`backend/rules/cloud/CLD-*.yaml`, `backend/rules/rule.schema.json`):**

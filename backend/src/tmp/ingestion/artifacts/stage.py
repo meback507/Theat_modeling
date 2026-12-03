@@ -64,6 +64,10 @@ from tmp.ingestion.artifacts.otm_parser import parse_otm_document
 from tmp.ingestion.artifacts.plantuml import parse_plantuml_diagram
 from tmp.ingestion.artifacts.structurizr import parse_structurizr_dsl
 from tmp.ingestion.artifacts.visio import parse_visio_bytes
+from tmp.ingestion.artifacts.vision import (
+    is_vision_image_filename,
+    run_vision_diagram_extraction,
+)
 from tmp.ingestion.code.assembler import ensure_run_draft_version, load_version_graph_inputs
 
 _BINARY_DEFERRED_SUFFIXES = (".png", ".jpg", ".jpeg", ".pdf", ".docx")
@@ -582,6 +586,51 @@ def _upsert_bundle_items(
     return nodes_count, edges_count, facts_count
 
 
+def _process_vision_input(
+    *,
+    session: Session,
+    run: RunORM,
+    version: ModelVersionORM,
+    svc: ModelService,
+    inp: InputORM,
+    filename: str,
+    payload: bytes,
+    settings: AppSettings,
+    gateway: LLMGateway,
+) -> tuple[int, int, int, int, int, int, float, list[str]]:
+    vis_res = run_vision_diagram_extraction(
+        filename=filename,
+        content=payload,
+        settings=settings,
+        gateway=gateway,
+        session=session,
+        run_id=run.id,
+    )
+    n_cnt, e_cnt, f_cnt = _upsert_bundle_items(
+        session=session,
+        run=run,
+        version=version,
+        svc=svc,
+        filename=filename,
+        nodes=vis_res.nodes,
+        edges=vis_res.edges,
+        facts=vis_res.facts,
+        input_id=inp.id,
+        content_hash=inp.sha256,
+        merge_by_name=False,
+    )
+    return (
+        n_cnt,
+        e_cnt,
+        f_cnt,
+        len(vis_res.unresolved),
+        vis_res.tokens_in,
+        vis_res.tokens_out,
+        vis_res.cost_usd,
+        list(vis_res.warnings),
+    )
+
+
 def execute_extract_documents_stage(
     *,
     session_factory: sessionmaker[Session],
@@ -641,12 +690,50 @@ def execute_extract_documents_stage(
                 continue
             filename = str((inp.meta or {}).get("filename", f"doc-{inp.id}")).strip()
             lower_fn = filename.lower()
-            if lower_fn.endswith(_DOCUMENT_NON_TEXT_SUFFIXES):
-                continue
             if not artifact_store.exists(inp.storage_uri):
                 warnings.append(f"Missing document blob for '{filename}'")
                 continue
             payload = artifact_store.get_bytes(inp.storage_uri)
+
+            is_vision_pdf = lower_fn.endswith(".pdf") and inp.kind == "diagram"
+            if is_vision_image_filename(lower_fn) or is_vision_pdf:
+                if not settings.features.vision_input:
+                    warnings.append("vision_input_feature_disabled")
+                    continue
+                if gateway is None:
+                    docs_processed += 1
+                    continue
+                try:
+                    n_cnt, e_cnt, f_cnt, unres, tin, tout, c_usd, vwarn = _process_vision_input(
+                        session=session,
+                        run=run,
+                        version=version,
+                        svc=svc,
+                        inp=inp,
+                        filename=filename,
+                        payload=payload,
+                        settings=settings,
+                        gateway=gateway,
+                    )
+                except ValidationError as exc:
+                    return StageExecutionResult(
+                        outcome=StageExecutionOutcome.FAILED,
+                        error_code="invalid_vision_diagram",
+                        error_message=str(exc),
+                    )
+                docs_processed += 1
+                nodes_total += n_cnt
+                edges_total += e_cnt
+                facts_total += f_cnt
+                unresolved_total += unres
+                tokens_in += tin
+                tokens_out += tout
+                cost_usd += c_usd
+                warnings.extend(vwarn)
+                continue
+
+            if lower_fn.endswith(_DOCUMENT_NON_TEXT_SUFFIXES):
+                continue
 
             if not lower_fn.endswith((".docx", ".pdf")):
                 try:
@@ -673,6 +760,32 @@ def execute_extract_documents_stage(
                 )
 
             if not passages:
+                if (
+                    lower_fn.endswith(".pdf")
+                    and settings.features.vision_input
+                    and gateway is not None
+                ):
+                    n_cnt, e_cnt, f_cnt, unres, tin, tout, c_usd, vwarn = _process_vision_input(
+                        session=session,
+                        run=run,
+                        version=version,
+                        svc=svc,
+                        inp=inp,
+                        filename=filename,
+                        payload=payload,
+                        settings=settings,
+                        gateway=gateway,
+                    )
+                    docs_processed += 1
+                    nodes_total += n_cnt
+                    edges_total += e_cnt
+                    facts_total += f_cnt
+                    unresolved_total += unres
+                    tokens_in += tin
+                    tokens_out += tout
+                    cost_usd += c_usd
+                    warnings.extend(vwarn)
+                    continue
                 warnings.append(f"Document '{filename}' yielded no extractable text passages")
                 continue
 

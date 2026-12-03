@@ -15,11 +15,11 @@
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Complete | **Steps 21–26 (B), F7 (F) & Phase 2 Exit verified** |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Complete | **Steps 27–31 (B), F8 (F) & Phase 2b Exit verified** (`0.0` wrongly downgraded, `1.0` mapping/dedupe accuracy) |
-| Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | In progress | **Step 32 (B) done**; next: **Step 33 (B)** (`P-DIAGRAM-VISION` vision extraction, `FR-D-5`) |
+| Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | In progress | **Steps 32–33 (B) done**; next: **Step 34 (B)** (AI/LLM OWASP & ATLAS, PASTA workflow, Attack Trees) |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step 33 (B)** — Feature-flagged image/PDF vision diagram extraction (`P-DIAGRAM-VISION`, `FR-D-5`).
+**Current Step:** **Step 34 (B)** — AI/LLM OWASP & ATLAS analysis, PASTA workflow and attack trees (`FR-T-9`, `FR-T-11`, `FR-T-12`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -108,8 +108,8 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 
 ### Phase 3: Cloud Pack & Extras
 - [x] **Step 32 (B):** Cloud rule pack, Visio (`.vsdx`/`.vdx`) & Lucidchart parsers (`FR-D-4`)
-- [~] **Step 33 (B):** Feature-flagged vision diagram extraction (`P-DIAGRAM-VISION`, `FR-D-5`)
-- [ ] **Step 34 (B):** AI/LLM OWASP & ATLAS analysis, PASTA workflow & attack trees (`FR-T-9`, `FR-T-11`, `FR-T-12`)
+- [x] **Step 33 (B):** Feature-flagged vision diagram extraction (`P-DIAGRAM-VISION`, `FR-D-5`)
+- [~] **Step 34 (B):** AI/LLM OWASP & ATLAS analysis, PASTA workflow & attack trees (`FR-T-9`, `FR-T-11`, `FR-T-12`)
 - [ ] **Step 35 (B):** KB update dry-run diff & feature-flagged rule learning (`FR-K-5`, `FR-C-14`)
 - [ ] **Step 36 (B):** Optional Jira, DefectDojo & SonarQube adapters (`tmp/adapters/`, `FR-O-7`, `FR-X-15`)
 - [ ] **Step F9 (F):** Phase 3 UI workflows (`S3`, `S9`, `S14` KB diff/rules/adapters, PASTA & attack tree)
@@ -122,6 +122,10 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 33 (B) — Feature-flagged vision diagram extraction (`2026-12-03`)
+- Refactored `documents.py` LLM extraction normalization into shared `apply_extraction_payload` and added `tmp.ingestion.artifacts.vision` (`extract_vision_diagram_blocks`, `run_vision_diagram_extraction`) validating PNG/JPEG/`%PDF-` headers cleanly with zero native image decoding (`DEC-0051`).
+- Enforced `features.vision_input` (`TMP_FEATURE_VISION_INPUT`), `P-DIAGRAM-VISION` invocation (`job_class="vision"`, `allow_tools=false`), `<= 0.5` confidence clamping across every node/edge/fact, and mandatory Confirmation Gate routing via `artifact.vision_extracted` proposed facts (`test_FR_D_5_*`, `84%` coverage on `vision.py`).
 
 ### Step 32 (B) — Cloud rule pack, Visio (.vsdx/.vdx) & Lucidchart parsers (`2026-12-03`)
 - Added `"cloud"` rule pack in `backend/rules/rule.schema.json` and 5 validated YAML rules with `.test.yaml` unknown-handling suites (`CLD-IAM-001`, `CLD-STG-001`, `CLD-NET-001`, `CLD-K8S-001`, `CLD-AUD-001`) using `ATT&CK-Cloud`, `CCM`, `CWE`, `NIST`, and `STRIDE` tags.
