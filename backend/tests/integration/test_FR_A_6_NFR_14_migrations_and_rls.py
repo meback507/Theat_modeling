@@ -80,6 +80,8 @@ CORE_AND_KB_TABLES = {
     "rule_packs",
     "suppression_candidates",
     "notifications",
+    "kb_import_revisions",
+    "draft_rules",
 }
 
 VULN_TABLES = {

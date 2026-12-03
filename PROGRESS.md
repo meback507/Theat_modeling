@@ -15,11 +15,11 @@
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Complete | **Steps 21–26 (B), F7 (F) & Phase 2 Exit verified** |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Complete | **Steps 27–31 (B), F8 (F) & Phase 2b Exit verified** (`0.0` wrongly downgraded, `1.0` mapping/dedupe accuracy) |
-| Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | In progress | **Steps 32–34 (B) done**; next: **Step 35 (B)** (KB update dry-run diff & rule learning) |
+| Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | In progress | **Steps 32–35 (B) done**; next: **Step 36 (B)** (Optional Jira, DefectDojo & SonarQube adapters) |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step 35 (B)** — KB update dry-run diff & feature-flagged rule learning (`FR-K-5`, `FR-C-14`).
+**Current Step:** **Step 36 (B)** — Optional Jira, DefectDojo & SonarQube adapters (`tmp/adapters/`, `FR-O-7`, `FR-X-15`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -110,8 +110,8 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 32 (B):** Cloud rule pack, Visio (`.vsdx`/`.vdx`) & Lucidchart parsers (`FR-D-4`)
 - [x] **Step 33 (B):** Feature-flagged vision diagram extraction (`P-DIAGRAM-VISION`, `FR-D-5`)
 - [x] **Step 34 (B):** AI/LLM OWASP & ATLAS analysis, PASTA workflow & attack trees (`FR-T-9`, `FR-T-11`, `FR-T-12`)
-- [~] **Step 35 (B):** KB update dry-run diff & feature-flagged rule learning (`FR-K-5`, `FR-C-14`)
-- [ ] **Step 36 (B):** Optional Jira, DefectDojo & SonarQube adapters (`tmp/adapters/`, `FR-O-7`, `FR-X-15`)
+- [x] **Step 35 (B):** KB update dry-run diff & feature-flagged rule learning (`FR-K-5`, `FR-C-14`)
+- [~] **Step 36 (B):** Optional Jira, DefectDojo & SonarQube adapters (`tmp/adapters/`, `FR-O-7`, `FR-X-15`)
 - [ ] **Step F9 (F):** Phase 3 UI workflows (`S3`, `S9`, `S14` KB diff/rules/adapters, PASTA & attack tree)
 - [ ] **Step 37 (B):** Phase 3 Exit — Cloud/AI benchmark, prompt injection & CI verification
 
@@ -122,6 +122,10 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 35 (B) — KB update dry-run diff & feature-flagged rule learning (`2026-12-03`)
+- Added reversible KB version updates (`compute_kb_import_diff`, `apply_kb_import`, `rollback_kb_import`, migration `0008_kb_rev_draft_rules`, `91%` `importer.py` / `90%` `service.py` / `93%` `repositories.py`) exposed via Admin `@audited` routes `POST /api/v1/kb/import` (`dry_run=true` default, non-admin `403`) and `POST /api/v1/kb/import/rollback` (`FR-K-5`).
+- Added prompt `P-RULE-PROPOSE` (`job_class="reasoning"`, `allow_tools=false`, passing all prompt-injection fixtures), PG RLS-isolated `draft_rules` with DB invariant `ck_draft_rules_approval_invariant`, `RuleLearningService` (`88%` coverage), feature-flagged `/api/v1/rules/drafts*` routes (`404` when disabled), positive/negative graph test verification, and strict approval gating in `generate_candidates_for_run` (`FR-C-14`, `DEC-0053`).
 
 ### Step 34 (B) — AI/LLM OWASP & ATLAS analysis, PASTA workflow & attack trees (`2026-12-03`)
 - Added `tmp.ingestion.code.ai_detect` (`detect_ai_components`, `92%` coverage) detecting LLM/RAG/agent frameworks with explicit `unknown` + `searched[]` handling, expanded `owasp_llm` & `atlas` KB catalogs and `AI-002..AI-005` rule packs with `.test.yaml` suites (`FR-T-9`).

@@ -41,6 +41,7 @@ from tmp.core.model.platform_settings import PlatformSettingsService
 from tmp.core.model.project_service import ProjectService
 from tmp.core.model.risk import RiskService
 from tmp.core.model.run_service import RunService
+from tmp.engine.rule_learning import RuleLearningService
 from tmp.outputs.service import OutputsService
 from tmp.review.service import ReviewService
 from tmp.vuln.service import VulnService
@@ -66,6 +67,7 @@ class AppRuntime:
     run_service: RunService
     gate_service: GateService
     kb_service: KBQueryService
+    rule_learning_service: RuleLearningService
     risk_service: RiskService
     review_service: ReviewService
     outputs_service: OutputsService
@@ -219,6 +221,10 @@ def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
         run_service=run_service,
         gate_service=gate_service,
         kb_service=kb_service,
+        rule_learning_service=RuleLearningService(
+            session_factory=session_factory,
+            settings=cfg,
+        ),
         risk_service=RiskService(session_factory=session_factory, settings=cfg),
         review_service=ReviewService(
             session_factory=session_factory,

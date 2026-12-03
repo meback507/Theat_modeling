@@ -36,7 +36,8 @@
         "llm",
         "linddun",
         "cwe_patterns",
-        "cloud"
+        "cloud",
+        "learned"
       ]
     },
     "title": {"type": "string", "minLength": 5},

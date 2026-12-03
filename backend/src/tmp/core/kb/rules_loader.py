@@ -175,6 +175,20 @@ def discover_rule_files(rules_dir: Path | None = None) -> list[Path]:
     return discovered
 
 
+def validate_rule_payload(raw: Any, rules_dir: Path | None = None) -> ThreatRuleSpec:
+    """Validate a single YAML mapping against rule.schema.json and ThreatRuleSpec."""
+    if not isinstance(raw, dict):
+        raise ValidationError("Rule definition must be a YAML mapping")
+    root = rules_dir or default_rules_dir()
+    schema = _load_rule_schema(root)
+    validator = jsonschema.Draft202012Validator(schema)
+    errors = sorted(validator.iter_errors(raw), key=lambda e: list(e.path))
+    if errors:
+        first = errors[0]
+        raise ValidationError(f"Rule schema validation failed: {first.message}")
+    return ThreatRuleSpec.model_validate(raw)
+
+
 def load_all_starter_rules(rules_dir: Path | None = None) -> list[ThreatRuleSpec]:
     """Load and validate every declarative threat rule against rule.schema.json (FR-K-2)."""
     root = rules_dir or default_rules_dir()
@@ -258,6 +272,18 @@ def sync_rule_packs_to_db(
 
 def _stable_uuid(seed: str) -> uuid.UUID:
     return uuid.uuid5(uuid.NAMESPACE_URL, f"tmp-rule-fixture:{seed}")
+
+
+def parse_rule_test_graph(
+    raw_graph: dict[str, Any],
+) -> tuple[
+    uuid.UUID,
+    list[RuleTestNode],
+    list[RuleTestEdge],
+    list[RuleTestFact],
+]:
+    """Parse an inline rule test graph dict into RuleTestNode/Edge/Fact models."""
+    return _parse_graph_payload(raw_graph)
 
 
 def _parse_graph_payload(

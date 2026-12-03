@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rule_yaml", "positive_cases", "negative_cases", "evidence_ids", "rationale"],
+  "properties": {
+    "rule_yaml": {"type": "string", "minLength": 0, "maxLength": 8000},
+    "positive_cases": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "graph", "expect"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 200},
+          "graph": {"type": "object"},
+          "expect": {"type": "object"}
+        }
+      }
+    },
+    "negative_cases": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "graph", "expect"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 200},
+          "graph": {"type": "object"},
+          "expect": {"type": "object"}
+        }
+      }
+    },
+    "evidence_ids": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {"type": "string", "minLength": 1, "maxLength": 32}
+    },
+    "rationale": {"type": "string", "minLength": 4, "maxLength": 1200}
+  }
+}

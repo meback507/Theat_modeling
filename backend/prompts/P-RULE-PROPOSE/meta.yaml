@@ -1,0 +1,13 @@
+prompt_id: P-RULE-PROPOSE
+version: v1
+job_class: reasoning
+temperature: 0.0
+max_input_tokens: 4000
+max_retries: 2
+allow_tools: false
+unknown_template:
+  rule_yaml: ""
+  positive_cases: []
+  negative_cases: []
+  evidence_ids: []
+  rationale: Rule could not be reliably synthesized from supplied evidence; fallback kept inert.

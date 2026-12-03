@@ -112,6 +112,7 @@ def execute_threat_generation_stage(
             session=session,
             run_id=run.id,
             version_id=version.id,
+            include_learned_rules=settings.features.rule_learning,
         )
         all_candidates = [
             c for c in cand_res.candidates if c.canonical_threat_key not in carried_threat_keys

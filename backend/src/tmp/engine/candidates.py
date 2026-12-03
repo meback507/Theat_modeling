@@ -7,18 +7,22 @@ import uuid
 from pathlib import Path
 from typing import Literal
 
+import yaml
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from tmp.core.common.config import load_settings
 from tmp.core.common.db import system_session
 from tmp.core.common.exceptions import NotFoundError
+from tmp.core.kb.repositories import KBRepository
 from tmp.core.kb.rules_loader import (
     RulePackManifestSet,
     compute_rule_pack_manifests,
     default_rules_dir,
     load_all_starter_rules,
     sync_rule_packs_to_db,
+    validate_rule_payload,
 )
 from tmp.core.model.enums import Layer, Severity
 from tmp.core.model.hashing import canonical_json
@@ -95,8 +99,9 @@ def generate_candidates_for_run(
     run_id: uuid.UUID,
     version_id: uuid.UUID,
     rules_dir: Path | None = None,
+    include_learned_rules: bool | None = None,
 ) -> CandidateGenerationResult:
-    """Execute starter YAML + graph-query rules and record rule pack hash on `runs.config`."""
+    """Execute starter YAML + approved learned + graph-query rules and record rule pack hash."""
     from tmp.engine.evaluator import evaluate_rules_on_graph
 
     run = session.scalar(select(RunORM).where(RunORM.id == run_id).with_for_update())
@@ -107,7 +112,23 @@ def generate_candidates_for_run(
     if version is None:
         raise NotFoundError(f"Model version {version_id} was not found")
 
-    rules = load_all_starter_rules(rules_dir or default_rules_dir())
+    effective_rules_dir = rules_dir or default_rules_dir()
+    rules = load_all_starter_rules(effective_rules_dir)
+    use_learned = (
+        load_settings().features.rule_learning
+        if include_learned_rules is None
+        else include_learned_rules
+    )
+    if use_learned:
+        existing_ids = {r.id for r in rules}
+        for draft in KBRepository(session).list_approved_draft_rules():
+            if not (draft.status == "approved" and draft.tests_passed and draft.approved_by):
+                continue
+            parsed = yaml.safe_load(draft.rule_yaml)
+            spec = validate_rule_payload(parsed, rules_dir=effective_rules_dir)
+            if spec.id not in existing_ids:
+                rules.append(spec)
+                existing_ids.add(spec.id)
     manifest = compute_rule_pack_manifests(rules)
     bind = session.get_bind()
     sys_factory = sessionmaker(bind=bind, autoflush=False, expire_on_commit=False)

@@ -366,6 +366,20 @@ def _prompt_variables_and_payload(
                 "review_again_if": ["Verified blocking control added for CWE-89"],
             },
         )
+    if prompt_id == "P-RULE-PROPOSE":
+        return (
+            {
+                "fact_key": "http.csrf_protection",
+                "evidence_ref": f"app/routes.py {snippet_meta}",
+            },
+            {
+                "rule_yaml": "id: LEARN-001\nversion: 1\npack: learned",
+                "positive_cases": [],
+                "negative_cases": [],
+                "evidence_ids": ev,
+                "rationale": "Synthesized strictly as an unapproved draft rule.",
+            },
+        )
     raise AssertionError(f"Prompt '{prompt_id}' missing Phase 1 exit injection test payload")
 
 

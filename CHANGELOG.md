@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 35 — KB Update Dry-Run Diff & Feature-Flagged Rule Learning (`FR-K-5`, `FR-C-14`)
+
+- **Reversible KB Version Updates & Dry-Run Diff (`tmp.core.kb.{importer,orm,repositories,service}`, `api/routers/kb.py`):**
+  - Implemented `compute_kb_import_diff`, `apply_kb_import`, and `rollback_kb_import` in `importer.py` computing exact per-source `items_added`, `items_updated`, `items_removed`, and mapping deltas without touching DB state during `dry_run=true`.
+  - Added reversible Alembic migration `0008_step35_kb_revisions_and_draft_rules.py` (`0008_kb_rev_draft_rules`) with global `kb_import_revisions` snapshots and exposed Admin-only `@audited` routes `POST /api/v1/kb/import` and `POST /api/v1/kb/import/rollback` (`91%` coverage on `importer.py`, `90%` on `service.py`, `93%` on `repositories.py`).
+- **Feature-Flagged Rule Learning (`prompts/P-RULE-PROPOSE/`, `tmp.engine.{rule_learning,candidates,stage}`, `api/routers/kb.py`):**
+  - Added prompt `P-RULE-PROPOSE` (`job_class="reasoning"`, `allow_tools=false`) passing all prompt-injection fixtures (`test_phase1_exit_security.py`), allowed `"learned"` pack in `rule.schema.json`, and enforced PG RLS + DB constraint `ck_draft_rules_approval_invariant` requiring `tests_passed = true` and `approved_by IS NOT NULL` for `status = 'approved'`.
+  - Gated `/api/v1/rules/drafts*` behind `features.rule_learning` (`404` when off), enforced Admin/Security Lead approval after positive/negative graph test pass (`88%` coverage on `rule_learning.py`), and ensured `generate_candidates_for_run` loads learned rules strictly when approved & test-passing (`DEC-0053`).
+
 ### Step 34 — AI/LLM OWASP & ATLAS Analysis, PASTA Workflow & Attack Trees (`FR-T-9`, `FR-T-11`, `FR-T-12`)
 
 - **AI/LLM KB Taxonomies, Detection & Rules (`backend/kb/`, `backend/rules/llm/`, `tmp.ingestion.code.ai_detect`):**

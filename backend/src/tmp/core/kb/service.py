@@ -6,6 +6,7 @@ Requirements: FR-K-1, FR-K-2, FR-K-4.
 from __future__ import annotations
 
 import datetime as dt
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,15 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from tmp.core.common.db import system_session
 from tmp.core.common.exceptions import ServiceUnavailableError
-from tmp.core.kb.importer import default_kb_dir, import_builtin_kb
+from tmp.core.kb.importer import (
+    KBImportBundleInput,
+    KBImportDiffReport,
+    apply_kb_import,
+    compute_kb_import_diff,
+    default_kb_dir,
+    import_builtin_kb,
+    rollback_kb_import,
+)
 from tmp.core.kb.repositories import KBRepository
 from tmp.core.kb.rules_loader import (
     compute_rule_pack_manifests,
@@ -124,3 +133,36 @@ class KBQueryService:
                 )
                 for r in rows
             ]
+
+    def import_bundles(
+        self,
+        *,
+        bundles: list[KBImportBundleInput],
+        dry_run: bool = True,
+        replace_source: bool = True,
+        actor_user_id: uuid.UUID | None = None,
+    ) -> KBImportDiffReport:
+        """Preview KB update diffs (`dry_run=True`) or apply reversibly (`FR-K-5`)."""
+        seed_bundles = [b.to_seed_bundle() for b in bundles]
+        with system_session(self._require_factory()) as session:
+            if dry_run:
+                return compute_kb_import_diff(
+                    session=session,
+                    bundles=seed_bundles,
+                    replace_source=replace_source,
+                )
+            report = apply_kb_import(
+                session=session,
+                bundles=seed_bundles,
+                actor_user_id=actor_user_id,
+                replace_source=replace_source,
+            )
+            session.commit()
+            return report
+
+    def rollback_import(self, *, revision_id: uuid.UUID) -> KBImportDiffReport:
+        """Revert an applied KB import revision back to prior items and mappings (`FR-K-5`)."""
+        with system_session(self._require_factory()) as session:
+            report = rollback_kb_import(session=session, revision_id=revision_id)
+            session.commit()
+            return report
