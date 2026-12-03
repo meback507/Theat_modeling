@@ -210,8 +210,37 @@ S13a to S13c, downgrade proposal and sign-off dialogs, banners (`no-architectura
 Req: FR-H-4. Labeled findings on benchmark apps, metrics: exploitable findings wrongly downgraded (target zero on the labeled set), mapping accuracy, dedupe accuracy.
 Phase exit: wrongly-downgraded count is zero on the labeled set, otherwise the phase is not complete.
 
-## Phase 3: Cloud pack and extras (outline)
-Visio and Lucid parsing (FR-D-4), image diagrams (FR-D-5, feature flag), AI component analysis (FR-T-9), attack trees and PASTA template (FR-T-11, FR-T-12), rule learning (FR-C-14), optional Jira, DefectDojo and SonarQube adapters (FR-O-7, FR-X-15) in `adapters/`, KB update dry-run (FR-K-5). Add detailed steps to this file before starting the phase, following the same format.
+## Phase 3: Cloud pack and extras
+
+Expand Phase 3 from the outline into seven sequential steps plus an exit gate. All optional external integrations live strictly under `backend/src/tmp/adapters/` and never block standalone workflows (`AGENTS.md` Rule 11).
+
+### Step 32 (B): Cloud rule pack, Visio (.vsdx/.vdx) and Lucidchart parsers
+Req: FR-D-4, Cloud pack. Schema-valid `cloud` rule pack (`backend/rules/cloud/` using MITRE ATT&CK Cloud `attack_cloud` tags, CWE, and STRIDE mappings with `.test.yaml` cases covering wildcard IAM, public cloud storage, unencrypted transit, and exposed admin control planes); XXE/zip-bomb-safe Visio (`.vsdx` ZIP XML package and `.vdx` XML) and Lucidchart (JSON / `.lucid` archive / CSV) parsers integrated into `parse_artifacts` (`ArtifactParseResult`) with evidence refs and explicit `unresolved` flagging for unknown shapes.
+Accept: valid `.vsdx`, `.vdx`, and Lucidchart fixtures parse deterministically with evidence refs; XXE and zip-bomb payloads rejected cleanly; cloud rules pass schema + unit test suites and load via `rules_loader`.
+
+### Step 33 (B): Feature-flagged image/PDF vision diagram extraction
+Req: FR-D-5, FR-L-2. Wire `P-DIAGRAM-VISION` prompt stage gated on `features.vision_input` (`TMP_FEATURE_VISION_INPUT`); process diagram images (`.png`, `.jpg`, `.jpeg`) and PDF diagram sheets through `LLMGateway` vision job class with nonce-delimited data blocks, strict confidence cap at `"low"` / `0.5` (`settings.llm.vision_confidence_cap`), explicit evidence refs, and mandatory routing of every extracted node/flow/fact to the confirmation gate (never auto-confirmed).
+Accept: feature flag off cleanly defers/skips vision calls with explicit capability warning; feature flag on routes every vision-extracted item to confirmation gate with confidence <= 0.5; offline recorded fixtures and prompt-injection checks pass.
+
+### Step 34 (B): AI/LLM OWASP & ATLAS analysis, PASTA workflow and attack trees
+Req: FR-T-9, FR-T-11, FR-T-12. Detect AI/LLM components (`ai.component.type`, `ai.prompt_input_untrusted`, RAG/agentic edges) and expand `llm` rule pack + KB mappings for OWASP LLM Top 10 and MITRE ATLAS tags (`FR-T-9`); implement optional `pasta` methodology workflow organizing stages and stage mappings across PASTA Steps 1–7 (`FR-T-12`); implement grounded AND/OR attack tree derivation and `GET /api/v1/threats/{tid}/attack-tree` endpoint (`FR-T-11`) citing threat facts, missing controls, and mitigations without fabricated paths.
+Accept: AI/LLM fixtures emit OWASP-LLM and ATLAS-tagged threats; PASTA methodology executes and labels staged analysis without breaking STRIDE default; attack tree endpoint produces deterministic valid trees backed by real threat facts and controls.
+
+### Step 35 (B): KB update dry-run diff and feature-flagged rule learning
+Req: FR-K-5, FR-C-14. Implement Admin KB version update endpoint with mandatory dry-run diff preview (`added`, `updated`, `removed` items and mappings, reversible apply, audited, non-admin 403) (`FR-K-5`); add `P-RULE-PROPOSE` prompt, schema validation, and PostgreSQL RLS-enforced `draft_rules` migration for feature-flagged rule learning (`features.rule_learning`, `FR-C-14`) ensuring LLM-proposed YAML rules remain `draft` only, execute positive/negative snippet tests, and activate only after tests pass and a human Admin/Security Lead approves.
+Accept: KB dry-run returns exact delta without mutating DB before explicit apply; unapproved or failing draft rules never emit candidate threats; `P-RULE-PROPOSE` injection fixtures and PG RLS tests pass.
+
+### Step 36 (B): Optional Jira, DefectDojo and SonarQube adapters
+Req: FR-O-7, FR-X-15. Implement optional HTTP-client integrations strictly inside `backend/src/tmp/adapters/{jira,defectdojo,sonarqube}/` using env-var credential refs and public API contracts (zero direct ORM/pipeline imports per `import-linter` contract #13): Jira issue push and two-way status sync, DefectDojo engagement push/pull, and SonarQube live issue pull into normalized Vulnerability Context findings.
+Accept: offline HTTP transport tests verify Jira push + two-way status reconciliation, DefectDojo push/pull, and SonarQube normalized pull; standalone platform runs with zero configured adapters; `lint-imports` contract #13 passes.
+
+### Step F9 (F): Phase 3 UI workflows
+Req: FR-D-4, FR-D-5, FR-T-9, FR-T-11, FR-T-12, FR-K-5, FR-C-14. Extend Inputs (`S3`) to accept Visio/Lucidchart uploads and display feature-flagged vision extraction badges & low-confidence gate warnings; add Threat Attack Tree viewer (`S9`), PASTA staged progress view (`S4`/`S6`), Admin KB dry-run diff & Rule Learning draft approval queue (`S14`), and optional Adapters status configuration without breaking standalone workflows.
+Accept: Vitest + `axe-core` tests cover loading/empty/error/permission-denied states across all new views; `eslint` and `tsc -b` pass with 0 errors.
+
+### Step 37 (B): Phase 3 Exit — Cloud/AI evaluation, prompt-injection & CI verification
+Req: FR-H-1, FR-D-4, FR-D-5, FR-T-9, FR-C-14. Add synthetic cloud + AI/LLM + Visio/Lucidchart evaluation benchmark (`eval/synthetic/cloud_ai_arch/`, `eval/gold/cloud_ai_arch/`), run full prompt-injection suite across `P-DIAGRAM-VISION` and `P-RULE-PROPOSE`, verify `./ci/all`, and document Phase 3 trust boundaries in `docs/security/self-threat-model-phase3.md`.
+Accept: cloud/AI benchmark passes all evaluation thresholds (`evidence_validity_rate`, `threat_recall`, `unsupported_absence_rate`); Phase 3 exit checks pass `./ci/all`.
 
 ## Phase 4: IT estate (outline)
 Estate project type, ingestors, node and edge types, attack-path engine (recursive CTE first, evaluate a graph database), coverage map, opaque application assets (FR-IT-1 to FR-IT-8). Same acceptance style: fixtures, evidence, evaluation on a reference estate.

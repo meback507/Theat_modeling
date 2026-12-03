@@ -1,0 +1,29 @@
+id: CLD-K8S-001
+version: 1
+pack: cloud
+title: Cloud Kubernetes or serverless workload runs as root user
+layer: deployment_env
+applies_to:
+  node_type: [component, env_item]
+  where:
+    - fact: deploy.hosting
+      in: [k8s, serverless]
+requires_facts:
+  - deploy.hosting
+  - deploy.runs_as_root
+condition:
+  all:
+    - fact: deploy.runs_as_root
+      is: true
+unknown_handling: skip
+severity_hint: high
+weakness_class: cloud_container_privileged_root
+attack_vector: container_escape_and_host_compromise
+tags:
+  - {scheme: "ATT&CK-Cloud", code: T1078.004}
+  - {scheme: CWE, code: "250"}
+  - {scheme: STRIDE, code: E}
+scenario_template: >
+  Containerized or serverless cloud workload {target.name} executes with root UID permissions, magnifying container-escape blast radius.
+mitigation_refs: [MIT-LEAST-PRIV, NIST-AC-6, CIS-5]
+test_hints: [pod_security_context_run_as_non_root]

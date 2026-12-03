@@ -1,0 +1,25 @@
+cases:
+  - name: k8s running as root triggers threat
+    graph:
+      nodes:
+        - {type: component, name: Billing Pod, stable_key: "component:billing-pod"}
+      facts:
+        - {subject: "component:billing-pod", key: deploy.hosting, value: k8s, confidence: 0.95}
+        - {subject: "component:billing-pod", key: deploy.runs_as_root, value: true, confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown root state skips safely
+    graph:
+      nodes:
+        - {type: component, name: Billing Pod, stable_key: "component:billing-pod"}
+      facts:
+        - {subject: "component:billing-pod", key: deploy.hosting, value: k8s, confidence: 0.95}
+        - {subject: "component:billing-pod", key: deploy.runs_as_root, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 0}
+  - name: non-root pod emits nothing
+    graph:
+      nodes:
+        - {type: component, name: Billing Pod, stable_key: "component:billing-pod"}
+      facts:
+        - {subject: "component:billing-pod", key: deploy.hosting, value: k8s, confidence: 0.95}
+        - {subject: "component:billing-pod", key: deploy.runs_as_root, value: false, searched: ["k8s.securityContext"], confidence: 0.95}
+    expect: {emitted: 0}

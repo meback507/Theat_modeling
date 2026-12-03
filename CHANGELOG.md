@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 32 — Cloud Rule Pack, Visio (`.vsdx`/`.vdx`) & Lucidchart Parsers (`FR-D-4`)
+
+- **Cloud Rule Pack (`backend/rules/cloud/CLD-*.yaml`, `backend/rules/rule.schema.json`):**
+  - Added `"cloud"` pack support in `rule.schema.json` and 5 schema-validated cloud rules with `.test.yaml` suites (`CLD-IAM-001`, `CLD-STG-001`, `CLD-NET-001`, `CLD-K8S-001`, `CLD-AUD-001`) tagging `ATT&CK-Cloud`, `CCM`, `CWE`, `NIST`, and `STRIDE` using cataloged `03-DATA-MODEL.md` facts.
+- **Visio & Lucidchart Parsers (`tmp.ingestion.artifacts.{visio,lucidchart,models,stage}`):**
+  - Added XXE-safe (`defusedxml`), path-traversal/zip-bomb-guarded Visio (`.vsdx` ZIP OOXML + `.vdx` XML) and Lucidchart (Standard JSON, `.lucid` ZIP archive, CSV) parsers plus shared `safe_read_zip_entries` & `finalize_diagram_elements` helpers (`DEC-0050`).
+  - Wired binary archive diagram dispatch into `parse_artifact_bytes` / `execute_parse_artifacts_stage`, preserving diagram element-id evidence and `unresolved` markers for custom vendor shapes (`83%` coverage across `visio.py`, `lucidchart.py`, and `models.py`).
+
 ### Step 31 & Phase 2b Exit — Labeled Vulnerability Context Evaluation & Self-Security Addendum (`FR-H-4`)
 
 - **Labeled Vulnerability Context Benchmark Suite (`eval/synthetic/{mini_payments,mini_spring_billing}/vc_inputs/`, `eval/gold/*/findings_labels.json`):**

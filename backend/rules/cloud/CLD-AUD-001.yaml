@@ -1,0 +1,29 @@
+id: CLD-AUD-001
+version: 1
+pack: cloud
+title: Exposed cloud service or store lacks verified audit event logging
+layer: operations
+applies_to:
+  node_type: [component, datastore]
+  where:
+    - fact: deploy.exposure
+      in: [internet, partner]
+requires_facts:
+  - deploy.exposure
+  - ops.logging.audit_events
+condition:
+  all:
+    - fact: ops.logging.audit_events
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: medium
+weakness_class: cloud_missing_audit_trail
+attack_vector: undetected_cloud_intrusion
+tags:
+  - {scheme: STRIDE, code: R}
+  - {scheme: CWE, code: "778"}
+  - {scheme: NIST, code: NIST-AU-2}
+scenario_template: >
+  Externally reachable cloud resource {target.name} lacks verified security audit logging, impeding detection and incident forensics.
+mitigation_refs: [MIT-AUDIT-LOG, NIST-AU-2]
+test_hints: [cloud_audit_logs_immutable_and_centralized]

@@ -15,11 +15,11 @@
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Complete | **Steps 21–26 (B), F7 (F) & Phase 2 Exit verified** |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Complete | **Steps 27–31 (B), F8 (F) & Phase 2b Exit verified** (`0.0` wrongly downgraded, `1.0` mapping/dedupe accuracy) |
-| Phase 3 — Cloud Pack & Extras | P3 outline | Next | Expand step details in `11-BUILD-PLAN.md` before starting |
+| Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | In progress | **Step 32 (B) done**; next: **Step 33 (B)** (`P-DIAGRAM-VISION` vision extraction, `FR-D-5`) |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Phase 2b Exit Complete** — ready to expand and start **Phase 3 (Cloud Pack & Extras)**.
+**Current Step:** **Step 33 (B)** — Feature-flagged image/PDF vision diagram extraction (`P-DIAGRAM-VISION`, `FR-D-5`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -106,14 +106,26 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 31 (B):** Vulnerability Context labeled evaluation — **0 wrongly downgraded** (`FR-H-4`)
 - [x] **Phase 2b Exit:** VC evaluation metrics (`wrongly_downgraded == 0`, `mapping >= 0.85`, `dedupe >= 0.90`) & `self-threat-model-phase2b.md`
 
-### Phases 3–5: Expansion & Hardening
-- [ ] **Phase 3:** Cloud pack & extras (`FR-D-4`, `FR-D-5`, `FR-T-9`, `FR-T-11`, `FR-T-12`, `FR-C-14`, `FR-O-7`, `FR-X-15`, `FR-K-5`)
+### Phase 3: Cloud Pack & Extras
+- [x] **Step 32 (B):** Cloud rule pack, Visio (`.vsdx`/`.vdx`) & Lucidchart parsers (`FR-D-4`)
+- [~] **Step 33 (B):** Feature-flagged vision diagram extraction (`P-DIAGRAM-VISION`, `FR-D-5`)
+- [ ] **Step 34 (B):** AI/LLM OWASP & ATLAS analysis, PASTA workflow & attack trees (`FR-T-9`, `FR-T-11`, `FR-T-12`)
+- [ ] **Step 35 (B):** KB update dry-run diff & feature-flagged rule learning (`FR-K-5`, `FR-C-14`)
+- [ ] **Step 36 (B):** Optional Jira, DefectDojo & SonarQube adapters (`tmp/adapters/`, `FR-O-7`, `FR-X-15`)
+- [ ] **Step F9 (F):** Phase 3 UI workflows (`S3`, `S9`, `S14` KB diff/rules/adapters, PASTA & attack tree)
+- [ ] **Step 37 (B):** Phase 3 Exit — Cloud/AI benchmark, prompt injection & CI verification
+
+### Phases 4–5: Expansion & Hardening
 - [ ] **Phase 4:** IT Estate domain pack (`FR-IT-1`..`FR-IT-8`, `S16`)
 - [ ] **Phase 5:** Hardening (`FR-A-2`, `FR-D-8`, `FR-E-4`, `FR-K-3`, `FR-O-8`, multi-tenant ops, per-tenant keys, Self-security checklist)
 
 ---
 
 ## Step Completion Log
+
+### Step 32 (B) — Cloud rule pack, Visio (.vsdx/.vdx) & Lucidchart parsers (`2026-12-03`)
+- Added `"cloud"` rule pack in `backend/rules/rule.schema.json` and 5 validated YAML rules with `.test.yaml` unknown-handling suites (`CLD-IAM-001`, `CLD-STG-001`, `CLD-NET-001`, `CLD-K8S-001`, `CLD-AUD-001`) using `ATT&CK-Cloud`, `CCM`, `CWE`, `NIST`, and `STRIDE` tags.
+- Implemented XXE-safe (`defusedxml`), zip-bomb/path-traversal-bounded Visio (`.vsdx` / `.vdx`) and Lucidchart (JSON / `.lucid` archive / CSV) parsers in `tmp.ingestion.artifacts.{visio,lucidchart,models,stage}` sharing `safe_read_zip_entries` and `finalize_diagram_elements` (`DEC-0050`), verified in unit & PostgreSQL pipeline tests (`83%` module coverage).
 
 ### Step 31 (B) & Phase 2b Exit — Vulnerability Context labeled evaluation (`2026-12-02`)
 - Added labeled multi-tool Vulnerability Context benchmark suites (`eval/synthetic/{mini_payments,mini_spring_billing}/vc_inputs/`, `eval/gold/*/findings_labels.json`) pairing Semgrep, CodeQL, OWASP ZAP (JSON/XML), Trivy, OWASP Dependency-Check, CycloneDX, SPDX, EPSS, and KEV inputs with frozen OTM snapshots, verified vs. unverified controls, and signed-off downgrade proposals (`DEC-0049`).

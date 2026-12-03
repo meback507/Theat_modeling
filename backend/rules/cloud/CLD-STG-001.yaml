@@ -1,0 +1,29 @@
+id: CLD-STG-001
+version: 1
+pack: cloud
+title: Exposed cloud object or datastore lacks verified encryption at rest
+layer: data
+applies_to:
+  node_type: datastore
+  where:
+    - fact: deploy.exposure
+      in: [internet, partner]
+requires_facts:
+  - deploy.exposure
+  - data.encrypted_at_rest
+condition:
+  all:
+    - fact: data.encrypted_at_rest
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: critical
+weakness_class: cloud_exposed_unencrypted_storage
+attack_vector: public_bucket_or_store_exfiltration
+tags:
+  - {scheme: "ATT&CK-Cloud", code: T1530}
+  - {scheme: CWE, code: "311"}
+  - {scheme: STRIDE, code: I}
+scenario_template: >
+  Exposed cloud datastore {target.name} lacks verified KMS/provider encryption at rest, risking bulk disclosure of stored records.
+mitigation_refs: [MIT-ENC-REST, NIST-SC-28]
+test_hints: [cloud_bucket_encryption_enabled_with_cmk]

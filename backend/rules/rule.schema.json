@@ -35,7 +35,8 @@
         "graph_queries",
         "llm",
         "linddun",
-        "cwe_patterns"
+        "cwe_patterns",
+        "cloud"
       ]
     },
     "title": {"type": "string", "minLength": 5},

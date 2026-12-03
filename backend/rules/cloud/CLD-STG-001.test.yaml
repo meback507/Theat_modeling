@@ -1,0 +1,25 @@
+cases:
+  - name: unencrypted internet bucket triggers threat
+    graph:
+      nodes:
+        - {type: datastore, name: Orders Bucket, stable_key: "datastore:orders-s3"}
+      facts:
+        - {subject: "datastore:orders-s3", key: deploy.exposure, value: internet, confidence: 0.95}
+        - {subject: "datastore:orders-s3", key: data.encrypted_at_rest, value: false, searched: ["terraform.sse"], confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown encryption emits needs_info
+    graph:
+      nodes:
+        - {type: datastore, name: Orders Bucket, stable_key: "datastore:orders-s3"}
+      facts:
+        - {subject: "datastore:orders-s3", key: deploy.exposure, value: internet, confidence: 0.95}
+        - {subject: "datastore:orders-s3", key: data.encrypted_at_rest, value: {unknown: true}, status: unknown, confidence: 0.4}
+    expect: {emitted: 1, needs_info: true}
+  - name: encrypted bucket emits nothing
+    graph:
+      nodes:
+        - {type: datastore, name: Orders Bucket, stable_key: "datastore:orders-s3"}
+      facts:
+        - {subject: "datastore:orders-s3", key: deploy.exposure, value: internet, confidence: 0.95}
+        - {subject: "datastore:orders-s3", key: data.encrypted_at_rest, value: true, confidence: 0.95}
+    expect: {emitted: 0}

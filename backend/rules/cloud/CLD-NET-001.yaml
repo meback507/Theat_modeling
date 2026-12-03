@@ -1,0 +1,31 @@
+id: CLD-NET-001
+version: 1
+pack: cloud
+title: Internet-facing cloud workload bypasses managed ingress or network segmentation
+layer: deployment_env
+applies_to:
+  node_type: [component, env_item]
+  where:
+    - fact: deploy.exposure
+      equals: internet
+requires_facts:
+  - deploy.exposure
+  - deploy.ingress_path
+condition:
+  any:
+    - fact: deploy.ingress_path
+      in: [direct, nodeport, compose_ports, none]
+    - fact: deploy.network_segmented
+      is: [false, unknown]
+unknown_handling: emit_with_needs_info
+severity_hint: high
+weakness_class: cloud_direct_ingress_exposure
+attack_vector: bypass_waf_and_edge_controls
+tags:
+  - {scheme: ATT&CK, code: T1190}
+  - {scheme: CCM, code: CCM-IVS-06}
+  - {scheme: CWE, code: "16"}
+scenario_template: >
+  Internet-exposed cloud resource {target.name} permits direct ingress without a managed gateway or verified network segmentation.
+mitigation_refs: [MIT-SEGMENT, CCM-IVS-06, NIST-SC-7]
+test_hints: [workload_behind_api_gateway_or_alb]

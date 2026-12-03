@@ -1,0 +1,25 @@
+cases:
+  - name: wildcard iam on k8s triggers threat
+    graph:
+      nodes:
+        - {type: component, name: Ingest Worker, stable_key: "component:ingest"}
+      facts:
+        - {subject: "component:ingest", key: deploy.hosting, value: k8s, confidence: 0.95}
+        - {subject: "component:ingest", key: deploy.runtime_identity_privileges, value: ["s3:*"], confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown iam skips safely
+    graph:
+      nodes:
+        - {type: component, name: Ingest Worker, stable_key: "component:ingest"}
+      facts:
+        - {subject: "component:ingest", key: deploy.hosting, value: serverless, confidence: 0.9}
+        - {subject: "component:ingest", key: deploy.runtime_identity_privileges, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 0}
+  - name: least privilege iam emits nothing
+    graph:
+      nodes:
+        - {type: component, name: Ingest Worker, stable_key: "component:ingest"}
+      facts:
+        - {subject: "component:ingest", key: deploy.hosting, value: k8s, confidence: 0.95}
+        - {subject: "component:ingest", key: deploy.runtime_identity_privileges, value: ["kms:Decrypt"], confidence: 0.95}
+    expect: {emitted: 0}

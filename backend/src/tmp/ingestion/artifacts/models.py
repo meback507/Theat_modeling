@@ -6,9 +6,11 @@ Requirements: FR-D-1, FR-D-2, FR-M-1, FR-M-2, AGENTS.md Rules 1, 2, 5.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import re
 import uuid
+import zipfile
 from collections.abc import Sequence
 from typing import Any, Literal
 
@@ -27,6 +29,8 @@ ArtifactFormat = Literal[
     "otm",
     "openapi",
     "graphql",
+    "visio",
+    "lucidchart",
 ]
 
 DEFAULT_MAX_ARTIFACT_BYTES = 10 * 1024 * 1024
@@ -569,6 +573,14 @@ def detect_artifact_format(
         return None
 
     lowered = stripped.lower()
+    if ext in {".vsdx", ".vdx"} or "<visiodocument" in lowered:
+        return "visio"
+    if ext == ".lucid" or filename.lower().endswith(".lucid.json"):
+        return "lucidchart"
+    if ext == ".csv":
+        first_line = stripped.splitlines()[0].lower()
+        if "line source" in first_line and "line destination" in first_line:
+            return "lucidchart"
     if "<mxfile" in lowered or "<mxgraphmodel" in lowered or ext == ".drawio":
         return "drawio"
     if "@startuml" in lowered or ext in {".puml", ".pu", ".plantuml"}:
@@ -596,5 +608,184 @@ def detect_artifact_format(
             openapi_ver = str(mapping.get("openapi", ""))
             if openapi_ver.startswith("3.") or ("openapi" in mapping and "paths" in mapping):
                 return "openapi"
+            if isinstance(mapping.get("pages"), list) and any(
+                isinstance(p, dict) and ("shapes" in p or "lines" in p) for p in mapping["pages"]
+            ):
+                return "lucidchart"
+            if isinstance(mapping.get("shapes"), list) or isinstance(mapping.get("lines"), list):
+                return "lucidchart"
 
     return None
+
+
+def safe_read_zip_entries(
+    content: bytes,
+    *,
+    filename: str,
+    max_bytes: int = DEFAULT_MAX_ARTIFACT_BYTES,
+    max_members: int = 200,
+    max_uncompressed_bytes: int = 25 * 1024 * 1024,
+    max_compression_ratio: int = 50,
+) -> dict[str, bytes]:
+    """Safely inspect and decompress an untrusted diagram ZIP archive (Rules 5)."""
+    if not content:
+        raise ValidationError(f"Archive '{filename}' is empty")
+    if len(content) > max_bytes:
+        raise ValidationError(
+            f"Archive '{filename}' exceeds maximum allowed size of {max_bytes} bytes"
+        )
+    if not zipfile.is_zipfile(io.BytesIO(content)):
+        raise ValidationError(f"Archive '{filename}' is not a valid ZIP container")
+
+    entries: dict[str, bytes] = {}
+    total_uncompressed = 0
+    try:
+        with zipfile.ZipFile(io.BytesIO(content), "r") as zf:
+            infos = zf.infolist()
+            if len(infos) > max_members:
+                raise ValidationError(f"Archive '{filename}' exceeds member limit ({max_members})")
+            for info in infos:
+                norm_name = info.filename.replace("\\", "/")
+                if norm_name.endswith("/"):
+                    continue
+                parts = [p for p in norm_name.split("/") if p]
+                if norm_name.startswith("/") or ".." in parts or (":" in norm_name):
+                    raise ValidationError(
+                        f"Path traversal or unsafe entry '{info.filename}' rejected in '{filename}'"
+                    )
+                if info.file_size < 0 or info.file_size > max_uncompressed_bytes:
+                    raise ValidationError(
+                        f"Archive member '{info.filename}' in '{filename}' exceeds size limit"
+                    )
+                comp_size = max(info.compress_size, 1)
+                if info.file_size / comp_size > max_compression_ratio and info.file_size > 4096:
+                    raise ValidationError(
+                        f"Compression ratio anomaly detected for '{info.filename}' in '{filename}'"
+                    )
+                raw = zf.read(info.filename)
+                total_uncompressed += len(raw)
+                if total_uncompressed > max_uncompressed_bytes:
+                    raise ValidationError(f"Archive '{filename}' exceeds total uncompressed limit")
+                if (
+                    total_uncompressed / max(len(content), 1) > max_compression_ratio
+                    and total_uncompressed > 16384
+                ):
+                    raise ValidationError(
+                        f"Archive '{filename}' exceeds overall compression ratio limit"
+                    )
+                entries[norm_name] = raw
+    except zipfile.BadZipFile as exc:
+        raise ValidationError(f"Corrupt ZIP archive '{filename}': {exc}") from exc
+    return entries
+
+
+def finalize_diagram_elements(
+    *,
+    fmt: ArtifactFormat,
+    filename: str,
+    extractor: str,
+    nodes: Sequence[ParsedArtifactNode],
+    raw_edges: Sequence[tuple[str, str, str, str, dict[str, Any], ArtifactEvidenceSpec]],
+    unresolved: Sequence[UnresolvedArtifactShape],
+    extra_facts: Sequence[ParsedArtifactFact] = (),
+    warnings: Sequence[str] = (),
+) -> ArtifactParseResult:
+    """Resolve containment, build data_flow edges and transport facts, and sort result."""
+    vertex_records: dict[str, ParsedArtifactNode] = {n.stable_identity: n for n in nodes}
+    edges: list[ParsedArtifactEdge] = []
+    facts: list[ParsedArtifactFact] = list(extra_facts)
+    updated_nodes: list[ParsedArtifactNode] = []
+
+    for node in nodes:
+        pid = node.parent_identity
+        if pid and pid in vertex_records and pid != node.stable_identity:
+            parent_node = vertex_records[pid]
+            updated_nodes.append(
+                node.model_copy(update={"parent_node_type": parent_node.node_type})
+            )
+            edges.append(
+                ParsedArtifactEdge(
+                    edge_type="contains",
+                    src_node_type=parent_node.node_type,
+                    src_identity=parent_node.stable_identity,
+                    dst_node_type=node.node_type,
+                    dst_identity=node.stable_identity,
+                    attrs={"element_id": node.stable_identity},
+                    evidence=node.evidence,
+                    confidence=0.9,
+                )
+            )
+        else:
+            updated_nodes.append(node.model_copy(update={"parent_identity": None}))
+
+    for edge_id, src_id, dst_id, flow_label, extra_attrs, ev in raw_edges:
+        src_node = vertex_records.get(src_id)
+        dst_node = vertex_records.get(dst_id)
+        if src_node is None or dst_node is None:
+            continue
+        flow_attrs: dict[str, Any] = {
+            "element_id": edge_id,
+            "diagram_format": fmt,
+        }
+        flow_attrs.update(extract_flow_attributes(flow_label))
+        flow_attrs.update(extra_attrs)
+        edges.append(
+            ParsedArtifactEdge(
+                edge_type="data_flow",
+                src_node_type=src_node.node_type,
+                src_identity=src_node.stable_identity,
+                dst_node_type=dst_node.node_type,
+                dst_identity=dst_node.stable_identity,
+                attrs=flow_attrs,
+                evidence=ev,
+                confidence=0.85,
+            )
+        )
+        if "encrypted" in flow_attrs:
+            facts.append(
+                ParsedArtifactFact(
+                    subject_kind="edge",
+                    edge_type="data_flow",
+                    edge_src_type=src_node.node_type,
+                    edge_src_identity=src_node.stable_identity,
+                    edge_dst_type=dst_node.node_type,
+                    edge_dst_identity=dst_node.stable_identity,
+                    key="transport.encrypted",
+                    value=bool(flow_attrs["encrypted"]),
+                    status=FactStatus.PROPOSED,
+                    confidence=0.8,
+                    source_type=SourceType.DETERMINISTIC,
+                    extractor=extractor,
+                    layer=Layer.APIS_INTEGRATIONS,
+                    evidence=(ev,),
+                )
+            )
+        if "protocol" in flow_attrs:
+            facts.append(
+                ParsedArtifactFact(
+                    subject_kind="edge",
+                    edge_type="data_flow",
+                    edge_src_type=src_node.node_type,
+                    edge_src_identity=src_node.stable_identity,
+                    edge_dst_type=dst_node.node_type,
+                    edge_dst_identity=dst_node.stable_identity,
+                    key="transport.protocol",
+                    value=str(flow_attrs["protocol"]),
+                    status=FactStatus.PROPOSED,
+                    confidence=0.8,
+                    source_type=SourceType.DETERMINISTIC,
+                    extractor=extractor,
+                    layer=Layer.DATA,
+                    evidence=(ev,),
+                )
+            )
+
+    return sort_parse_result(
+        fmt=fmt,
+        filename=filename,
+        nodes=updated_nodes,
+        edges=edges,
+        facts=facts,
+        unresolved=unresolved,
+        warnings=warnings,
+    )

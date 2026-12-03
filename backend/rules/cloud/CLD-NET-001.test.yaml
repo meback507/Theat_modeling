@@ -1,0 +1,28 @@
+cases:
+  - name: direct nodeport ingress triggers threat
+    graph:
+      nodes:
+        - {type: env_item, name: Compute Pool, stable_key: "env_item:compute-pool"}
+      facts:
+        - {subject: "env_item:compute-pool", key: deploy.exposure, value: internet, confidence: 0.95}
+        - {subject: "env_item:compute-pool", key: deploy.ingress_path, value: nodeport, confidence: 0.9}
+        - {subject: "env_item:compute-pool", key: deploy.network_segmented, value: true, confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown segmentation emits needs_info
+    graph:
+      nodes:
+        - {type: env_item, name: Compute Pool, stable_key: "env_item:compute-pool"}
+      facts:
+        - {subject: "env_item:compute-pool", key: deploy.exposure, value: internet, confidence: 0.9}
+        - {subject: "env_item:compute-pool", key: deploy.ingress_path, value: alb, confidence: 0.9}
+        - {subject: "env_item:compute-pool", key: deploy.network_segmented, value: {unknown: true}, status: unknown, confidence: 0.4}
+    expect: {emitted: 1, needs_info: true}
+  - name: alb with verified segmentation emits nothing
+    graph:
+      nodes:
+        - {type: env_item, name: Compute Pool, stable_key: "env_item:compute-pool"}
+      facts:
+        - {subject: "env_item:compute-pool", key: deploy.exposure, value: internet, confidence: 0.95}
+        - {subject: "env_item:compute-pool", key: deploy.ingress_path, value: alb, confidence: 0.95}
+        - {subject: "env_item:compute-pool", key: deploy.network_segmented, value: true, confidence: 0.95}
+    expect: {emitted: 0}

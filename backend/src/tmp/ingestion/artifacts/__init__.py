@@ -9,6 +9,7 @@ from tmp.ingestion.artifacts.documents import (
     run_document_extraction,
 )
 from tmp.ingestion.artifacts.drawio import parse_drawio_xml
+from tmp.ingestion.artifacts.lucidchart import parse_lucidchart_bytes
 from tmp.ingestion.artifacts.mermaid import parse_mermaid_diagram
 from tmp.ingestion.artifacts.models import (
     ArtifactEvidenceSpec,
@@ -41,6 +42,7 @@ from tmp.ingestion.artifacts.stage import (
     persist_artifact_parse_results,
 )
 from tmp.ingestion.artifacts.structurizr import parse_structurizr_dsl
+from tmp.ingestion.artifacts.visio import parse_visio_bytes
 
 __all__ = [
     "ArtifactEvidenceSpec",
@@ -66,11 +68,13 @@ __all__ = [
     "parse_artifact_bytes",
     "parse_drawio_xml",
     "parse_graphql_sdl",
+    "parse_lucidchart_bytes",
     "parse_mermaid_diagram",
     "parse_openapi_spec",
     "parse_otm_document",
     "parse_plantuml_diagram",
     "parse_structurizr_dsl",
+    "parse_visio_bytes",
     "persist_artifact_parse_results",
     "persist_normalizer_and_mvm",
     "plan_normalizer_proposals",

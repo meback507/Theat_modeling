@@ -1,0 +1,29 @@
+id: CLD-IAM-001
+version: 1
+pack: cloud
+title: Cloud workload identity grants wildcard permissions
+layer: deployment_env
+applies_to:
+  node_type: [component, env_item]
+  where:
+    - fact: deploy.hosting
+      in: [k8s, serverless, paas, vm]
+requires_facts:
+  - deploy.hosting
+  - deploy.runtime_identity_privileges
+condition:
+  all:
+    - fact: deploy.runtime_identity_privileges
+      wildcard_privilege: true
+unknown_handling: skip
+severity_hint: high
+weakness_class: cloud_wildcard_iam_privilege
+attack_vector: cloud_iam_privilege_escalation
+tags:
+  - {scheme: "ATT&CK-Cloud", code: T1078.004}
+  - {scheme: CWE, code: "250"}
+  - {scheme: CCM, code: CCM-IAM-02}
+scenario_template: >
+  Cloud workload {target.name} runs with wildcard IAM actions or resource grants, allowing lateral cloud account escalation if compromised.
+mitigation_refs: [MIT-LEAST-PRIV, CCM-IAM-02, NIST-AC-6]
+test_hints: [cloud_iam_policy_excludes_wildcards]

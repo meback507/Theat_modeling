@@ -6,6 +6,7 @@ and `normalize_model` (FR-D-6, FR-D-7).
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 from collections.abc import Mapping, Sequence
 
@@ -41,6 +42,7 @@ from tmp.ingestion.artifacts.documents import (
     run_document_extraction,
 )
 from tmp.ingestion.artifacts.drawio import parse_drawio_xml
+from tmp.ingestion.artifacts.lucidchart import parse_lucidchart_bytes
 from tmp.ingestion.artifacts.mermaid import parse_mermaid_diagram
 from tmp.ingestion.artifacts.models import (
     DEFAULT_MAX_ARTIFACT_BYTES,
@@ -61,11 +63,17 @@ from tmp.ingestion.artifacts.openapi_graphql import parse_graphql_sdl, parse_ope
 from tmp.ingestion.artifacts.otm_parser import parse_otm_document
 from tmp.ingestion.artifacts.plantuml import parse_plantuml_diagram
 from tmp.ingestion.artifacts.structurizr import parse_structurizr_dsl
+from tmp.ingestion.artifacts.visio import parse_visio_bytes
 from tmp.ingestion.code.assembler import ensure_run_draft_version, load_version_graph_inputs
 
-_BINARY_DEFERRED_SUFFIXES = (".png", ".jpg", ".jpeg", ".pdf", ".vsdx", ".vdx", ".docx")
-_DOCUMENT_NON_TEXT_SUFFIXES = (".png", ".jpg", ".jpeg", ".vsdx", ".vdx")
+_BINARY_DEFERRED_SUFFIXES = (".png", ".jpg", ".jpeg", ".pdf", ".docx")
+_DOCUMENT_NON_TEXT_SUFFIXES = (".png", ".jpg", ".jpeg")
 _DOCUMENT_TEXT_SUFFIXES = (".md", ".markdown", ".txt", ".docx", ".pdf", ".rst", ".adoc")
+_ARCHIVE_DIAGRAM_SUFFIXES = (".vsdx", ".lucid")
+
+
+def _is_archive_diagram(filename: str) -> bool:
+    return filename.lower().endswith(_ARCHIVE_DIAGRAM_SUFFIXES)
 
 
 def parse_artifact_bytes(
@@ -76,12 +84,22 @@ def parse_artifact_bytes(
     max_bytes: int = DEFAULT_MAX_ARTIFACT_BYTES,
 ) -> ArtifactParseResult:
     """Validate and parse structured artifact bytes using format autodetection."""
+    lowered = filename.lower()
+    if lowered.endswith(".vsdx"):
+        return parse_visio_bytes(filename=filename, content=content, max_bytes=max_bytes)
+    if lowered.endswith(".lucid"):
+        return parse_lucidchart_bytes(filename=filename, content=content, max_bytes=max_bytes)
+
     text = validate_artifact_bytes(content, filename=filename, max_bytes=max_bytes)
     fmt = detect_artifact_format(filename, text, kind=kind)
     if fmt is None:
         raise ValidationError(
             f"Unsupported or unrecognized structured artifact format for '{filename}'"
         )
+    if fmt == "visio":
+        return parse_visio_bytes(filename=filename, content=content, max_bytes=max_bytes)
+    if fmt == "lucidchart":
+        return parse_lucidchart_bytes(filename=filename, content=content, max_bytes=max_bytes)
     if fmt == "drawio":
         return parse_drawio_xml(filename=filename, content=text)
     if fmt == "mermaid":
@@ -308,6 +326,26 @@ def execute_parse_artifacts_stage(
                 continue
 
             payload = artifact_store.get_bytes(inp.storage_uri)
+            if _is_archive_diagram(filename):
+                try:
+                    res = parse_artifact_bytes(
+                        filename=filename,
+                        content=payload,
+                        kind=inp.kind,
+                        max_bytes=max_bytes,
+                    )
+                except ValidationError as exc:
+                    return StageExecutionResult(
+                        outcome=StageExecutionOutcome.FAILED,
+                        error_code="artifact_parse_error",
+                        error_message=str(exc),
+                    )
+                parsed_results.append(res)
+                input_ids_by_filename[filename] = inp.id
+                hashes_by_filename[filename] = inp.sha256 or hashlib.sha256(payload).hexdigest()
+                warnings.extend(res.warnings)
+                continue
+
             if filename.lower().endswith(_BINARY_DEFERRED_SUFFIXES):
                 warnings.append(
                     f"Deferred non-text artifact '{filename}' left for document/vision stage"

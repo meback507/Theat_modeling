@@ -1,0 +1,25 @@
+cases:
+  - name: missing cloud audit logging triggers threat
+    graph:
+      nodes:
+        - {type: component, name: Cloud API, stable_key: "component:cloud-api"}
+      facts:
+        - {subject: "component:cloud-api", key: deploy.exposure, value: internet, confidence: 0.95}
+        - {subject: "component:cloud-api", key: ops.logging.audit_events, value: false, searched: ["terraform.cloudtrail"], confidence: 0.9}
+    expect: {emitted: 1, needs_info: false}
+  - name: unknown audit logging emits needs_info
+    graph:
+      nodes:
+        - {type: component, name: Cloud API, stable_key: "component:cloud-api"}
+      facts:
+        - {subject: "component:cloud-api", key: deploy.exposure, value: internet, confidence: 0.9}
+        - {subject: "component:cloud-api", key: ops.logging.audit_events, value: {unknown: true}, status: unknown, confidence: 0.3}
+    expect: {emitted: 1, needs_info: true}
+  - name: enabled audit logging emits nothing
+    graph:
+      nodes:
+        - {type: component, name: Cloud API, stable_key: "component:cloud-api"}
+      facts:
+        - {subject: "component:cloud-api", key: deploy.exposure, value: internet, confidence: 0.95}
+        - {subject: "component:cloud-api", key: ops.logging.audit_events, value: true, confidence: 0.95}
+    expect: {emitted: 0}
