@@ -321,10 +321,22 @@ export function ProjectInputsScreen({
                       : typeof item.meta["url"] === "string"
                         ? item.meta["url"]
                         : item.storage_uri;
+                  const isVision =
+                    item.kind === "diagram" &&
+                    (/\.(png|jpe?g|pdf)$/i.test(displayName) || item.meta["vision_extracted"] === true);
                   return (
                     <tr key={item.id} className="border-b border-rule last:border-b-0">
                       <td className="px-3 py-2 font-medium capitalize text-ink">{item.kind}</td>
-                      <td className="px-3 py-2 text-ink">{displayName}</td>
+                      <td className="px-3 py-2 text-ink">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span>{displayName}</span>
+                          {isVision ? (
+                            <span className="rounded-[var(--radius-badge)] border border-sev-medium bg-warn-bg px-1.5 py-0.5 text-[11px] font-medium text-warn-ink">
+                              Vision (low &lt;= 0.50 · gate required)
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
                       <td className="tmp-mono-tabular px-3 py-2 text-xs text-ink-2">
                         {item.sha256.slice(0, 12)}
                       </td>

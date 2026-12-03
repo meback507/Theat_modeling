@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step F9 — Phase 3 UI Workflows (`FR-D-4`, `FR-D-5`, `FR-T-9`, `FR-T-11`, `FR-T-12`, `FR-K-5`, `FR-C-14`, `FR-O-7`, `FR-X-15`)
+
+- **Visio/Lucidchart Uploads, Vision Confidence Warning & AI Taxonomies (`ProjectPrimitives.tsx`, `ProjectInputsScreen.tsx`, `NewProjectWizard.tsx`, `api/settings.ts`):**
+  - Extended `FileDropzone` in `ProjectPrimitives.tsx` to accept `.vsdx`, `.vdx`, `.lucid`, `.json`, `.csv`, `.png`, `.jpg`/`.jpeg`, and `.pdf` with clear supported-format hints, plus an explicit low-confidence (`<= 0.50`) Confirmation Gate warning `Banner` when `.png`/`.jpg`/`.jpeg`/`.pdf` vision diagrams are selected; badged registered vision inputs with `Vision (low <= 0.50 · gate required)` in `ProjectInputsScreen.tsx`.
+  - Added `OWASP LLM` (`owasp_llm`) and `ATLAS` (`atlas`) taxonomy support across `NewProjectWizard.tsx` (`S3`), `SettingsScreen.tsx` (`S14` Frameworks tab), and typed `SupportedTaxonomy` helpers.
+- **AND/OR Threat Attack Trees & PASTA 7-Stage Workflow (`AttackTreePanel.tsx`, `ThreatInspector.tsx`, `PastaWorkflowPanel.tsx`, `ProjectOverviewScreen.tsx`, `ModelGraphScreen.tsx`, `api/threats.ts`):**
+  - Added `AttackTreePanel` inside `ThreatInspector.tsx` (`S9`) displaying nested AND/OR gates, verified/open/unknown status badges, evidence/fact/control chips, loading/error-with-retry/empty states, and an inline Mermaid diagram toggle (`GET /api/v1/threats/{id}/attack-tree`).
+  - Added `PastaWorkflowPanel` inside `ProjectOverviewScreen.tsx` (`S4`, auto-expanded for `PASTA` projects and toggleable otherwise) and `ModelGraphScreen.tsx` (`S8` `PASTA Stages` tab) displaying Stages 1–7 objectives, element/threat counts, highlights, loading/forbidden/error/empty states (`GET /api/v1/versions/{id}/pasta`).
+- **Admin KB Diff/Rollback, Rule Learning Gate & Adapters Panels (`Phase3AdminPanels.tsx`, `SettingsScreen.tsx`):**
+  - Wired `KB updates` (dry-run delta preview -> apply -> rollback), `Rule learning` (404-safe feature-disabled banner + snippet test gate keeping `Approve` disabled until positive/negative tests pass + `Reject`), and `Adapters` (Jira/DefectDojo/SonarQube env-var ref config) into `SettingsScreen.tsx` (`S14`) with loading/empty/error/RBAC states and zero `axe-core` serious/critical violations (`36/36` Vitest passing, ESLint/strict `tsc -b`/Vite build green).
+
 ### Step 36 — Optional Jira, DefectDojo & SonarQube Adapters (`FR-O-7`, `FR-X-15`)
 
 - **Isolated Adapter Clients (`tmp.adapters.{http_base,jira,defectdojo,sonarqube}`):**

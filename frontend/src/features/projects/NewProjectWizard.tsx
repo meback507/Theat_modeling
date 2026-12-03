@@ -45,7 +45,16 @@ const WIZARD_STEPS: WizardStepMeta[] = [
   { id: "review", label: "Review" },
 ];
 
-const TAXONOMY_OPTIONS = ["STRIDE", "CWE", "CAPEC", "OWASP API", "LINDDUN", "ATT&CK"];
+const TAXONOMY_OPTIONS = [
+  "STRIDE",
+  "CWE",
+  "CAPEC",
+  "OWASP API",
+  "OWASP LLM",
+  "ATLAS",
+  "LINDDUN",
+  "ATT&CK",
+];
 const SENSITIVITY_OPTIONS = ["pii", "financial", "credentials", "health", "internal"];
 
 export function NewProjectWizard({

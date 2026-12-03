@@ -5,9 +5,9 @@
 
 ## Status Summary
 
-- **Completion:** **40 / 40 itemized steps + Phase 1, Phase 2 & Phase 2b Exit complete** (Phase 0, Phase 1, Phase 2, and Phase 2b 100% done; Phases 3–5 ready for outline expansion and sequential execution).
+- **Completion:** **40 / 40 itemized steps (Phases 0–2b complete) + Phase 3 Steps 32–36 & F9 complete** (Phases 3 Step 37 Exit and Phases 4–5 next).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** **Step 31 (B) & Phase 2b Exit Complete** (labeled Vulnerability Context benchmark suites achieving `wrongly_downgraded_exploitable_findings: 0.0`, `vc_mapping_accuracy: 1.0`, `vc_dedupe_accuracy: 1.0` + `docs/security/self-threat-model-phase2b.md`).
+- **Latest Verified Baseline:** **Step F9 (F) Complete** — Phase 3 UI workflows (`36` Vitest + `axe-core` tests, ESLint `0` errors, strict `tsc -b`, Vite build, and `./ci/all` verified).
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
@@ -15,11 +15,11 @@
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Complete | **Steps 21–26 (B), F7 (F) & Phase 2 Exit verified** |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Complete | **Steps 27–31 (B), F8 (F) & Phase 2b Exit verified** (`0.0` wrongly downgraded, `1.0` mapping/dedupe accuracy) |
-| Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | In progress | **Steps 32–36 (B) done**; next: **Step F9 (F)** (Phase 3 UI workflows) |
+| Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | In progress | **Steps 32–36 (B) & F9 (F) done**; next: **Step 37 (B)** (Phase 3 Exit — Cloud/AI eval & Self-security checklist) |
 | Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step F9 (F)** — Phase 3 UI workflows (`S3`, `S9`, `S14` KB diff/rules/adapters, PASTA & attack tree).
+**Current Step:** **Step 37 (B)** — Phase 3 Exit — Cloud/AI benchmark, prompt injection & CI verification.
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -33,8 +33,8 @@
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
-2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–31, F1–F8, and Phase 1 / Phase 2 / Phase 2b Exit gates complete** (`40 / 40` itemized steps).
-3. Expand **Phase 3 (Cloud pack & extras)** outlines from `docs/spec/11-BUILD-PLAN.md` (`FR-D-4`, `FR-D-5`, `FR-T-9`, `FR-T-11`, `FR-T-12`, `FR-C-14`, `FR-O-7`, `FR-X-15`, `FR-K-5`) and start its first step via TDD.
+2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–36, F1–F9, and Phase 1 / Phase 2 / Phase 2b Exit gates complete**.
+3. Continue with **Step 37 (B) — Phase 3 Exit** (`eval/synthetic/cloud_ai_arch/`, prompt injection & `self-threat-model-phase3.md`), followed by expanding and executing **Phase 4 (IT Estate)** and **Phase 5 (Hardening)**.
 
 ---
 
@@ -112,8 +112,8 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 34 (B):** AI/LLM OWASP & ATLAS analysis, PASTA workflow & attack trees (`FR-T-9`, `FR-T-11`, `FR-T-12`)
 - [x] **Step 35 (B):** KB update dry-run diff & feature-flagged rule learning (`FR-K-5`, `FR-C-14`)
 - [x] **Step 36 (B):** Optional Jira, DefectDojo & SonarQube adapters (`tmp/adapters/`, `FR-O-7`, `FR-X-15`)
-- [~] **Step F9 (F):** Phase 3 UI workflows (`S3`, `S9`, `S14` KB diff/rules/adapters, PASTA & attack tree)
-- [ ] **Step 37 (B):** Phase 3 Exit — Cloud/AI benchmark, prompt injection & CI verification
+- [x] **Step F9 (F):** Phase 3 UI workflows (`S3`, `S9`, `S14` KB diff/rules/adapters, PASTA & attack tree)
+- [~] **Step 37 (B):** Phase 3 Exit — Cloud/AI benchmark, prompt injection & CI verification
 
 ### Phases 4–5: Expansion & Hardening
 - [ ] **Phase 4:** IT Estate domain pack (`FR-IT-1`..`FR-IT-8`, `S16`)
@@ -123,7 +123,12 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 
 ## Step Completion Log
 
-### Step 36 (B) — Optional Jira, DefectDojo & SonarQube adapters (`2026-12-03`)
+### Step F9 (F) — Phase 3 UI Workflows (`2026-12-03`)
+- Added `.vsdx`/`.vdx`/`.lucid`/`.json`/`.csv`/image/PDF diagram support and low-confidence (`<= 0.50`) Confirmation Gate warning banners/badges (`ProjectPrimitives.tsx`, `ProjectInputsScreen.tsx`), plus `OWASP LLM` and `ATLAS` taxonomy options (`NewProjectWizard.tsx`, `SettingsScreen.tsx`).
+- Built `AttackTreePanel.tsx` (AND/OR hierarchy, fact/evidence/control chips, retry/empty states, Mermaid toggle) inside `ThreatInspector.tsx`, and `PastaWorkflowPanel.tsx` (7-stage PASTA breakdown) inside `ProjectOverviewScreen.tsx` (`S4`) and `ModelGraphScreen.tsx` (`S8`).
+- Added `Phase3AdminPanels.tsx` wiring Admin `KB updates` (dry-run diff/apply/rollback), feature-flagged `Rule learning` (snippet-test gate before approval + 404 disabled state), and `Adapters` (Jira/DefectDojo/SonarQube env-var config) into `SettingsScreen.tsx` (`S14`), verified with `36/36` Vitest + zero-`axe` checks, ESLint, strict `tsc -b`, and Vite build.
+
+### Step 36 (B) — Optional Jira, DefectDojo & SonarQube Adapters (`2026-12-03`)
 - Implemented isolated HTTP clients strictly inside `tmp.adapters.{http_base,jira,defectdojo,sonarqube}` (`87%` coverage, `94%` Jira, `85%` SonarQube, `83%` DefectDojo) using env-var credential references, secret/PII redaction, and SARIF v2.1.0 serialization with zero ORM/domain imports (`13/13` `import-linter` contracts).
 - Added Admin `GET/PUT /api/v1/settings/adapters` (`422` on inline secrets, non-admin `403`) and `@audited` sync endpoints `POST /api/v1/adapters/{jira/sync,defectdojo/sync,sonarqube/pull}` supporting offline `MockTransport` reconciliation against `ReviewService` and `VulnService` while keeping core workflows standalone (`FR-O-7`, `FR-X-15`, `DEC-0054`).
 

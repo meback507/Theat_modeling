@@ -260,3 +260,48 @@ export async function patchProjectRequirement(
     body: JSON.stringify(payload),
   });
 }
+
+export interface AttackTreeNode {
+  node_id: string;
+  kind: "goal" | "and_gate" | "or_gate" | "leaf_condition" | "mitigation";
+  label: string;
+  weakness_class: string | null;
+  status: "satisfied" | "open" | "mitigated" | "unknown";
+  evidence_refs: string[];
+  fact_keys: string[];
+  control_id: string | null;
+  children: AttackTreeNode[];
+}
+
+export interface ThreatAttackTreeResponse {
+  threat_id: string;
+  threat_key: string;
+  root: AttackTreeNode;
+  summary: Record<string, unknown>;
+  mermaid_diagram: string;
+}
+
+export interface PastaStageSummary {
+  stage_number: number;
+  stage_id: string;
+  code: string;
+  title: string;
+  objective: string;
+  element_count: number;
+  threat_count: number;
+  highlights: string[];
+  threat_keys: string[];
+}
+
+export interface PastaWorkflowResponse {
+  methodology: string;
+  stages: PastaStageSummary[];
+}
+
+export async function getThreatAttackTree(threatId: string): Promise<ThreatAttackTreeResponse> {
+  return apiRequest<ThreatAttackTreeResponse>(`/api/v1/threats/${threatId}/attack-tree`);
+}
+
+export async function getVersionPastaWorkflow(versionId: string): Promise<PastaWorkflowResponse> {
+  return apiRequest<PastaWorkflowResponse>(`/api/v1/versions/${versionId}/pasta`);
+}

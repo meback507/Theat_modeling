@@ -23,6 +23,7 @@ import {
   Skeleton,
 } from "../../components/feedback/Feedback";
 import { Button, CheckboxField, SelectField } from "../../components/inputs/Controls";
+import { PastaWorkflowPanel } from "../../components/projects/PastaWorkflowPanel";
 import { ProvenanceGlyph } from "../../components/trust/ProvenanceGlyph";
 import type { MeUser } from "../../design/types";
 import type { CanvasNodeData } from "./elkLayout";
@@ -60,7 +61,7 @@ export function ModelGraphScreen({
   const [layerFilter, setLayerFilter] = useState("all");
   const [minConfidence, setMinConfidence] = useState("any");
   const [includeUnconfirmed, setIncludeUnconfirmed] = useState(true);
-  const [viewMode, setViewMode] = useState<"graph" | "table">("graph");
+  const [viewMode, setViewMode] = useState<"graph" | "table" | "pasta">("graph");
   const [showMinimap, setShowMinimap] = useState(false);
 
   const [state, setState] = useState<GraphLoadState>({ status: "loading" });
@@ -220,6 +221,15 @@ export function ModelGraphScreen({
             <TableIcon size={13} aria-hidden="true" />
             <span>Table view</span>
           </Button>
+          <Button
+            size="sm"
+            variant={viewMode === "pasta" ? "primary" : "secondary"}
+            onClick={() => {
+              setViewMode("pasta");
+            }}
+          >
+            <span>PASTA Stages</span>
+          </Button>
         </div>
       </div>
 
@@ -301,7 +311,9 @@ export function ModelGraphScreen({
         </div>
       </div>
 
-      {rawNodes.length === 0 ? (
+      {viewMode === "pasta" ? (
+        <PastaWorkflowPanel versionId={versionId} />
+      ) : rawNodes.length === 0 ? (
         <EmptyState
           sentence="No model nodes discovered for the active filters. Reset filters or inspect pending gate items."
           actionLabel="Reset filters"

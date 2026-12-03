@@ -3,16 +3,19 @@ import type { SyntheticEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, formatApiError } from "../../api/client";
 import type {
+  AdaptersSettingsPayload,
   FrameworkSettingsPayload,
   LLMSettingsResponse,
   LLMSettingsUpdateRequest,
   LLMTestResponse,
   RetentionSettingsPayload,
   RiskSettingsPayload,
+  SupportedTaxonomy,
   TenantUserRecord,
 } from "../../api/settings";
 import {
   createUser,
+  getAdaptersSettings,
   getFrameworkSettings,
   getLlmSettings,
   getRetentionSettings,
@@ -25,6 +28,11 @@ import {
   updateRetentionSettings,
   updateRiskSettings,
 } from "../../api/settings";
+import {
+  AdaptersTabPanel,
+  KbUpdatesTabPanel,
+  RuleLearningTabPanel,
+} from "./Phase3AdminPanels";
 import {
   Banner,
   ErrorState,
@@ -39,7 +47,16 @@ import {
 } from "../../components/inputs/Controls";
 import type { MeUser, RoleName, ThemeMode } from "../../design/types";
 
-type SettingsTabId = "llm" | "frameworks" | "risk" | "retention" | "users" | "general";
+type SettingsTabId =
+  | "llm"
+  | "frameworks"
+  | "risk"
+  | "retention"
+  | "kb_updates"
+  | "rule_learning"
+  | "adapters"
+  | "users"
+  | "general";
 
 type LoadState =
   | { status: "loading" }
@@ -51,6 +68,7 @@ type LoadState =
       frameworks: FrameworkSettingsPayload;
       risk: RiskSettingsPayload;
       retention: RetentionSettingsPayload;
+      adapters: AdaptersSettingsPayload;
       users: TenantUserRecord[];
     };
 
@@ -91,14 +109,41 @@ export function SettingsScreen({
 
   const fetchAll = useCallback(async (): Promise<LoadState> => {
     try {
-      const [llm, frameworks, risk, retention, usersResp] = await Promise.all([
+      const [llm, frameworks, risk, retention, usersResp, adapters] = await Promise.all([
         getLlmSettings(),
         getFrameworkSettings(),
         getRiskSettings(),
         getRetentionSettings(),
         listUsers(),
+        getAdaptersSettings().catch(() => ({
+          jira: {
+            enabled: false,
+            base_url: null,
+            project_key: null,
+            email_env: null,
+            token_env: null,
+            issue_type: "Task",
+            configured: false,
+          },
+          defectdojo: {
+            enabled: false,
+            base_url: null,
+            engagement_id: null,
+            token_env: null,
+            product_id: null,
+            configured: false,
+          },
+          sonarqube: {
+            enabled: false,
+            base_url: null,
+            project_key: null,
+            token_env: null,
+            organization: null,
+            configured: false,
+          },
+        })),
       ]);
-      return { status: "ready", llm, frameworks, risk, retention, users: usersResp.items };
+      return { status: "ready", llm, frameworks, risk, retention, adapters, users: usersResp.items };
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) {
         return { status: "forbidden", message: err.message };
@@ -317,6 +362,9 @@ export function SettingsScreen({
     { id: "frameworks", label: "Frameworks" },
     { id: "risk", label: "Risk" },
     { id: "retention", label: "Retention" },
+    { id: "kb_updates", label: "KB updates" },
+    { id: "rule_learning", label: "Rule learning" },
+    { id: "adapters", label: "Adapters" },
     { id: "users", label: "Users and roles" },
     { id: "general", label: "General" },
   ];
@@ -649,7 +697,9 @@ export function SettingsScreen({
           <div>
             <h3 className="m-0 mb-2 text-sm font-semibold text-ink">Enabled weakness taxonomies</h3>
             <div className="flex flex-wrap gap-4">
-              {(["cwe", "capec", "attack", "owasp_api"] as const).map((tax) => (
+              {(
+                ["cwe", "capec", "attack", "owasp_api", "owasp_llm", "atlas"] as SupportedTaxonomy[]
+              ).map((tax) => (
                 <CheckboxField
                   key={tax}
                   label={tax.toUpperCase()}
@@ -789,6 +839,46 @@ export function SettingsScreen({
             </Button>
           </div>
         </form>
+      ) : null}
+
+      {activeTab === "kb_updates" ? (
+        <KbUpdatesTabPanel
+          onNotice={(msg) => {
+            setActionError(null);
+            setSaveNotice(msg);
+          }}
+          onError={(msg) => {
+            setActionError(msg || null);
+          }}
+        />
+      ) : null}
+
+      {activeTab === "rule_learning" ? (
+        <RuleLearningTabPanel
+          onNotice={(msg) => {
+            setActionError(null);
+            setSaveNotice(msg);
+          }}
+          onError={(msg) => {
+            setActionError(msg || null);
+          }}
+        />
+      ) : null}
+
+      {activeTab === "adapters" ? (
+        <AdaptersTabPanel
+          initialAdapters={state.adapters}
+          onSaved={(next) => {
+            setState((prev) => (prev.status === "ready" ? { ...prev, adapters: next } : prev));
+          }}
+          onNotice={(msg) => {
+            setActionError(null);
+            setSaveNotice(msg);
+          }}
+          onError={(msg) => {
+            setActionError(msg || null);
+          }}
+        />
       ) : null}
 
       {activeTab === "users" ? (

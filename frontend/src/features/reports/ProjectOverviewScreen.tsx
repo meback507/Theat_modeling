@@ -11,6 +11,7 @@ import {
   patchProjectRequirement,
 } from "../../api/threats";
 import { SeverityBadge } from "../../components/badges/RiskBadges";
+import { PastaWorkflowPanel } from "../../components/projects/PastaWorkflowPanel";
 import {
   Banner,
   EmptyState,
@@ -48,6 +49,7 @@ export function ProjectOverviewScreen({
 }) {
   const [state, setState] = useState<OverviewLoadState>({ status: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
+  const [showPastaOverlay, setShowPastaOverlay] = useState(false);
 
   const canWrite = user.role === "admin" || user.role === "security_lead" || user.role === "analyst";
 
@@ -143,6 +145,8 @@ export function ProjectOverviewScreen({
     }
   };
 
+  const isPastaProject = project.methodology?.toUpperCase() === "PASTA";
+
   return (
     <section aria-label="Project overview" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -191,6 +195,17 @@ export function ProjectOverviewScreen({
           >
             Reports & exports
           </Button>
+          {latestVersion && !isPastaProject ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setShowPastaOverlay((v) => !v);
+              }}
+            >
+              {showPastaOverlay ? "Hide PASTA view" : "PASTA 7-stage view"}
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -330,6 +345,10 @@ export function ProjectOverviewScreen({
           </div>
         )}
       </div>
+
+      {latestVersion && (isPastaProject || showPastaOverlay) ? (
+        <PastaWorkflowPanel versionId={latestVersion.id} methodology={project.methodology} />
+      ) : null}
     </section>
   );
 }

@@ -32,6 +32,7 @@ import {
   ProvenanceGlyph,
 } from "../../components/trust/ProvenanceGlyph";
 import type { EvidenceItem, EvidenceKind, FactStatus, MeUser, ThreatState } from "../../design/types";
+import { AttackTreePanel } from "./AttackTreePanel";
 
 function toEvidenceItem(snap: ThreatEvidence): EvidenceItem {
   const kindMap: Record<string, EvidenceKind> = {
@@ -464,6 +465,8 @@ export function ThreatInspector({
           ))
         )}
       </div>
+
+      <AttackTreePanel threatId={detail.id} />
 
       <div className="flex flex-col gap-1.5 border-t border-rule pt-2 text-xs">
         <div className="flex items-center justify-between">

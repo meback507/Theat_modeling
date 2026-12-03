@@ -62,10 +62,12 @@ export interface LLMTestResponse {
   message: string;
 }
 
+export type SupportedTaxonomy = "cwe" | "capec" | "attack" | "owasp_api" | "owasp_llm" | "atlas";
+
 export interface FrameworkSettingsPayload {
   enabled_methodologies: Array<"stride" | "pasta" | "linddun">;
   default_methodology: "stride" | "pasta" | "linddun";
-  enabled_taxonomies: Array<"cwe" | "capec" | "attack" | "owasp_api">;
+  enabled_taxonomies: SupportedTaxonomy[];
 }
 
 export interface RiskSettingsPayload {
@@ -235,4 +237,169 @@ export function buildAuditCsvUrl(filters: AuditFilterParams = {}): string {
   const params = buildAuditParams(filters);
   params.set("format", "csv");
   return `/api/v1/audit?${params.toString()}`;
+}
+
+export interface KBImportBundleInput {
+  source: { id: string; name: string; version: string; license: string };
+  items: Array<{ code: string; title: string; body?: Record<string, unknown> }>;
+  mappings?: Array<{
+    from_source: string;
+    from_code: string;
+    to_source: string;
+    to_code: string;
+    kind: string;
+  }>;
+}
+
+export interface KBSourceDiff {
+  source_id: string;
+  previous_version: string | null;
+  incoming_version: string;
+  source_changed: boolean;
+  items_added: string[];
+  items_updated: string[];
+  items_removed: string[];
+  items_unchanged_count: number;
+  mappings_added_count: number;
+  mappings_removed_count: number;
+  mappings_unchanged_count: number;
+}
+
+export interface KBImportResponse {
+  dry_run: boolean;
+  applied: boolean;
+  revision_id: string | null;
+  diffs: KBSourceDiff[];
+}
+
+export async function previewOrApplyKbImport(payload: {
+  bundles: KBImportBundleInput[];
+  dry_run: boolean;
+  replace_source?: boolean;
+}): Promise<KBImportResponse> {
+  return apiRequest<KBImportResponse>("/api/v1/kb/import", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function rollbackKbImport(revisionId: string): Promise<KBImportResponse> {
+  return apiRequest<KBImportResponse>("/api/v1/kb/import/rollback", {
+    method: "POST",
+    body: JSON.stringify({ revision_id: revisionId }),
+  });
+}
+
+export interface DraftRuleRecord {
+  id: string;
+  tenant_id: string;
+  project_id: string | null;
+  rule_id: string;
+  pack: string;
+  title: string;
+  rule_yaml: string;
+  positive_cases: Array<Record<string, unknown>>;
+  negative_cases: Array<Record<string, unknown>>;
+  rationale: string;
+  source_fact_key: string | null;
+  evidence_refs: Array<Record<string, unknown>>;
+  status: "draft" | "tested" | "approved" | "rejected";
+  tests_passed: boolean;
+  test_results: Record<string, unknown>;
+  proposed_by: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  rejected_reason: string | null;
+  created_at: string;
+}
+
+export async function listDraftRules(status?: string): Promise<{ items: DraftRuleRecord[] }> {
+  const qs = status ? `?status=${encodeURIComponent(status)}` : "";
+  return apiRequest<{ items: DraftRuleRecord[] }>(`/api/v1/rules/drafts${qs}`);
+}
+
+export async function proposeDraftRule(payload: {
+  project_id?: string | null;
+  fact_key: string;
+  evidence_excerpt: string;
+  evidence_ref: string;
+}): Promise<DraftRuleRecord> {
+  return apiRequest<DraftRuleRecord>("/api/v1/rules/drafts/propose", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function testDraftRule(
+  draftId: string,
+  payload: {
+    rule_yaml?: string | null;
+    positive_cases?: Array<Record<string, unknown>> | null;
+    negative_cases?: Array<Record<string, unknown>> | null;
+  } = {},
+): Promise<DraftRuleRecord> {
+  return apiRequest<DraftRuleRecord>(`/api/v1/rules/drafts/${draftId}/test`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function reviewDraftRule(
+  draftId: string,
+  approve: boolean,
+  reason?: string | null,
+): Promise<DraftRuleRecord> {
+  return apiRequest<DraftRuleRecord>(`/api/v1/rules/drafts/${draftId}/review`, {
+    method: "POST",
+    body: JSON.stringify({ approve, reason: reason ?? null }),
+  });
+}
+
+export interface AdapterJiraSetting {
+  enabled: boolean;
+  base_url: string | null;
+  project_key: string | null;
+  email_env: string | null;
+  token_env: string | null;
+  issue_type: string;
+  configured?: boolean;
+}
+
+export interface AdapterDefectDojoSetting {
+  enabled: boolean;
+  base_url: string | null;
+  engagement_id: number | null;
+  token_env: string | null;
+  product_id: number | null;
+  configured?: boolean;
+}
+
+export interface AdapterSonarQubeSetting {
+  enabled: boolean;
+  base_url: string | null;
+  project_key: string | null;
+  token_env: string | null;
+  organization: string | null;
+  configured?: boolean;
+}
+
+export interface AdaptersSettingsPayload {
+  jira: AdapterJiraSetting;
+  defectdojo: AdapterDefectDojoSetting;
+  sonarqube: AdapterSonarQubeSetting;
+}
+
+export async function getAdaptersSettings(): Promise<AdaptersSettingsPayload> {
+  return apiRequest<AdaptersSettingsPayload>("/api/v1/settings/adapters");
+}
+
+export async function updateAdaptersSettings(payload: {
+  jira: Omit<AdapterJiraSetting, "configured">;
+  defectdojo: Omit<AdapterDefectDojoSetting, "configured">;
+  sonarqube: Omit<AdapterSonarQubeSetting, "configured">;
+}): Promise<AdaptersSettingsPayload> {
+  return apiRequest<AdaptersSettingsPayload>("/api/v1/settings/adapters", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
 }

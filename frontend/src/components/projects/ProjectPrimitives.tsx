@@ -221,6 +221,11 @@ export function FileDropzone({
         <input
           id={inputId}
           type="file"
+          accept={
+            kind === "diagram"
+              ? ".mmd,.mermaid,.puml,.pu,.drawio,.xml,.dsl,.json,.otm,.vsdx,.vdx,.lucid,.csv,.png,.jpg,.jpeg,.pdf"
+              : undefined
+          }
           className="text-sm text-ink file:mr-3 file:rounded-[var(--radius-control)] file:border file:border-rule file:bg-surface file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-ink"
           onChange={(e) => {
             const file = e.target.files?.[0] ?? null;
@@ -228,6 +233,22 @@ export function FileDropzone({
             setErrorMessage(null);
           }}
         />
+        {kind === "diagram" ? (
+          <p className="m-0 text-xs text-ink-2">
+            Supported: Mermaid, PlantUML, draw.io, Structurizr, Visio (.vsdx/.vdx), Lucidchart
+            (.lucid/.json/.csv), and image/PDF sheets (.png/.jpg/.pdf, feature-flagged).
+          </p>
+        ) : null}
+        {kind === "diagram" && selectedFile && /\.(png|jpe?g|pdf)$/i.test(selectedFile.name) ? (
+          <Banner
+            variant="warn"
+            banner={{
+              type: "unconfirmed-model",
+              message:
+                "Vision diagram extraction (features.vision_input): extracted nodes/flows carry low confidence (<= 0.50) and always route through the Confirmation Gate.",
+            }}
+          />
+        ) : null}
         {selectedFile ? (
           <p className="tmp-mono-tabular m-0 text-xs text-ink-2">
             Selected: {selectedFile.name} ({selectedFile.size.toLocaleString()} bytes)
