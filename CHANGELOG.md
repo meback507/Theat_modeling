@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 38 — IT Estate Scope, Node/Edge Catalog, Provenance & Opaque App Guards (`FR-IT-1`, `FR-IT-3`, `FR-IT-6`, `FR-IT-7`)
+
+- **Estate Catalog & Guards (`tmp.estate.catalog`, `93%` coverage):**
+  - Defined canonical IT Estate node types (`server`, `workstation`, `subnet`, `firewall`, `identity_provider`, `privileged_account`, `cloud_account`, `cluster`, `saas_tenant`, `application_asset`) and edge types (`reachability`, `permission_trust`, `admin_access`, `data_flow`).
+  - Implemented `EstateScope` validation (`sites`, `networks`, `accounts`, `environment_type`, `crown_jewels`, `data_classes`), `design`-vs-`observed` provenance tagging/conflict detection (`annotate_estate_fact`, `detect_design_vs_observed_conflicts`), and opaque application asset depth guards (`build_opaque_application_asset`, `validate_estate_fact_subject_depth`, `OPAQUE_APP_DISCLAIMER`).
+- **Feature-Flagged Estate API (`tmp.estate.service`, `api/routers/estate.py`, `api/schemas/estate.py`):**
+  - Added optional `kind` filtering in `ProjectService.list_projects` and built `EstateService` + `@audited` endpoints `GET /api/v1/estate/catalog`, `POST/GET /api/v1/estate/projects`, and `GET /api/v1/estate/projects/{id}` gated behind `features.estate` (`404` when disabled) and verified under PostgreSQL RLS (`DEC-0056`).
+
 ### Step 37 & Phase 3 Exit — Cloud/AI Evaluation, Prompt-Injection Hardening & CI Snippets (`FR-H-1`, `FR-D-4`, `FR-D-5`, `FR-T-9`, `FR-C-14`, `FR-I-5`)
 
 - **Cloud + AI/LLM + Visio/Lucidchart Evaluation Benchmark (`eval/cloud_ai_runner.py`, `eval/runner.py`, `eval/smoke.py`, `eval/synthetic/cloud_ai_arch/`, `eval/gold/cloud_ai_arch/`):**

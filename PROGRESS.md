@@ -16,10 +16,10 @@
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Complete | **Steps 21–26 (B), F7 (F) & Phase 2 Exit verified** |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Complete | **Steps 27–31 (B), F8 (F) & Phase 2b Exit verified** (`0.0` wrongly downgraded, `1.0` mapping/dedupe accuracy) |
 | Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | Complete | **7 / 7 steps + Phase 3 Exit verified** (Cloud, Visio/Lucidchart, Vision, AI/LLM, PASTA, Attack Trees, KB Diff, Rule Learning, Adapters, `cloud_ai_arch` eval) |
-| Phase 4 — IT Estate | P4 outline | Next | Expand step details in `11-BUILD-PLAN.md` before starting |
+| Phase 4 — IT Estate | Step 38..42, F10 | In progress | **Step 38 (B) done**; next: **Step 39 (B)** (Estate multi-source ingestors & analysis pipeline) |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Phase 4 Preparation** — Expand IT Estate outline (`FR-IT-1`..`FR-IT-8`, `S16`) in `docs/spec/11-BUILD-PLAN.md` and begin Step 38 (B) via TDD.
+**Current Step:** **Step 39 (B)** — Estate multi-source ingestors & analysis pipeline (`FR-IT-2`, `FR-IT-7`, `FR-IT-6`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -33,8 +33,8 @@
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
-2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–37, F1–F9, and Phases 1 / 2 / 2b / 3 Exit gates complete**.
-3. Expand **Phase 4 (IT Estate `FR-IT-1`..`FR-IT-8`, `S16`)** and **Phase 5 (Hardening)** outlines in `docs/spec/11-BUILD-PLAN.md` sequentially right before starting each phase.
+2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–38, F1–F9, and Phases 1 / 2 / 2b / 3 Exit gates complete**.
+3. Continue **Phase 4 (IT Estate)** with **Step 39 (B)**, then expand & execute **Phase 5 (Hardening)**.
 
 ---
 
@@ -115,13 +115,24 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step F9 (F):** Phase 3 UI workflows (`S3`, `S9`, `S14` KB diff/rules/adapters, PASTA & attack tree)
 - [x] **Step 37 (B):** Phase 3 Exit — Cloud/AI benchmark, prompt injection & CI verification
 
-### Phases 4–5: Expansion & Hardening
-- [~] **Phase 4:** IT Estate domain pack (`FR-IT-1`..`FR-IT-8`, `S16`)
+### Phase 4: IT Estate
+- [x] **Step 38 (B):** Estate project scope, canonical node/edge catalog & opaque app guards (`FR-IT-1`, `FR-IT-3`, `FR-IT-6`, `FR-IT-7`)
+- [~] **Step 39 (B):** Estate multi-source ingestors & analysis pipeline (`FR-IT-2`, `FR-IT-7`, `FR-IT-6`)
+- [ ] **Step 40 (B):** Recursive-CTE attack-path engine & ATT&CK ranking (`FR-IT-4`, `FR-IT-8`)
+- [ ] **Step 41 (B):** Estate ATT&CK control coverage map, exports & boundary verification (`FR-IT-5`, `FR-IT-6`, `FR-IT-8`)
+- [ ] **Step F10 (F):** IT Estate UI workspace (`S16`)
+- [ ] **Step 42 (B):** Phase 4 Exit — Reference estate evaluation & security review
+
+### Phase 5: Hardening
 - [ ] **Phase 5:** Hardening (`FR-A-2`, `FR-D-8`, `FR-E-4`, `FR-K-3`, `FR-O-8`, multi-tenant ops, per-tenant keys, Self-security checklist)
 
 ---
 
 ## Step Completion Log
+
+### Step 38 (B) — Estate Scope, Canonical Node/Edge Catalog & Opaque App Guards (`2026-12-05`)
+- Added canonical IT Estate taxonomy & guard helpers (`tmp.estate.catalog`, `93%` coverage): all 9 infrastructure node types + `application_asset`, 4 relationship edge types (`reachability`, `permission_trust`, `admin_access`, `data_flow`), `EstateScope` validation (`sites`, `networks`, `accounts`, `environment_type`, `crown_jewels`, `data_classes`), `design`-vs-`observed` conflict detection (`annotate_estate_fact`, `detect_design_vs_observed_conflicts`), and opaque-app depth guards (`OPAQUE_APP_DISCLAIMER`, `FR-IT-6`).
+- Added optional `kind` filtering to `ProjectService.list_projects` and wired `EstateService` (`tmp.estate.service`, `93%` coverage) + `@audited` endpoints (`/api/v1/estate/{catalog,projects}`) gated behind `features.estate` (`404` when disabled) and verified under PostgreSQL RLS (`DEC-0056`, `13/13` `import-linter` contracts).
 
 ### Step 37 (B) & Phase 3 Exit — Cloud/AI Evaluation, Prompt-Injection & CI Verification (`2026-12-05`)
 - Added synthetic Cloud + AI/LLM + Visio/Lucidchart benchmark (`eval/synthetic/cloud_ai_arch/`, `eval/gold/cloud_ai_arch/`) and `eval/cloud_ai_runner.py`, wired into `eval/runner.py` and `eval/smoke.py` (`entry_point_recall=1.0`, `entry_point_precision=1.0`, `auth_fact_accuracy=1.0`, `evidence_validity_rate=1.0`, `unsupported_absence_rate=0.0`, `hallucinated_reference_rate=0.0`, `threat_recall=1.0`, `threat_precision=1.0`, `stability=1.0`, exceeding `plain_llm` baseline).

@@ -30,6 +30,9 @@ from tmp.api.routers import (
     versions,
 )
 from tmp.api.routers import (
+    estate as estate_router,
+)
+from tmp.api.routers import (
     exports as exports_router,
 )
 from tmp.api.routers import (
@@ -86,6 +89,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     v1.include_router(exports_router.router)
     v1.include_router(vuln_router.router)
     v1.include_router(adapters_router.router)
+    v1.include_router(estate_router.router)
     app.include_router(v1)
     return app
 

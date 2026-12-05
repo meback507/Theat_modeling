@@ -421,6 +421,7 @@ class ProjectService:
         *,
         tenant_id: uuid.UUID,
         include_archived: bool = False,
+        kind: str | None = None,
         limit: int = 50,
         cursor: str | None = None,
     ) -> ProjectListDTO:
@@ -429,6 +430,9 @@ class ProjectService:
         with tenant_session(self._require_factory(), tenant_id) as session:
             stmt = select(ProjectORM)
             count_stmt = select(func.count()).select_from(ProjectORM)
+            if kind is not None:
+                stmt = stmt.where(ProjectORM.kind == kind)
+                count_stmt = count_stmt.where(ProjectORM.kind == kind)
             if not include_archived:
                 stmt = stmt.where(ProjectORM.archived.is_(False))
                 count_stmt = count_stmt.where(ProjectORM.archived.is_(False))

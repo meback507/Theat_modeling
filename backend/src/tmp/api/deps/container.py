@@ -42,6 +42,7 @@ from tmp.core.model.project_service import ProjectService
 from tmp.core.model.risk import RiskService
 from tmp.core.model.run_service import RunService
 from tmp.engine.rule_learning import RuleLearningService
+from tmp.estate.service import EstateService
 from tmp.outputs.service import OutputsService
 from tmp.review.service import ReviewService
 from tmp.vuln.service import VulnService
@@ -72,6 +73,7 @@ class AppRuntime:
     review_service: ReviewService
     outputs_service: OutputsService
     vuln_service: VulnService
+    estate_service: EstateService
     platform_settings_service: PlatformSettingsService
     notification_service: NotificationService
     webhook_dispatcher: WebhookDispatcher
@@ -197,6 +199,12 @@ def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
         llm_test_runner=_run_canned_llm_test,
     )
 
+    project_service = ProjectService(
+        session_factory=session_factory,
+        artifact_store=artifact_store,
+        settings=cfg,
+    )
+
     runtime = AppRuntime(
         settings=cfg,
         engine=engine,
@@ -214,11 +222,7 @@ def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
         user_service=UserService(session_factory),
         token_service=TokenService(session_factory),
         audit_service=AuditService(session_factory),
-        project_service=ProjectService(
-            session_factory=session_factory,
-            artifact_store=artifact_store,
-            settings=cfg,
-        ),
+        project_service=project_service,
         run_service=run_service,
         gate_service=gate_service,
         kb_service=kb_service,
@@ -242,6 +246,12 @@ def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
             artifact_store=artifact_store,
             settings=cfg,
             provider_getter=lambda: runtime_box[0].llm_provider_override if runtime_box else None,
+        ),
+        estate_service=EstateService(
+            session_factory=session_factory,
+            artifact_store=artifact_store,
+            settings=cfg,
+            project_service=project_service,
         ),
         platform_settings_service=platform_settings_service,
         notification_service=notification_service,

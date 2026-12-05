@@ -242,8 +242,33 @@ Accept: Vitest + `axe-core` tests cover loading/empty/error/permission-denied st
 Req: FR-H-1, FR-D-4, FR-D-5, FR-T-9, FR-C-14. Add synthetic cloud + AI/LLM + Visio/Lucidchart evaluation benchmark (`eval/synthetic/cloud_ai_arch/`, `eval/gold/cloud_ai_arch/`), run full prompt-injection suite across `P-DIAGRAM-VISION` and `P-RULE-PROPOSE`, verify `./ci/all`, and document Phase 3 trust boundaries in `docs/security/self-threat-model-phase3.md`.
 Accept: cloud/AI benchmark passes all evaluation thresholds (`evidence_validity_rate`, `threat_recall`, `unsupported_absence_rate`); Phase 3 exit checks pass `./ci/all`.
 
-## Phase 4: IT estate (outline)
-Estate project type, ingestors, node and edge types, attack-path engine (recursive CTE first, evaluate a graph database), coverage map, opaque application assets (FR-IT-1 to FR-IT-8). Same acceptance style: fixtures, evidence, evaluation on a reference estate.
+## Phase 4: IT estate
+
+Feature-flagged enterprise IT Estate threat modeling (`features.estate`, `tmp/estate/`, `/api/v1/estate`, `S16`). Application nodes inside an estate stay opaque (`FR-IT-6`) and never import from `tmp.vuln` (`import-linter` contract #9).
+
+### Step 38 (B): Estate project scope, canonical node/edge catalog & opaque app guards
+Req: FR-IT-1, FR-IT-3, FR-IT-6, FR-IT-7. Add estate domain config/feature gating (`TMP_FEATURE_ESTATE`, `404` when disabled) and project scope schema (`sites`, `networks`, `accounts`, `environment_type`, `crown_jewels`, `data_classes`); define canonical estate node types (`server`, `workstation`, `subnet`, `firewall`, `identity_provider`, `privileged_account`, `cloud_account`, `cluster`, `saas_tenant`, opaque `application_asset`) and edge types (`reachability`, `permission_trust`, `admin_access`, `data_flow`) plus design-vs-observed fact provenance tracking and mandatory no-application-depth disclaimer helpers.
+Accept: unit and PG API tests verify `/api/v1/estate/projects` (`404` when flag off), crown-jewel scope validation, estate node/edge normalization, design-vs-observed markers, and opaque-app disclaimer enforcement.
+
+### Step 39 (B): Estate multi-source ingestors & analysis pipeline
+Req: FR-IT-2, FR-IT-7, FR-IT-6. Implement offline static ingestors in `tmp.estate.ingestors` for firewall/routing CSV/JSON, AD/Entra identity exports, CMDB/asset inventory CSV, read-only cloud snapshots JSON, flow log summaries, and IaC design files; preserve file/record evidence, flag design-vs-observed conflicts, keep application assets opaque, and wire `/api/v1/estate/projects/{id}/sources` + `/runs` to persist versioned estate graphs under PostgreSQL RLS.
+Accept: all 6 ingestor classes extract evidence-backed nodes/edges/facts deterministically; design-vs-observed conflicts and opaque app warnings persist cleanly through PG RLS tests.
+
+### Step 40 (B): Recursive-CTE attack-path engine & ATT&CK ranking
+Req: FR-IT-4, FR-IT-8. Implement PostgreSQL recursive-CTE graph traversal across `reachability`, `permission_trust`, `admin_access`, and `data_flow` edges in `tmp.estate.paths`, ranking paths by crown-jewel proximity, privilege gained, hop count, and verified blocking controls, and tagging hops with MITRE ATT&CK Enterprise/Cloud techniques; evaluate recursive SQL vs dedicated graph DB tradeoffs in `DECISIONS.md` and expose `GET /api/v1/estate/projects/{id}/paths`, `/graph`, and `/threats`.
+Accept: SQL recursive CTE prevents cycles, enforces tenant/version RLS isolation, ranks high-privilege crown-jewel paths first, and returns grounded ATT&CK + evidence chains per hop.
+
+### Step 41 (B): Estate ATT&CK control coverage map, exports & boundary verification
+Req: FR-IT-5, FR-IT-6, FR-IT-8. Implement ATT&CK technique vs. control coverage matrix (`covered`, `partial`, `gap`, `unknown` with `searched[]`) in `tmp.estate.coverage` and ranked-path-first Markdown/JSON/CSV exporters carrying mandatory opaque-application notices; expose `GET /api/v1/estate/projects/{id}/coverage-map` and `POST /api/v1/estate/projects/{id}/exports`.
+Accept: unverified controls report `unknown` cleanly with `searched[]`; exports always contain ranked attack paths and opaque-app disclaimers; `lint-imports` contract #9 passes.
+
+### Step F10 (F): IT Estate UI workspace (`S16`)
+Req: FR-IT-1..FR-IT-8, S16. Wire feature-flagged `/estate` nav item (hidden when flag off) and `S16` workspace tabs (`Overview`, `Sources`, `Graph`, `Attack paths`, `Coverage map`, `Reports`) using design-system components with design-vs-observed badges, opaque-app notice banner, ranked attack-path explorer, ATT&CK coverage heatmap, and loading/empty/error/permission-denied/disabled states.
+Accept: Vitest + `axe-core` tests verify all 6 tabs and RBAC/disabled states with zero serious/critical violations; `eslint` and strict `tsc -b` pass with 0 errors.
+
+### Step 42 (B): Phase 4 Exit — Reference estate evaluation & security review
+Req: FR-IT-1..FR-IT-8, FR-H-1. Create reference synthetic enterprise estate (`eval/synthetic/ref_it_estate/`, `eval/gold/ref_it_estate/`), evaluate attack-path recall, crown-jewel ranking accuracy, design-vs-observed detection, and opaque-app disclaimer compliance inside `eval/`, document recursive-CTE vs graph-DB evaluation + Phase 4 trust boundaries in `docs/security/self-threat-model-phase4.md`, and pass `./ci/all`.
+Accept: reference estate benchmark meets all precision/recall/ranking/evidence gates (`evidence_validity_rate == 1.0`, zero hallucinated hops); `./ci/all` passes cleanly.
 
 ## Phase 5: Hardening (outline)
 OIDC (FR-A-2), hybrid mode (FR-D-8), linked estate references (FR-E-4), rule pack signing (FR-K-3), template branding (FR-O-8), multi-tenant operations, per-tenant keys, external security review, penetration test of the platform.
