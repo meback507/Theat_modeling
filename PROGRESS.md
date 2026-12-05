@@ -5,9 +5,9 @@
 
 ## Status Summary
 
-- **Completion:** **40 / 40 itemized steps (Phases 0–2b complete) + Phase 3 Steps 32–36 & F9 complete** (Phases 3 Step 37 Exit and Phases 4–5 next).
+- **Completion:** **40 / 40 itemized steps (Phases 0–2b complete) + Phase 3 100% complete (Steps 32–37 & F9)** (Phases 4–5 ready for outline expansion and sequential execution).
 - **Remote Repository:** Tracked on `origin/dev` (`https://github.com/meback507/Theat_modeling.git`).
-- **Latest Verified Baseline:** **Step F9 (F) Complete** — Phase 3 UI workflows (`36` Vitest + `axe-core` tests, ESLint `0` errors, strict `tsc -b`, Vite build, and `./ci/all` verified).
+- **Latest Verified Baseline:** **Step 37 (B) & Phase 3 Exit Complete** — `cloud_ai_arch` Cloud/AI/Visio/Lucidchart eval passes all thresholds (`1.0` recall/precision/evidence validity, `0.0` unsupported absence/hallucinations), `P-DIAGRAM-VISION`/`P-RULE-PROPOSE` prompt-injection hardened, `docs/ci/` snippets verified, and `docs/security/self-threat-model-phase3.md` written.
 
 | Phase | Steps | Status | Notes |
 |---|---|---|---|
@@ -15,11 +15,11 @@
 | Phase 1 — App MVP (Codebase) | Step 6..20, F2..F6 | Complete | **20 / 20 steps + Phase 1 Exit verified** (benchmarks, `plain_llm` comparison, Self-security checklist passed) |
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Complete | **Steps 21–26 (B), F7 (F) & Phase 2 Exit verified** |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Complete | **Steps 27–31 (B), F8 (F) & Phase 2b Exit verified** (`0.0` wrongly downgraded, `1.0` mapping/dedupe accuracy) |
-| Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | In progress | **Steps 32–36 (B) & F9 (F) done**; next: **Step 37 (B)** (Phase 3 Exit — Cloud/AI eval & Self-security checklist) |
-| Phase 4 — IT Estate | P4 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
+| Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | Complete | **7 / 7 steps + Phase 3 Exit verified** (Cloud, Visio/Lucidchart, Vision, AI/LLM, PASTA, Attack Trees, KB Diff, Rule Learning, Adapters, `cloud_ai_arch` eval) |
+| Phase 4 — IT Estate | P4 outline | Next | Expand step details in `11-BUILD-PLAN.md` before starting |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step 37 (B)** — Phase 3 Exit — Cloud/AI benchmark, prompt injection & CI verification.
+**Current Step:** **Phase 4 Preparation** — Expand IT Estate outline (`FR-IT-1`..`FR-IT-8`, `S16`) in `docs/spec/11-BUILD-PLAN.md` and begin Step 38 (B) via TDD.
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -33,8 +33,8 @@
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
-2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–36, F1–F9, and Phase 1 / Phase 2 / Phase 2b Exit gates complete**.
-3. Continue with **Step 37 (B) — Phase 3 Exit** (`eval/synthetic/cloud_ai_arch/`, prompt injection & `self-threat-model-phase3.md`), followed by expanding and executing **Phase 4 (IT Estate)** and **Phase 5 (Hardening)**.
+2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–37, F1–F9, and Phases 1 / 2 / 2b / 3 Exit gates complete**.
+3. Expand **Phase 4 (IT Estate `FR-IT-1`..`FR-IT-8`, `S16`)** and **Phase 5 (Hardening)** outlines in `docs/spec/11-BUILD-PLAN.md` sequentially right before starting each phase.
 
 ---
 
@@ -113,15 +113,19 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 35 (B):** KB update dry-run diff & feature-flagged rule learning (`FR-K-5`, `FR-C-14`)
 - [x] **Step 36 (B):** Optional Jira, DefectDojo & SonarQube adapters (`tmp/adapters/`, `FR-O-7`, `FR-X-15`)
 - [x] **Step F9 (F):** Phase 3 UI workflows (`S3`, `S9`, `S14` KB diff/rules/adapters, PASTA & attack tree)
-- [~] **Step 37 (B):** Phase 3 Exit — Cloud/AI benchmark, prompt injection & CI verification
+- [x] **Step 37 (B):** Phase 3 Exit — Cloud/AI benchmark, prompt injection & CI verification
 
 ### Phases 4–5: Expansion & Hardening
-- [ ] **Phase 4:** IT Estate domain pack (`FR-IT-1`..`FR-IT-8`, `S16`)
+- [~] **Phase 4:** IT Estate domain pack (`FR-IT-1`..`FR-IT-8`, `S16`)
 - [ ] **Phase 5:** Hardening (`FR-A-2`, `FR-D-8`, `FR-E-4`, `FR-K-3`, `FR-O-8`, multi-tenant ops, per-tenant keys, Self-security checklist)
 
 ---
 
 ## Step Completion Log
+
+### Step 37 (B) & Phase 3 Exit — Cloud/AI Evaluation, Prompt-Injection & CI Verification (`2026-12-05`)
+- Added synthetic Cloud + AI/LLM + Visio/Lucidchart benchmark (`eval/synthetic/cloud_ai_arch/`, `eval/gold/cloud_ai_arch/`) and `eval/cloud_ai_runner.py`, wired into `eval/runner.py` and `eval/smoke.py` (`entry_point_recall=1.0`, `entry_point_precision=1.0`, `auth_fact_accuracy=1.0`, `evidence_validity_rate=1.0`, `unsupported_absence_rate=0.0`, `hallucinated_reference_rate=0.0`, `threat_recall=1.0`, `threat_precision=1.0`, `stability=1.0`, exceeding `plain_llm` baseline).
+- Hardened `_safe_block_ref` in `tmp.core.llm.prompts` against `</data>` attribute injection in untrusted filenames/metadata (`P-DIAGRAM-VISION`, `P-RULE-PROPOSE`), finalized `docs/ci/` CI/CD snippets (`FR-I-5`), documented Phase 3 trust boundaries in `docs/security/self-threat-model-phase3.md`, and verified `DEC-0055` + full `./ci/all` + `pip_audit`.
 
 ### Step F9 (F) — Phase 3 UI Workflows (`2026-12-03`)
 - Added `.vsdx`/`.vdx`/`.lucid`/`.json`/`.csv`/image/PDF diagram support and low-confidence (`<= 0.50`) Confirmation Gate warning banners/badges (`ProjectPrimitives.tsx`, `ProjectInputsScreen.tsx`), plus `OWASP LLM` and `ATLAS` taxonomy options (`NewProjectWizard.tsx`, `SettingsScreen.tsx`).

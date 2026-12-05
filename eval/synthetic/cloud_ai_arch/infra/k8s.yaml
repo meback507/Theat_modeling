@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloud-ai-gateway
+spec:
+  replicas: 2
+  template:
+    spec:
+      containers:
+        - name: gateway
+          image: ghcr.io/example/cloud-ai-gateway:1.0.0
+          securityContext:
+            runAsUser: 0
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloud-ai-gateway-svc
+spec:
+  type: LoadBalancer
+  ports:
+    - port: 443
+      targetPort: 8000

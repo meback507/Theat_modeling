@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 37 & Phase 3 Exit — Cloud/AI Evaluation, Prompt-Injection Hardening & CI Snippets (`FR-H-1`, `FR-D-4`, `FR-D-5`, `FR-T-9`, `FR-C-14`, `FR-I-5`)
+
+- **Cloud + AI/LLM + Visio/Lucidchart Evaluation Benchmark (`eval/cloud_ai_runner.py`, `eval/runner.py`, `eval/smoke.py`, `eval/synthetic/cloud_ai_arch/`, `eval/gold/cloud_ai_arch/`):**
+  - Added `cloud_ai_arch` combining FastAPI endpoints, `langchain`/`openai`/`qdrant-client` dependencies, Terraform wildcard IAM policy, Kubernetes root/LoadBalancer manifests, OOXML Visio (`.vsdx`), and Lucidchart JSON diagrams.
+  - Added `eval/cloud_ai_runner.py` exercising real `detect_ai_components`, `extract_deployment_artifacts`, `parse_visio_bytes`, `parse_lucidchart_bytes`, and `evaluate_rules_on_graph` (`cloud` + `llm` packs), wired into `eval/runner.py` and `eval/smoke.py` (`entry_point_recall=1.0`, `entry_point_precision=1.0`, `auth_fact_accuracy=1.0`, `evidence_validity_rate=1.0`, `unsupported_absence_rate=0.0`, `hallucinated_reference_rate=0.0`, `threat_recall=1.0`, `threat_precision=1.0`, `stability=1.0`, exceeding `plain_llm`).
+- **Prompt Attribute Neutralization, CI Templates & Phase 3 Security Addendum (`tmp.core.llm.prompts`, `docs/ci/`, `docs/security/self-threat-model-phase3.md`):**
+  - Hardened `_safe_block_ref` in `prompts.py` so untrusted filenames/metadata in `<data ref="...">` also neutralize `</data>` tags and line breaks, verified against adversarial `P-DIAGRAM-VISION` and `P-RULE-PROPOSE` fixtures (`test_phase3_exit_cloud_ai_eval.py`, `test_phase1_exit_security.py`).
+  - Documented Phase 3 trust boundaries and controls in `docs/security/self-threat-model-phase3.md` and finalized `docs/ci/` CI/CD snippets (`FR-I-5`, `DEC-0055`).
+
 ### Step F9 — Phase 3 UI Workflows (`FR-D-4`, `FR-D-5`, `FR-T-9`, `FR-T-11`, `FR-T-12`, `FR-K-5`, `FR-C-14`, `FR-O-7`, `FR-X-15`)
 
 - **Visio/Lucidchart Uploads, Vision Confidence Warning & AI Taxonomies (`ProjectPrimitives.tsx`, `ProjectInputsScreen.tsx`, `NewProjectWizard.tsx`, `api/settings.ts`):**

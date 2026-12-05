@@ -6,6 +6,7 @@ threat_model_ci_gate:
   image: python:3.12-slim
   variables:
     TMP_SERVER: "${TMP_SERVER}"
+    # Configure masked CI/CD variable TMP_TOKEN with ci_client API token
   script:
     - git archive --format=zip --output=repo.zip HEAD
     - tmp input add --project "$TMP_PROJECT_ID" --zip repo.zip --approach code

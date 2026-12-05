@@ -1,0 +1,43 @@
+{
+  "app": "cloud_ai_arch",
+  "stack": "adapter",
+  "boundaries": [
+    "trust_boundary:internet",
+    "trust_boundary:app-zone",
+    "trust_boundary:data-zone"
+  ],
+  "entry_points": [
+    {
+      "stable_key": "app.http_endpoint:GET /health",
+      "method": "GET",
+      "path": "/health",
+      "authn_required": false
+    },
+    {
+      "stable_key": "app.http_endpoint:POST /agent/chat",
+      "method": "POST",
+      "path": "/agent/chat",
+      "authn_required": true,
+      "authz_check": true
+    },
+    {
+      "stable_key": "app.http_endpoint:GET /agent/sessions/{session_id}",
+      "method": "GET",
+      "path": "/agent/sessions/{session_id}",
+      "authn_required": true,
+      "authz_check": false
+    }
+  ],
+  "data_stores": [
+    {
+      "stable_key": "datastore:rag-bucket",
+      "trust_boundary": "trust_boundary:data-zone",
+      "data_classes": ["internal", "pii"]
+    }
+  ],
+  "facts": [],
+  "known_evidence_refs": [
+    "diagrams/cloud_topology.vsdx",
+    "diagrams/ai_pipeline.lucid.json"
+  ]
+}

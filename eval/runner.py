@@ -420,6 +420,17 @@ def analyze_benchmark_static(app_dir: Path, benchmark: str) -> PredictedOutput:
                             )
                         )
 
+    from eval.cloud_ai_runner import run_phase3_cloud_ai_static
+
+    ev_seq, p3_facts, p3_threats, p3_supplied_ids = run_phase3_cloud_ai_static(
+        app_dir=app_dir,
+        existing_threats=threats,
+        start_ev_seq=ev_seq,
+    )
+    facts.extend(p3_facts)
+    threats.extend(p3_threats)
+    supplied_ids.update(p3_supplied_ids)
+
     vc_bench_dir = Path(__file__).resolve().parent / "synthetic" / benchmark
     vc_triage = []
     if (vc_bench_dir / "vc_inputs" / "vc_config.json").is_file():

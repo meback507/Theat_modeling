@@ -18,7 +18,12 @@ from eval.metrics.calculators import compute_all_metrics  # noqa: E402
 from eval.runner import load_gold_suite, resolve_benchmark_dir, run_evaluation  # noqa: E402
 from eval.thresholds import DEFAULT_THRESHOLDS_PATH  # noqa: E402
 
-DEFAULT_BENCHMARKS = ("mini_payments", "mini_spring_billing", "mini_payments_artifacts")
+DEFAULT_BENCHMARKS = (
+    "mini_payments",
+    "mini_spring_billing",
+    "mini_payments_artifacts",
+    "cloud_ai_arch",
+)
 
 
 def run_smoke() -> int:

@@ -127,6 +127,19 @@ def _render_template(template: str, variables: dict[str, Any]) -> str:
     return _PLACEHOLDER_RE.sub(_sub, template)
 
 
+def _safe_block_ref(block: DataBlock) -> str:
+    """Sanitize untrusted block reference metadata for delimiter attributes."""
+    line_range = (
+        f":{block.start_line}-{block.end_line}"
+        if block.start_line is not None and block.end_line is not None
+        else ""
+    )
+    cleaned_ref = _neutralize_data_tags(
+        block.ref.replace('"', "'").replace("\r", " ").replace("\n", " ")
+    )
+    return f"{cleaned_ref}{line_range}"
+
+
 def assemble_prompt(
     *,
     spec: PromptSpec,
@@ -141,17 +154,12 @@ def assemble_prompt(
     for idx, block in enumerate(data_blocks, start=1):
         ev_id = f"E{idx}"
         evidence_map[ev_id] = block
-        line_range = (
-            f":{block.start_line}-{block.end_line}"
-            if block.start_line is not None and block.end_line is not None
-            else ""
-        )
-        safe_ref = block.ref.replace('"', "'")
+        safe_ref = _safe_block_ref(block)
         safe_content = _neutralize_data_tags(block.content)
         block_id = f"blk_{nonce}_{idx}"
         rendered_blocks.append(
             f'<data id="{ev_id}" block="{block_id}" kind="{block.kind}" '
-            f'ref="{safe_ref}{line_range}">\n{safe_content}\n</data block="{block_id}">'
+            f'ref="{safe_ref}">\n{safe_content}\n</data block="{block_id}">'
         )
 
     safe_vars = dict(variables)
@@ -169,17 +177,12 @@ def assemble_prompt(
         trimmed_blocks: list[str] = []
         for idx, block in enumerate(data_blocks, start=1):
             ev_id = f"E{idx}"
-            line_range = (
-                f":{block.start_line}-{block.end_line}"
-                if block.start_line is not None and block.end_line is not None
-                else ""
-            )
-            safe_ref = block.ref.replace('"', "'")
+            safe_ref = _safe_block_ref(block)
             safe_content = _neutralize_data_tags(block.content)[:per_block]
             block_id = f"blk_{nonce}_{idx}"
             trimmed_blocks.append(
                 f'<data id="{ev_id}" block="{block_id}" kind="{block.kind}" '
-                f'ref="{safe_ref}{line_range}">\n'
+                f'ref="{safe_ref}">\n'
                 f'{safe_content}\n[TRUNCATED]\n</data block="{block_id}">'
             )
         user_prompt = _render_template(

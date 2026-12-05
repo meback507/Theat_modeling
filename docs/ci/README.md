@@ -1,6 +1,6 @@
-# CI Integration Snippets (`FR-I-2`, `FR-I-3`)
+# CI Integration Snippets (`FR-I-2`, `FR-I-3`, `FR-I-5`)
 
-The `tmp` CLI talks solely over HTTPS/JSON (`TMP_SERVER` + `TMP_TOKEN`) using an API token issued for a `ci_client` service account (`FR-A-4`, `FR-I-3`).
+The `tmp` CLI talks solely over HTTPS/JSON (`TMP_SERVER` + `TMP_TOKEN`) using an API token issued for a `ci_client` service account (`FR-A-4`, `FR-I-3`, `FR-I-5`).
 
 ## Exit codes
 - `0` — Command succeeded and diff gate found zero new/reopened unmitigated threats at or above `--fail-on`.

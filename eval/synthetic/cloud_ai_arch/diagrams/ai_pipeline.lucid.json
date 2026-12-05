@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "pages": [
+    {
+      "id": "page-ai-1",
+      "title": "AI RAG Pipeline",
+      "shapes": [
+        {
+          "id": "zone-ai",
+          "class": "trust_boundary",
+          "text": "AI Inference VPC"
+        },
+        {
+          "id": "svc-agent",
+          "class": "service",
+          "containedBy": "zone-ai",
+          "text": "Agent Orchestrator"
+        },
+        {
+          "id": "store-qdrant",
+          "class": "database",
+          "containedBy": "zone-ai",
+          "text": "Qdrant Vector Store"
+        }
+      ],
+      "lines": [
+        {
+          "id": "flow-rag-1",
+          "endpoint1": {"shapeId": "svc-agent"},
+          "endpoint2": {"shapeId": "store-qdrant"},
+          "text": "TLS 1.3 Vector Query"
+        }
+      ]
+    }
+  ]
+}

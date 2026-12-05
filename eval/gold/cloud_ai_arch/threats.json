@@ -1,0 +1,215 @@
+{
+  "app": "cloud_ai_arch",
+  "threats": [
+    {
+      "target": "app.http_endpoint:GET /agent/sessions/{session_id}",
+      "weakness_class": "CWE-639",
+      "threat_key": "app.http_endpoint:GET /agent/sessions/{session_id}|CWE-639|network",
+      "attack_vector": "network",
+      "title": "Broken Object-Level Authorization on Session History"
+    },
+    {
+      "target": "component:application",
+      "weakness_class": "prompt_injection",
+      "threat_key": "component:application|prompt_injection|untrusted_prompt_control_hijack",
+      "attack_vector": "untrusted_prompt_control_hijack",
+      "title": "LLM component consumes untrusted user or external text in prompts"
+    },
+    {
+      "target": "component:application",
+      "weakness_class": "llm_excessive_agency",
+      "threat_key": "component:application|llm_excessive_agency|overprivileged_agent_tool_execution",
+      "attack_vector": "overprivileged_agent_tool_execution",
+      "title": "AI agent operates with excessive permissions or missing function authorization"
+    },
+    {
+      "target": "component:application",
+      "weakness_class": "llm_improper_output_handling",
+      "threat_key": "component:application|llm_improper_output_handling|downstream_injection_via_llm_response",
+      "attack_vector": "downstream_injection_via_llm_response",
+      "title": "LLM output consumed without encoding or validation controls"
+    },
+    {
+      "target": "component:application",
+      "weakness_class": "llm_unbounded_consumption",
+      "threat_key": "component:application|llm_unbounded_consumption|inference_token_quota_exhaustion",
+      "attack_vector": "inference_token_quota_exhaustion",
+      "title": "AI inference endpoint lacks rate limits or unbounded consumption controls"
+    },
+    {
+      "target": "component:application",
+      "weakness_class": "cloud_missing_audit_trail",
+      "threat_key": "component:application|cloud_missing_audit_trail|undetected_cloud_intrusion",
+      "attack_vector": "undetected_cloud_intrusion",
+      "title": "Exposed cloud service lacks verified audit event logging"
+    },
+    {
+      "target": "component:comp-agent",
+      "weakness_class": "cloud_missing_audit_trail",
+      "threat_key": "component:comp-agent|cloud_missing_audit_trail|undetected_cloud_intrusion",
+      "attack_vector": "undetected_cloud_intrusion",
+      "title": "Visio Cloud AI Gateway component lacks verified audit event logging"
+    },
+    {
+      "target": "component:svc-agent",
+      "weakness_class": "cloud_missing_audit_trail",
+      "threat_key": "component:svc-agent|cloud_missing_audit_trail|undetected_cloud_intrusion",
+      "attack_vector": "undetected_cloud_intrusion",
+      "title": "Lucidchart Agent Orchestrator component lacks verified audit event logging"
+    },
+    {
+      "target": "datastore:db-rag",
+      "weakness_class": "cloud_missing_audit_trail",
+      "threat_key": "datastore:db-rag|cloud_missing_audit_trail|undetected_cloud_intrusion",
+      "attack_vector": "undetected_cloud_intrusion",
+      "title": "Visio RAG Bucket datastore lacks verified audit event logging"
+    },
+    {
+      "target": "datastore:store-qdrant",
+      "weakness_class": "cloud_missing_audit_trail",
+      "threat_key": "datastore:store-qdrant|cloud_missing_audit_trail|undetected_cloud_intrusion",
+      "attack_vector": "undetected_cloud_intrusion",
+      "title": "Lucidchart Qdrant Vector Store lacks verified audit event logging"
+    },
+    {
+      "target": "component:application",
+      "weakness_class": "cloud_wildcard_iam_privilege",
+      "threat_key": "component:application|cloud_wildcard_iam_privilege|cloud_iam_privilege_escalation",
+      "attack_vector": "cloud_iam_privilege_escalation",
+      "title": "Cloud workload identity grants wildcard permissions (application)"
+    },
+    {
+      "target": "component:comp-agent",
+      "weakness_class": "cloud_wildcard_iam_privilege",
+      "threat_key": "component:comp-agent|cloud_wildcard_iam_privilege|cloud_iam_privilege_escalation",
+      "attack_vector": "cloud_iam_privilege_escalation",
+      "title": "Cloud workload identity grants wildcard permissions (Visio component)"
+    },
+    {
+      "target": "component:svc-agent",
+      "weakness_class": "cloud_wildcard_iam_privilege",
+      "threat_key": "component:svc-agent|cloud_wildcard_iam_privilege|cloud_iam_privilege_escalation",
+      "attack_vector": "cloud_iam_privilege_escalation",
+      "title": "Cloud workload identity grants wildcard permissions (Lucidchart component)"
+    },
+    {
+      "target": "env_item:iac/terraform",
+      "weakness_class": "cloud_wildcard_iam_privilege",
+      "threat_key": "env_item:iac/terraform|cloud_wildcard_iam_privilege|cloud_iam_privilege_escalation",
+      "attack_vector": "cloud_iam_privilege_escalation",
+      "title": "Cloud workload identity grants wildcard permissions (Terraform)"
+    },
+    {
+      "target": "env_item:k8s/cluster",
+      "weakness_class": "cloud_wildcard_iam_privilege",
+      "threat_key": "env_item:k8s/cluster|cloud_wildcard_iam_privilege|cloud_iam_privilege_escalation",
+      "attack_vector": "cloud_iam_privilege_escalation",
+      "title": "Cloud workload identity grants wildcard permissions (K8s cluster)"
+    },
+    {
+      "target": "env_item:runtime",
+      "weakness_class": "cloud_wildcard_iam_privilege",
+      "threat_key": "env_item:runtime|cloud_wildcard_iam_privilege|cloud_iam_privilege_escalation",
+      "attack_vector": "cloud_iam_privilege_escalation",
+      "title": "Cloud workload identity grants wildcard permissions (runtime)"
+    },
+    {
+      "target": "component:application",
+      "weakness_class": "cloud_container_privileged_root",
+      "threat_key": "component:application|cloud_container_privileged_root|container_escape_and_host_compromise",
+      "attack_vector": "container_escape_and_host_compromise",
+      "title": "Kubernetes workload runs as root user (application)"
+    },
+    {
+      "target": "component:comp-agent",
+      "weakness_class": "cloud_container_privileged_root",
+      "threat_key": "component:comp-agent|cloud_container_privileged_root|container_escape_and_host_compromise",
+      "attack_vector": "container_escape_and_host_compromise",
+      "title": "Kubernetes workload runs as root user (Visio component)"
+    },
+    {
+      "target": "component:svc-agent",
+      "weakness_class": "cloud_container_privileged_root",
+      "threat_key": "component:svc-agent|cloud_container_privileged_root|container_escape_and_host_compromise",
+      "attack_vector": "container_escape_and_host_compromise",
+      "title": "Kubernetes workload runs as root user (Lucidchart component)"
+    },
+    {
+      "target": "env_item:iac/terraform",
+      "weakness_class": "cloud_container_privileged_root",
+      "threat_key": "env_item:iac/terraform|cloud_container_privileged_root|container_escape_and_host_compromise",
+      "attack_vector": "container_escape_and_host_compromise",
+      "title": "Kubernetes workload runs as root user (Terraform)"
+    },
+    {
+      "target": "env_item:k8s/cluster",
+      "weakness_class": "cloud_container_privileged_root",
+      "threat_key": "env_item:k8s/cluster|cloud_container_privileged_root|container_escape_and_host_compromise",
+      "attack_vector": "container_escape_and_host_compromise",
+      "title": "Kubernetes workload runs as root user (K8s cluster)"
+    },
+    {
+      "target": "env_item:runtime",
+      "weakness_class": "cloud_container_privileged_root",
+      "threat_key": "env_item:runtime|cloud_container_privileged_root|container_escape_and_host_compromise",
+      "attack_vector": "container_escape_and_host_compromise",
+      "title": "Kubernetes workload runs as root user (runtime)"
+    },
+    {
+      "target": "component:application",
+      "weakness_class": "cloud_direct_ingress_exposure",
+      "threat_key": "component:application|cloud_direct_ingress_exposure|bypass_waf_and_edge_controls",
+      "attack_vector": "bypass_waf_and_edge_controls",
+      "title": "Internet-facing workload lacks verified network segmentation (application)"
+    },
+    {
+      "target": "component:comp-agent",
+      "weakness_class": "cloud_direct_ingress_exposure",
+      "threat_key": "component:comp-agent|cloud_direct_ingress_exposure|bypass_waf_and_edge_controls",
+      "attack_vector": "bypass_waf_and_edge_controls",
+      "title": "Internet-facing workload lacks verified network segmentation (Visio component)"
+    },
+    {
+      "target": "component:svc-agent",
+      "weakness_class": "cloud_direct_ingress_exposure",
+      "threat_key": "component:svc-agent|cloud_direct_ingress_exposure|bypass_waf_and_edge_controls",
+      "attack_vector": "bypass_waf_and_edge_controls",
+      "title": "Internet-facing workload lacks verified network segmentation (Lucidchart component)"
+    },
+    {
+      "target": "env_item:iac/terraform",
+      "weakness_class": "cloud_direct_ingress_exposure",
+      "threat_key": "env_item:iac/terraform|cloud_direct_ingress_exposure|bypass_waf_and_edge_controls",
+      "attack_vector": "bypass_waf_and_edge_controls",
+      "title": "Internet-facing workload lacks verified network segmentation (Terraform)"
+    },
+    {
+      "target": "env_item:k8s/cluster",
+      "weakness_class": "cloud_direct_ingress_exposure",
+      "threat_key": "env_item:k8s/cluster|cloud_direct_ingress_exposure|bypass_waf_and_edge_controls",
+      "attack_vector": "bypass_waf_and_edge_controls",
+      "title": "Internet-facing workload lacks verified network segmentation (K8s cluster)"
+    },
+    {
+      "target": "env_item:runtime",
+      "weakness_class": "cloud_direct_ingress_exposure",
+      "threat_key": "env_item:runtime|cloud_direct_ingress_exposure|bypass_waf_and_edge_controls",
+      "attack_vector": "bypass_waf_and_edge_controls",
+      "title": "Internet-facing workload lacks verified network segmentation (runtime)"
+    },
+    {
+      "target": "datastore:db-rag",
+      "weakness_class": "cloud_exposed_unencrypted_storage",
+      "threat_key": "datastore:db-rag|cloud_exposed_unencrypted_storage|public_bucket_or_store_exfiltration",
+      "attack_vector": "public_bucket_or_store_exfiltration",
+      "title": "Visio RAG Bucket datastore lacks verified encryption at rest"
+    },
+    {
+      "target": "datastore:store-qdrant",
+      "weakness_class": "cloud_exposed_unencrypted_storage",
+      "threat_key": "datastore:store-qdrant|cloud_exposed_unencrypted_storage|public_bucket_or_store_exfiltration",
+      "attack_vector": "public_bucket_or_store_exfiltration",
+      "title": "Lucidchart Qdrant Vector Store lacks verified encryption at rest"
+    }
+  ]
+}
