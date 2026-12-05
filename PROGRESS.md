@@ -16,10 +16,10 @@
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Complete | **Steps 21–26 (B), F7 (F) & Phase 2 Exit verified** |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Complete | **Steps 27–31 (B), F8 (F) & Phase 2b Exit verified** (`0.0` wrongly downgraded, `1.0` mapping/dedupe accuracy) |
 | Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | Complete | **7 / 7 steps + Phase 3 Exit verified** (Cloud, Visio/Lucidchart, Vision, AI/LLM, PASTA, Attack Trees, KB Diff, Rule Learning, Adapters, `cloud_ai_arch` eval) |
-| Phase 4 — IT Estate | Step 38..42, F10 | In progress | **Step 38 (B) done**; next: **Step 39 (B)** (Estate multi-source ingestors & analysis pipeline) |
+| Phase 4 — IT Estate | Step 38..42, F10 | In progress | **Steps 38–39 (B) done**; next: **Step 40 (B)** (Recursive-CTE attack-path engine & ATT&CK ranking) |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step 39 (B)** — Estate multi-source ingestors & analysis pipeline (`FR-IT-2`, `FR-IT-7`, `FR-IT-6`).
+**Current Step:** **Step 40 (B)** — Recursive-CTE attack-path engine & ATT&CK ranking (`FR-IT-4`, `FR-IT-8`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -33,8 +33,8 @@
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
-2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–38, F1–F9, and Phases 1 / 2 / 2b / 3 Exit gates complete**.
-3. Continue **Phase 4 (IT Estate)** with **Step 39 (B)**, then expand & execute **Phase 5 (Hardening)**.
+2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–39, F1–F9, and Phases 1 / 2 / 2b / 3 Exit gates complete**.
+3. Continue **Phase 4 (IT Estate)** with **Step 40 (B)**, then expand & execute **Phase 5 (Hardening)**.
 
 ---
 
@@ -117,8 +117,8 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 
 ### Phase 4: IT Estate
 - [x] **Step 38 (B):** Estate project scope, canonical node/edge catalog & opaque app guards (`FR-IT-1`, `FR-IT-3`, `FR-IT-6`, `FR-IT-7`)
-- [~] **Step 39 (B):** Estate multi-source ingestors & analysis pipeline (`FR-IT-2`, `FR-IT-7`, `FR-IT-6`)
-- [ ] **Step 40 (B):** Recursive-CTE attack-path engine & ATT&CK ranking (`FR-IT-4`, `FR-IT-8`)
+- [x] **Step 39 (B):** Estate multi-source ingestors & analysis pipeline (`FR-IT-2`, `FR-IT-7`, `FR-IT-6`)
+- [~] **Step 40 (B):** Recursive-CTE attack-path engine & ATT&CK ranking (`FR-IT-4`, `FR-IT-8`)
 - [ ] **Step 41 (B):** Estate ATT&CK control coverage map, exports & boundary verification (`FR-IT-5`, `FR-IT-6`, `FR-IT-8`)
 - [ ] **Step F10 (F):** IT Estate UI workspace (`S16`)
 - [ ] **Step 42 (B):** Phase 4 Exit — Reference estate evaluation & security review
@@ -129,6 +129,10 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step 39 (B) — Estate Multi-Source Ingestors & Pipeline Persistence (`2026-12-05`)
+- Added bounded offline ingestors (`tmp.estate.ingestors`, `87%+` coverage) for all 6 sources (`firewall`, `ad_entra`, `cmdb`, `cloud_snapshot`, `flow_log`, and `iac` delegating to `extract_deployment_artifacts`), keeping missing controls explicitly `unknown` with non-empty `searched[]` and locking CMDB apps to `application_asset` (`opaque=True`, `application_depth="none"`).
+- Wired `GET/POST /api/v1/estate/projects/{id}/sources` (`@audited` multipart upload into `ArtifactStore`/`inputs`) and `POST /api/v1/estate/projects/{id}/runs` persisting `runs`, `model_versions`, `nodes`, `edges`, and dual `design`/`observed` `facts` under PostgreSQL RLS (`DEC-0057`).
 
 ### Step 38 (B) — Estate Scope, Canonical Node/Edge Catalog & Opaque App Guards (`2026-12-05`)
 - Added canonical IT Estate taxonomy & guard helpers (`tmp.estate.catalog`, `93%` coverage): all 9 infrastructure node types + `application_asset`, 4 relationship edge types (`reachability`, `permission_trust`, `admin_access`, `data_flow`), `EstateScope` validation (`sites`, `networks`, `accounts`, `environment_type`, `crown_jewels`, `data_classes`), `design`-vs-`observed` conflict detection (`annotate_estate_fact`, `detect_design_vs_observed_conflicts`), and opaque-app depth guards (`OPAQUE_APP_DISCLAIMER`, `FR-IT-6`).

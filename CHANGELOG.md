@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 39 — IT Estate Multi-Source Ingestors & Pipeline Persistence (`FR-IT-2`, `FR-IT-6`, `FR-IT-7`)
+
+- **Offline Static IT Estate Ingestors (`tmp.estate.ingestors`, `87%+` coverage):**
+  - Implemented bounded, UTF-8/CSV/JSON-validated parsers for all 6 required sources (`firewall`, `ad_entra`, `cmdb`, `cloud_snapshot`, `flow_log`, and `iac` delegating directly to `extract_deployment_artifacts`), keeping missing MFA/control attributes explicitly `unknown` with non-empty `searched[]`, preserving `Redactor`-scrubbed evidence, and locking `application_asset` CMDB records strictly to `opaque=true`, `application_depth="none"`.
+  - Implemented `merge_estate_ingestions` detecting `design`-vs-`observed` fact conflicts across multi-source runs (`FR-IT-7`).
+- **Estate Source Upload & Pipeline Persistence (`tmp.estate.service`, `api/routers/estate.py`, `api/schemas/estate.py`):**
+  - Added `GET/POST /api/v1/estate/projects/{id}/sources` (`@audited`, rate-limited multipart upload stored in `ArtifactStore` + `inputs`) and `POST /api/v1/estate/projects/{id}/runs` persisting `runs`, `model_versions`, `nodes`, `edges`, and dual `design`/`observed` `facts` under PostgreSQL RLS (`90%+` `tmp.estate` coverage, `DEC-0057`).
+
 ### Step 38 — IT Estate Scope, Node/Edge Catalog, Provenance & Opaque App Guards (`FR-IT-1`, `FR-IT-3`, `FR-IT-6`, `FR-IT-7`)
 
 - **Estate Catalog & Guards (`tmp.estate.catalog`, `93%` coverage):**

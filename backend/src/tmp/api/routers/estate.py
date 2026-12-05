@@ -1,11 +1,12 @@
-"""IT Estate API endpoints (`/api/v1/estate/*`, FR-IT-1, FR-IT-3, FR-IT-6, FR-IT-7)."""
+"""IT Estate API endpoints (`/api/v1/estate/*`, FR-IT-1..FR-IT-3, FR-IT-6, FR-IT-7)."""
 
 from __future__ import annotations
 
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Body, Depends, Query, Request, Response
+from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from tmp.api.deps.audit import audited, set_audit_context
 from tmp.api.deps.auth import CurrentPrincipal, RuntimeDep, require_roles
@@ -14,9 +15,15 @@ from tmp.api.schemas.estate import (
     EstateProjectCreateRequest,
     EstateProjectListResponse,
     EstateProjectResponse,
+    EstateRunRequest,
+    EstateRunResponse,
+    EstateSourceListResponse,
+    EstateSourceResponse,
 )
+from tmp.core.common.exceptions import RateLimitedError, ValidationError
 from tmp.core.model.auth_service import Principal
 from tmp.core.model.enums import Role
+from tmp.estate.catalog import PROVENANCE_ORIGINS, ProvenanceOrigin
 
 router = APIRouter(prefix="/estate", tags=["estate"])
 
@@ -102,3 +109,99 @@ def get_estate_project(
     )
     response.headers["ETag"] = dto.etag
     return EstateProjectResponse(**dto.model_dump())
+
+
+@router.get("/projects/{project_id}/sources", response_model=EstateSourceListResponse)
+def list_estate_sources(
+    project_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+) -> EstateSourceListResponse:
+    items = runtime.estate_service.list_estate_sources(
+        tenant_id=principal.tenant_id,
+        project_id=project_id,
+    )
+    return EstateSourceListResponse(
+        items=[EstateSourceResponse(**item.model_dump()) for item in items]
+    )
+
+
+@router.post("/projects/{project_id}/sources", response_model=EstateSourceResponse, status_code=201)
+@audited(action="estate.source.registered", target_kind="input")
+async def register_estate_source(
+    request: Request,
+    project_id: uuid.UUID,
+    principal: WriterPrincipal,
+    runtime: RuntimeDep,
+) -> EstateSourceResponse:
+    rate_key = f"upload:{principal.tenant_id}:{principal.user_id}"
+    rate = runtime.upload_limiter.check(rate_key)
+    if not rate.allowed:
+        raise RateLimitedError(
+            "Too many input upload requests. Try again later.",
+            retry_after=rate.retry_after,
+        )
+
+    form = await request.form()
+    source_kind_raw = form.get("source_kind")
+    origin_raw = form.get("origin")
+    uploaded = form.get("file")
+    if not isinstance(source_kind_raw, str) or not source_kind_raw.strip():
+        raise ValidationError("Form field 'source_kind' is required")
+    if not isinstance(uploaded, StarletteUploadFile):
+        raise ValidationError("Multipart file field 'file' is required")
+
+    origin: ProvenanceOrigin | None = None
+    if isinstance(origin_raw, str) and origin_raw.strip():
+        clean_origin = origin_raw.strip().lower()
+        if clean_origin not in PROVENANCE_ORIGINS:
+            raise ValidationError("Origin must be 'design' or 'observed'")
+        origin = "design" if clean_origin == "design" else "observed"
+
+    raw_bytes = await uploaded.read()
+    created = runtime.estate_service.register_estate_source(
+        tenant_id=principal.tenant_id,
+        project_id=project_id,
+        source_kind=source_kind_raw.strip(),
+        filename=uploaded.filename or "estate-source.dat",
+        content=raw_bytes,
+        created_by=principal.user_id,
+        origin=origin,
+    )
+    set_audit_context(
+        request,
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        target_id=created.id,
+        summary={"source_kind": created.source_kind, "origin": created.origin},
+    )
+    return EstateSourceResponse(**created.model_dump())
+
+
+@router.post("/projects/{project_id}/runs", response_model=EstateRunResponse, status_code=201)
+@audited(action="estate.run.completed", target_kind="run")
+def run_estate_analysis(
+    request: Request,
+    project_id: uuid.UUID,
+    principal: WriterPrincipal,
+    runtime: RuntimeDep,
+    payload: Annotated[EstateRunRequest | None, Body()] = None,
+) -> EstateRunResponse:
+    result = runtime.estate_service.run_estate_analysis(
+        tenant_id=principal.tenant_id,
+        project_id=project_id,
+        triggered_by=principal.user_id,
+        label=payload.label if payload is not None else None,
+    )
+    set_audit_context(
+        request,
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        target_id=result.run_id,
+        summary={
+            "version_id": str(result.version_id),
+            "nodes": result.nodes_count,
+            "conflicts": len(result.conflicts),
+        },
+    )
+    return EstateRunResponse(**result.model_dump())
