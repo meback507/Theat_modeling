@@ -36,6 +36,24 @@ class LoginRequest(BaseModel):
     totp_code: str | None = Field(default=None, max_length=16)
 
 
+class OidcConfigResponse(BaseModel):
+    enabled: bool
+    provider_name: str
+    authorize_path: str = "/api/v1/auth/oidc/authorize"
+
+
+class OidcAuthorizeResponse(BaseModel):
+    authorization_url: str
+    state: str
+    nonce: str
+    code_challenge: str
+
+
+class OidcCallbackRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=4096)
+    state: str = Field(min_length=8, max_length=4096)
+
+
 class MeResponse(BaseModel):
     id: uuid.UUID
     tenant_id: uuid.UUID

@@ -83,12 +83,31 @@ class FeatureFlags(BaseModel):
     rule_learning: bool = False
 
 
+class OidcSettings(BaseModel):
+    """Generic OIDC SSO adapter configuration (FR-A-2, disabled by default)."""
+
+    enabled: bool = False
+    provider_name: str = "OIDC"
+    issuer: str = ""
+    client_id: str = ""
+    client_secret_env: str = ""
+    authorization_endpoint: str = ""
+    token_endpoint: str = ""
+    jwks_uri: str = ""
+    redirect_uri: str = "http://localhost:5173/auth/oidc/callback"
+    scopes: list[str] = Field(default_factory=lambda: ["openid", "email", "profile"])
+    default_role: str = "analyst"
+    jit_provision: bool = False
+    shared_hs256_secret_env: str = ""
+
+
 class AuthSettings(BaseModel):
     """Authentication and session cookie defaults."""
 
     cookie_secure: bool = True
     session_ttl_seconds: int = 3600
     secret_key: str | None = None
+    oidc: OidcSettings = Field(default_factory=OidcSettings)
 
 
 class RateLimitSettings(BaseModel):

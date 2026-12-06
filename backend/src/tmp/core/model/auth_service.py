@@ -39,8 +39,18 @@ from tmp.core.model.auth import (
     verify_totp_code,
 )
 from tmp.core.model.enums import Role
-from tmp.core.model.orm import AuditLogORM
-from tmp.core.model.repos_identity import PlatformRepository, UserRepository
+from tmp.core.model.oidc import (
+    HttpxOidcAdapter,
+    OidcAuthorizeRequest,
+    OidcProviderAdapter,
+    OidcReplayStore,
+    OidcVerifiedClaims,
+    create_oidc_authorize_request,
+    safe_jit_role,
+    verify_oidc_state_token,
+)
+from tmp.core.model.orm import AuditLogORM, TenantORM, UserORM
+from tmp.core.model.repos_identity import PlatformRepository, TenantRepository, UserRepository
 
 
 class Principal(BaseModel):
@@ -119,11 +129,43 @@ class AuthService:
         auth_settings: AuthSettings,
         secret_key: bytes,
         revocation_store: SessionRevocationStore,
+        oidc_adapter: OidcProviderAdapter | None = None,
     ) -> None:
         self._factory = session_factory
         self._settings = auth_settings
         self._secret_key = secret_key
         self._revocations = revocation_store
+        self._oidc_adapter = oidc_adapter
+        self._oidc_replay = OidcReplayStore()
+
+    def set_oidc_adapter(self, adapter: OidcProviderAdapter) -> None:
+        """Configure or override the OIDC code-exchange adapter (useful for tests/adapters)."""
+        self._oidc_adapter = adapter
+
+    def _issue_session_login(self, user: UserORM) -> LoginOutcome:
+        csrf_token = secrets.token_urlsafe(24)
+        session_token = sign_session_token(
+            user_id=user.id,
+            tenant_id=user.tenant_id,
+            role=user.role,
+            csrf_token=csrf_token,
+            secret_key=self._secret_key,
+            ttl_seconds=self._settings.session_ttl_seconds,
+        )
+        principal = Principal(
+            user_id=user.id,
+            tenant_id=user.tenant_id,
+            email=user.email,
+            name=user.name,
+            role=user.role,
+            auth_method="session",
+            csrf_token=csrf_token,
+        )
+        return LoginOutcome(
+            principal=principal,
+            session_token=session_token,
+            csrf_token=csrf_token,
+        )
 
     def authenticate_password(
         self,
@@ -144,30 +186,82 @@ class AuthService:
                     user.totp_secret_enc, totp_code, self._secret_key
                 ):
                     raise UnauthenticatedError("Invalid or missing verification code")
+            return self._issue_session_login(user)
 
-            csrf_token = secrets.token_urlsafe(24)
-            session_token = sign_session_token(
-                user_id=user.id,
-                tenant_id=user.tenant_id,
-                role=user.role,
-                csrf_token=csrf_token,
-                secret_key=self._secret_key,
-                ttl_seconds=self._settings.session_ttl_seconds,
+    def get_oidc_public_config(self) -> tuple[bool, str]:
+        """Return whether OIDC SSO is enabled and its display provider name."""
+        return bool(self._settings.oidc.enabled), self._settings.oidc.provider_name
+
+    def begin_oidc_login(self, *, tenant_id: uuid.UUID | None = None) -> OidcAuthorizeRequest:
+        """Create signed PKCE + nonce challenge URL when OIDC is enabled (FR-A-2)."""
+        if not self._settings.oidc.enabled:
+            raise NotFoundError("OIDC authentication is disabled")
+        return create_oidc_authorize_request(
+            settings=self._settings.oidc,
+            secret_key=self._secret_key,
+            tenant_id=tenant_id,
+        )
+
+    def authenticate_oidc(
+        self,
+        *,
+        code: str,
+        state: str,
+    ) -> tuple[LoginOutcome, OidcVerifiedClaims]:
+        """Verify OIDC state, exchange authorization code, and issue session cookies."""
+        if not self._settings.oidc.enabled:
+            raise NotFoundError("OIDC authentication is disabled")
+
+        state_claims = verify_oidc_state_token(
+            state,
+            secret_key=self._secret_key,
+            replay_store=self._oidc_replay,
+        )
+        adapter = self._oidc_adapter or HttpxOidcAdapter(settings=self._settings.oidc)
+        verified = adapter.exchange_code_for_claims(
+            code=code,
+            code_verifier=state_claims.code_verifier,
+            redirect_uri=self._settings.oidc.redirect_uri,
+            expected_nonce=state_claims.nonce,
+        )
+
+        factory = _require_factory(self._factory)
+        with system_session(factory) as sys_sess:
+            repo = UserRepository(sys_sess)
+            existing = repo.lookup_by_email_system(verified.email)
+            if existing is not None:
+                if not existing.is_active:
+                    raise UnauthenticatedError("Account is inactive or disabled")
+                if (
+                    state_claims.tenant_id is not None
+                    and existing.tenant_id != state_claims.tenant_id
+                ):
+                    raise UnauthenticatedError("Cross-tenant OIDC login denied")
+                return self._issue_session_login(existing), verified
+
+            if not self._settings.oidc.jit_provision:
+                raise UnauthenticatedError("No active account provisioned for OIDC identity")
+
+            target_tid = state_claims.tenant_id
+            if target_tid is None:
+                tenants = list(sys_sess.scalars(select(TenantORM).limit(2)).all())
+                if len(tenants) != 1:
+                    raise UnauthenticatedError("Tenant context required for OIDC JIT provisioning")
+                target_tid = tenants[0].id
+            elif TenantRepository(sys_sess).get(target_tid) is None:
+                raise UnauthenticatedError("Target tenant was not found for OIDC login")
+
+        jit_role = Role(safe_jit_role(self._settings.oidc.default_role))
+        with tenant_session(factory, target_tid) as t_sess:
+            created = UserRepository(t_sess).create_user(
+                email=verified.email,
+                name=verified.name,
+                password_hash=None,
+                role=jit_role,
+                is_active=True,
             )
-            principal = Principal(
-                user_id=user.id,
-                tenant_id=user.tenant_id,
-                email=user.email,
-                name=user.name,
-                role=user.role,
-                auth_method="session",
-                csrf_token=csrf_token,
-            )
-            return LoginOutcome(
-                principal=principal,
-                session_token=session_token,
-                csrf_token=csrf_token,
-            )
+            t_sess.commit()
+            return self._issue_session_login(created), verified
 
     def authenticate_session(self, session_token: str) -> Principal:
         claims = verify_session_token(session_token, secret_key=self._secret_key)

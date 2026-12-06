@@ -560,3 +560,12 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
   2. Add dedicated offline evaluator module `eval/estate_runner.py` exercising all 6 static IT Estate ingestors (`firewall`, `iac`, `ad_entra`, `cmdb`, `cloud_snapshot`, `flow_log`), `merge_estate_ingestions`, `rank_estate_paths_in_memory`, `build_estate_attack_coverage_map`, and `render_estate_export` against `eval/synthetic/ref_it_estate/` and `eval/gold/ref_it_estate/expected.json`, measuring `attack_path_recall`, `top_path_ranking_correct`, `design_vs_observed_accuracy`, `coverage_accuracy`, `evidence_validity_rate`, `stability`, and `OPAQUE_APP_DISCLAIMER` / ranked-path-first compliance.
 - **Choice:** Option 2.
 - **Reason:** Evaluates real domain-pack invariants directly without polluting application-model metrics, keeps unit/eval suites fast (< 2.5s), and pairs cleanly with `docs/security/self-threat-model-phase4.md` security & redaction tests.
+
+## DEC-0062: Step 43 Generic OIDC Login Adapter (`FR-A-2`, `FR-A-5`)
+- **Step:** Step 43 (Generic OIDC login adapter)
+- **Problem:** Supporting external OIDC identity providers behind an adapter without adding heavyweight third-party JWT libraries or server-side database session-state schema migrations for transient login PKCE challenges, while preventing `alg=none` downgrade attacks, callback replays, cross-tenant leakage, and JIT privilege escalation.
+- **Options:**
+  1. Add external OIDC/JOSE libraries (`authlib` / `python-jose`) and a new DB table for ephemeral login `state`/`nonce` rows.
+  2. Implement `tmp.core.model.oidc` using existing `cryptography` (`RS256` JWKS + `HS256` HMAC verification rejecting `alg=none`), `httpx`, HMAC-SHA256 signed stateless PKCE S256 challenge `state` envelopes backed by an in-memory bounded `OidcReplayStore` (5-minute TTL + single-use anti-replay), explicit tenant-email match checks, and safe JIT role clamping (`{viewer, analyst, security_lead}` only, disabled by default).
+- **Choice:** Option 2.
+- **Reason:** Zero new external dependency or CVE surface (`THIRD_PARTY.md` unchanged), full offline deterministic testing via `OidcProviderAdapter` / `httpx.MockTransport`, immediate enforcement of `auth.oidc_login` immutable audits and `HttpOnly` + CSRF cookies matching password logins. Note: multi-replica horizontal deployments should back `OidcReplayStore` with Redis alongside `SessionRevocationStore`.

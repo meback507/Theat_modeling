@@ -270,8 +270,32 @@ Accept: Vitest + `axe-core` tests verify all 6 tabs and RBAC/disabled states wit
 Req: FR-IT-1..FR-IT-8, FR-H-1. Create reference synthetic enterprise estate (`eval/synthetic/ref_it_estate/`, `eval/gold/ref_it_estate/`), evaluate attack-path recall, crown-jewel ranking accuracy, design-vs-observed detection, and opaque-app disclaimer compliance inside `eval/`, document recursive-CTE vs graph-DB evaluation + Phase 4 trust boundaries in `docs/security/self-threat-model-phase4.md`, and pass `./ci/all`.
 Accept: reference estate benchmark meets all precision/recall/ranking/evidence gates (`evidence_validity_rate == 1.0`, zero hallucinated hops); `./ci/all` passes cleanly.
 
-## Phase 5: Hardening (outline)
-OIDC (FR-A-2), hybrid mode (FR-D-8), linked estate references (FR-E-4), rule pack signing (FR-K-3), template branding (FR-O-8), multi-tenant operations, per-tenant keys, external security review, penetration test of the platform.
+## Phase 5: Hardening
+Each step adds strict TDD tests (`failing -> implement -> >=80% coverage -> ./ci/all`), reversible migrations where schema changes occur, and `DECISIONS.md` / `CHANGELOG.md` entries.
+
+### Step 43 (B): Generic OIDC Login Adapter (`FR-A-2`, `FR-A-5`)
+- Do: Implement `OidcSettings` configuration, stateless/signed PKCE + `state` + `nonce` challenge store, generic OIDC adapter interface & JWT/ID-token claims verifier (`tmp.core.model.oidc`), `AuthService.authenticate_oidc(...)` linking or JIT-provisioning active tenant users, `GET /api/v1/auth/oidc/config`, `GET /api/v1/auth/oidc/authorize`, and `POST /api/v1/auth/oidc/callback` emitting session/CSRF cookies and immutable `auth.oidc_login` audit logs.
+- Accept: Disabled by default (`404`/disabled flag when unconfigured); rejects expired/forged/nonce-mismatched/replayed callbacks and cross-tenant emails; inactive users denied; all new unit + PG RLS integration tests pass (`>=80%` coverage).
+
+### Step 44 (B): Hybrid Design-vs-Code Reconciliation, Drift Alerts & Linked Estate References (`FR-D-8`, `FR-R-7`, `FR-E-4`)
+- Do: Implement `tmp.verification.hybrid` reconciling code-derived vs artifact/design-derived model nodes, entry points, and facts on `hybrid` runs to emit `design_vs_code` drift findings and persistent `drift` notifications (`FR-R-7`); implement optional read-only linked IT Estate references (`FR-E-4`) inside `tmp.estate.links` (`POST/GET/DELETE /api/v1/estate/projects/{estate_id}/app-links`) surfacing inherited crown-jewel / exposure posture for linked application projects while respecting all `import-linter` contracts.
+- Accept: Code-vs-design differences produce evidence-backed drift findings & notifications; application links surface inherited estate exposure/paths read-only without mutating estate tables and return `404` when `features.estate=false`.
+
+### Step 45 (B): Signed Rule Packs, Version Pinning & Output Template Branding (`FR-K-3`, `FR-O-8`, `FR-A-5`)
+- Do: Add HMAC/Ed25519 manifest signature generation & verification to `tmp.core.kb.rules_loader` (`sign_rule_pack_manifest`, `verify_rule_pack_manifest`) plus per-project pinned rule-pack hash/version enforcement (`FR-K-3`); add Admin output template branding settings (`GET/PUT /api/v1/settings/branding`, stored per tenant under RLS) rendered safely into Markdown/DOCX/PDF exports while keeping unconfirmed-model notices and evidence intact (`FR-O-8`).
+- Accept: Tampered rule pack manifests fail verification (`ValidationError`) and block execution against mismatched pinned project hashes; branding headers/footers/titles sanitize markup cleanly and appear in MD/DOCX/PDF outputs.
+
+### Step 46 (B): Multi-Tenant Encryption Keys, Envelope KMS & Tenant Ops (`FR-A-6`, `FR-S-2`, `FR-S-4`, `NFR-1`, `NFR-14`)
+- Do: Add reversible migration adding `tenant_keys` & branding/OIDC/pinning schema support with strict PostgreSQL `FORCE ROW LEVEL SECURITY`; implement envelope encryption & key rotation (`tmp.core.common.crypto` + `TenantKeyService`) wrapping per-tenant DEKs under configured master KEK, encrypting TOTP/sensitive blobs per tenant key, and exposing Admin key rotation & multi-tenant health/retention-sweep operational endpoints (`POST /api/v1/settings/keys/rotate`, `POST /api/v1/settings/retention/sweep`).
+- Accept: Encrypted ciphertext under Tenant A's DEK cannot decrypt under Tenant B's DEK; key rotation re-wraps or advances key version while remaining backward-readable for historical ciphertexts without downtime; RLS passes on every new table.
+
+### Step F11 (F): Phase 5 Hardening UI Controls (`FR-A-2`, `FR-D-8`, `FR-E-4`, `FR-K-3`, `FR-O-8`)
+- Do: Wire optional OIDC sign-in button in `LoginScreen` when OIDC is enabled, add Admin Output Branding & Tenant Key Rotation controls in `SettingsScreen`, surface Hybrid Design-vs-Code Drift & Rule Pack Pinning status in Project Overview / Reports, and pass `vitest` + `axe-core` + `eslint` + `tsc -b` + `vite build`.
+- Accept: Zero `axe` violations across new/updated UI states (`loading`, `empty`, `error`, `permission-denied`); Viewer/Analyst blocked from Admin branding & key rotation actions.
+
+### Step 47 (B): Phase 5 Exit — Complete Self-Security Checklist, Backup/Restore & Dependency Audit (`NFR-1..14`, `THIRD_PARTY.md`)
+- Do: Execute & verify every item of the Self-Security Checklist (platform self-threat-model `docs/security/self-threat-model-phase5.md`, sandbox limits, prompt-injection sweep across all prompts, PII/secret redaction, RLS across every table, `metadata_only` log scrubbing, live PostgreSQL + artifact backup/restore round-trip verification test, `THIRD_PARTY.md` dependency/license reconciliation & audit resolution).
+- Accept: All 8 Self-security checklist items verified with automated tests & artifacts, backup/restore script round-trip passes against PostgreSQL `testcontainers`, zero critical/high unresolved vulnerabilities, and `./ci/all` + `pip_audit` pass cleanly.
 
 ## Self-security checklist (run at end of Phases 1, 2, 5)
 - [ ] Threat model of the platform itself produced with the platform and reviewed.

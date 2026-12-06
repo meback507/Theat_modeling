@@ -17,9 +17,9 @@
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Complete | **Steps 27–31 (B), F8 (F) & Phase 2b Exit verified** (`0.0` wrongly downgraded, `1.0` mapping/dedupe accuracy) |
 | Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | Complete | **7 / 7 steps + Phase 3 Exit verified** (Cloud, Visio/Lucidchart, Vision, AI/LLM, PASTA, Attack Trees, KB Diff, Rule Learning, Adapters, `cloud_ai_arch` eval) |
 | Phase 4 — IT Estate | Step 38..42, F10 | Complete | **Steps 38–42 (B) & F10 (F) done** — Phase 4 Exit gate passed |
-| Phase 5 — Hardening | P5 outline | In progress | Expand step details in `11-BUILD-PLAN.md` and begin Step 43 (OIDC `FR-A-2`) |
+| Phase 5 — Hardening | Step 43..47, F11 | In progress | **Step 43 (B) done**; next: **Step 44 (B)** (Hybrid drift reconciliation & linked estate references) |
 
-**Current Step:** **Phase 5 (Hardening)** — expand build steps in `docs/spec/11-BUILD-PLAN.md` and execute strictly one step at a time.
+**Current Step:** **Step 44 (B)** — Hybrid design-vs-code reconciliation, drift alerts & linked estate references (`FR-D-8`, `FR-R-7`, `FR-E-4`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -33,8 +33,8 @@
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
-2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–42, F1–F10, and Phases 1 / 2 / 2b / 3 / 4 Exit gates complete**.
-3. Expand & execute **Phase 5 (Hardening)** step by step.
+2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–43, F1–F10, and Phases 1 / 2 / 2b / 3 / 4 Exit gates complete**.
+3. Continue **Phase 5 (Hardening)** with **Step 44 (B)**..**Step 47 (B)** & **Step F11 (F)**.
 
 ---
 
@@ -124,11 +124,20 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 42 (B):** Phase 4 Exit — Reference estate evaluation & security review
 
 ### Phase 5: Hardening
-- [~] **Phase 5:** Hardening (`FR-A-2`, `FR-D-8`, `FR-E-4`, `FR-K-3`, `FR-O-8`, multi-tenant ops, per-tenant keys, Self-security checklist)
+- [x] **Step 43 (B):** Generic OIDC login adapter (`FR-A-2`, `FR-A-5`)
+- [~] **Step 44 (B):** Hybrid design-vs-code reconciliation, drift alerts & linked estate references (`FR-D-8`, `FR-R-7`, `FR-E-4`)
+- [ ] **Step 45 (B):** Signed rule packs, version pinning & output template branding (`FR-K-3`, `FR-O-8`)
+- [ ] **Step 46 (B):** Multi-tenant per-tenant encryption keys & operational sweeps (`FR-A-6`, `FR-S-2`, `NFR-1`)
+- [ ] **Step F11 (F):** Phase 5 UI hardening controls (OIDC login, branding, key rotation, drift & pinning)
+- [ ] **Step 47 (B):** Phase 5 Exit — Complete Self-security checklist, backup/restore & dependency audit
 
 ---
 
 ## Step Completion Log
+
+### Step 43 (B) — Generic OIDC Login Adapter (`2026-12-06`)
+- Added `OidcSettings` and `tmp.core.model.oidc` (PKCE S256 signed state/nonce challenges, `OidcReplayStore`, `RS256` JWKS + `HS256` ID-token verifier rejecting `alg=none`, `HttpxOidcAdapter`, safe JIT role clamping).
+- Added `AuthService.{get_oidc_public_config,begin_oidc_login,authenticate_oidc}` and `/api/v1/auth/oidc/{config,authorize,callback}` issuing `HttpOnly` + CSRF cookies and immutable `auth.oidc_login` audit logs; recorded `DEC-0062`.
 
 ### Step 42 (B) — Phase 4 Exit: Reference Estate Evaluation & Security Review (`2026-12-06`)
 - Added synthetic reference IT Estate dataset (`eval/synthetic/ref_it_estate/`), gold truth (`eval/gold/ref_it_estate/expected.json`), and offline evaluator `eval/estate_runner.py`.

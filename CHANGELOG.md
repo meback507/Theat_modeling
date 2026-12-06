@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 43 — Generic OIDC Login Adapter (`FR-A-2`, `FR-A-5`)
+- Added `OidcSettings` (`enabled=false` default, `client_secret_env` / `shared_hs256_secret_env` env refs only) inside `backend/src/tmp/core/common/config.py`.
+- Created `backend/src/tmp/core/model/oidc.py` providing signed PKCE S256 state challenges, single-use replay prevention (`OidcReplayStore`), cryptographic `RS256` JWKS and `HS256` ID-token signature/claim verification (rejecting `alg=none`, expired/wrong `iss`/`aud`/`nonce`, and unverified emails), `HttpxOidcAdapter`, and safe JIT role clamping.
+- Extended `AuthService` (`get_oidc_public_config`, `begin_oidc_login`, `authenticate_oidc`) and `backend/src/tmp/api/routers/auth.py` with `GET /api/v1/auth/oidc/{config,authorize}` and `POST /api/v1/auth/oidc/callback` (`404` when disabled, `HttpOnly` + CSRF cookies, `auth.oidc_login` audit logs).
+- Added unit tests (`test_FR_A_2_oidc_adapter.py`) and PostgreSQL RLS integration tests (`test_FR_A_2_A_5_oidc_auth_pg.py`).
+
 ### Step 42 — Phase 4 Exit: Reference IT Estate Evaluation & Security Review (`FR-IT-1..8`)
 - Created synthetic reference IT Estate benchmark `eval/synthetic/ref_it_estate/` (`scope.json`, `edge_firewall.csv`, `iac_network.tf`, `ad_entra.json`, `cmdb.csv`, `cloud_snapshot.json`, `flow_logs.csv`) and gold ground truth `eval/gold/ref_it_estate/expected.json`.
 - Created offline estate benchmark runner `eval/estate_runner.py` (`evaluate_estate_benchmark`), verifying `1.0` attack-path recall, top-path ranking accuracy, `1.0` design-vs-observed conflict accuracy, `1.0` coverage/evidence/stability, and mandatory `OPAQUE_APP_DISCLAIMER` + ranked-path-first compliance.
