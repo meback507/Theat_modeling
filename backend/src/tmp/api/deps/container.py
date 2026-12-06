@@ -41,6 +41,7 @@ from tmp.core.model.platform_settings import PlatformSettingsService
 from tmp.core.model.project_service import ProjectService
 from tmp.core.model.risk import RiskService
 from tmp.core.model.run_service import RunService
+from tmp.core.model.tenant_keys import TenantKeyService
 from tmp.engine.rule_learning import RuleLearningService
 from tmp.estate.service import EstateService
 from tmp.outputs.service import OutputsService
@@ -77,6 +78,7 @@ class AppRuntime:
     platform_settings_service: PlatformSettingsService
     notification_service: NotificationService
     webhook_dispatcher: WebhookDispatcher
+    tenant_key_service: TenantKeyService
     llm_provider_override: LLMProvider | None = None
     adapter_transport_override: Any | None = None
 
@@ -204,6 +206,10 @@ def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
         artifact_store=artifact_store,
         settings=cfg,
     )
+    tenant_key_service = TenantKeyService(
+        session_factory=session_factory,
+        master_secret=secret_key,
+    )
 
     runtime = AppRuntime(
         settings=cfg,
@@ -218,6 +224,7 @@ def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
             auth_settings=cfg.auth,
             secret_key=secret_key,
             revocation_store=revocations,
+            tenant_key_service=tenant_key_service,
         ),
         user_service=UserService(session_factory),
         token_service=TokenService(session_factory),
@@ -256,6 +263,7 @@ def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
         platform_settings_service=platform_settings_service,
         notification_service=notification_service,
         webhook_dispatcher=webhook_dispatcher,
+        tenant_key_service=tenant_key_service,
     )
     runtime_box.append(runtime)
     return runtime

@@ -108,12 +108,16 @@ def _b64u_encode(raw: bytes) -> str:
 
 
 def _b64u_decode(token_part: str) -> bytes:
-    pad_len = (-len(token_part)) % 4
-    padded = token_part + ("=" * pad_len)
+    stripped = token_part.rstrip("=")
+    pad_len = (-len(stripped)) % 4
+    padded = stripped + ("=" * pad_len)
     try:
-        return base64.urlsafe_b64decode(padded.encode("ascii"))
+        raw = base64.urlsafe_b64decode(padded.encode("ascii"))
     except Exception as exc:
         raise UnauthenticatedError("Malformed base64url OIDC payload") from exc
+    if _b64u_encode(raw) != stripped:
+        raise UnauthenticatedError("Non-canonical base64url OIDC payload")
+    return raw
 
 
 def create_oidc_authorize_request(

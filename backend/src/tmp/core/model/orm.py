@@ -612,5 +612,31 @@ class NotificationORM(Base):
     )
 
 
+class TenantKeyORM(Base):
+    __tablename__ = "tenant_keys"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "key_version", name="uq_tenant_keys_tenant_version"),
+        CheckConstraint(
+            "status in ('active','retired','revoked')",
+            name="ck_tenant_keys_status",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid7)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    key_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    algorithm: Mapped[str] = mapped_column(Text, nullable=False, default="AES-256-GCM")
+    wrapped_dek: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    dek_fingerprint: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="active")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    rotated_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 # Reference type helper used by LLM and KB modules via Integer if needed
 _ = Integer

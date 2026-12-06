@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 46 — Per-Tenant Encryption Keys, Online Rotation & Operational Sweeps (`FR-A-6`, `FR-S-2`, `FR-S-4`, `NFR-1`, `NFR-14`)
+- **Envelope KMS & Per-Tenant Keys (`NFR-1`, `FR-A-6`, `NFR-14`):** Added `tmp.core.common.crypto` (HKDF-SHA256 KEK derivation, AES-256-GCM DEK wrapping bound to `(tenant_id, key_version)` AAD, versioned `TMPK1` payload framing), reversible Alembic migration `0009_tenant_keys` (`tenant_keys` table with partial active-version index + `FORCE ROW LEVEL SECURITY`), `TenantKeyORM`, and `TenantKeyService` supporting non-blocking online key rotation and legacy/active TOTP secret re-encryption wired into `AuthService`.
+- **Operational Admin Controls (`FR-S-2`, `FR-S-4`):** Added Admin endpoints `GET /api/v1/settings/keys`, `POST /api/v1/settings/keys/rotate` (`settings.keys.rotated` audit log), `POST /api/v1/settings/retention/sweep` (triggering `apply_retention_policy` with `dry_run` toggle), and `GET /api/v1/ops/tenant-summary` (RLS-scoped operational metrics & active DEK version) (`DEC-0065`).
+
 ### Step 45 — Signed Rule Packs, Version Pinning & Output Template Branding (`FR-K-3`, `FR-O-8`, `FR-A-5`)
 - **Rule Pack Signing & Pinning (`FR-K-3`):** Added canonical starter rule-pack manifest signing (`hmac-sha256` + `ed25519`) and verification (`sign_rule_pack_manifest`, `verify_rule_pack_manifest`, `assert_rule_pack_pin_matches`), `GET /api/v1/rules/packs/signature`, project pin settings endpoints (`GET/PUT /api/v1/projects/{project_id}/rule-pack-pin`), and strict pin enforcement inside `generate_candidates_for_run`.
 - **Sanitized Report Branding (`FR-O-8`):** Added Admin-only per-tenant report branding (`GET/PUT /api/v1/settings/branding`, `settings.branding.updated` audit trail, control-character stripping, `#RRGGBB` accent color validation) and wired `ReportBranding` into Markdown, DOCX, and PDF exports via `OutputsService` while keeping `UNCONFIRMED MODEL` and `not_assessed` disclosures intact (`DEC-0064`).

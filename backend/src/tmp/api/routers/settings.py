@@ -21,6 +21,10 @@ from tmp.api.schemas.settings import (
     LLMTestResponse,
     ReportBrandingSettingsPayload,
     RetentionSettingsPayload,
+    RetentionSweepRequest,
+    RetentionSweepResponse,
+    TenantKeyListResponse,
+    TenantKeyRotationResponse,
 )
 from tmp.core.model.auth_service import Principal
 from tmp.core.model.enums import Role
@@ -192,4 +196,42 @@ def update_branding_settings(
         tenant_id=principal.tenant_id,
         actor_user_id=principal.user_id,
         payload=body,
+    )
+
+
+@router.get("/keys", response_model=TenantKeyListResponse)
+def list_tenant_keys(
+    principal: AdminPrincipal,
+    runtime: RuntimeDep,
+) -> TenantKeyListResponse:
+    """List non-secret metadata for the caller tenant's DEK versions (`FR-A-6`, `admin`)."""
+    items = runtime.tenant_key_service.list_keys(tenant_id=principal.tenant_id)
+    return TenantKeyListResponse(items=items)
+
+
+@router.post("/keys/rotate", response_model=TenantKeyRotationResponse)
+def rotate_tenant_key(
+    principal: AdminPrincipal,
+    runtime: RuntimeDep,
+) -> TenantKeyRotationResponse:
+    """Perform online per-tenant DEK rotation & re-encrypt user TOTP secrets (`FR-A-6`, `admin`)."""
+    return runtime.tenant_key_service.rotate_key(
+        tenant_id=principal.tenant_id,
+        actor_user_id=principal.user_id,
+        reencrypt_user_totp=True,
+        legacy_secret_key=runtime.secret_key,
+    )
+
+
+@router.post("/retention/sweep", response_model=RetentionSweepResponse)
+def run_retention_sweep(
+    body: RetentionSweepRequest,
+    principal: AdminPrincipal,
+    runtime: RuntimeDep,
+) -> RetentionSweepResponse:
+    """Execute or dry-run the caller tenant's data retention sweep (`FR-S-2`, `admin`)."""
+    return runtime.platform_settings_service.apply_retention_policy(
+        tenant_id=principal.tenant_id,
+        actor_user_id=principal.user_id,
+        dry_run=body.dry_run,
     )

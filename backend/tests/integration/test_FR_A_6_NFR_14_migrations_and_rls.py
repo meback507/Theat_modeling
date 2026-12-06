@@ -82,6 +82,7 @@ CORE_AND_KB_TABLES = {
     "notifications",
     "kb_import_revisions",
     "draft_rules",
+    "tenant_keys",
 }
 
 VULN_TABLES = {

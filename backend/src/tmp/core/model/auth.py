@@ -91,6 +91,11 @@ def verify_totp_code(encrypted_secret: bytes, code: str, key: bytes) -> bool:
     return pyotp.TOTP(secret).verify(code.strip(), valid_window=1)
 
 
+def verify_totp_plaintext_secret(secret: str, code: str) -> bool:
+    """Verify a 6-digit TOTP code against a decrypted base32 TOTP secret."""
+    return bool(pyotp.TOTP(secret).verify(code.strip(), valid_window=1))
+
+
 def generate_api_token() -> tuple[str, str]:
     """Generate a new API token and its SHA-256 hex digest."""
     raw = f"tmp_{secrets.token_urlsafe(32)}"

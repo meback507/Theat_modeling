@@ -37,6 +37,7 @@ from tmp.core.model.auth import (
     verify_password,
     verify_session_token,
     verify_totp_code,
+    verify_totp_plaintext_secret,
 )
 from tmp.core.model.enums import Role
 from tmp.core.model.oidc import (
@@ -51,6 +52,7 @@ from tmp.core.model.oidc import (
 )
 from tmp.core.model.orm import AuditLogORM, TenantORM, UserORM
 from tmp.core.model.repos_identity import PlatformRepository, TenantRepository, UserRepository
+from tmp.core.model.tenant_keys import TenantKeyService
 
 
 class Principal(BaseModel):
@@ -130,12 +132,14 @@ class AuthService:
         secret_key: bytes,
         revocation_store: SessionRevocationStore,
         oidc_adapter: OidcProviderAdapter | None = None,
+        tenant_key_service: TenantKeyService | None = None,
     ) -> None:
         self._factory = session_factory
         self._settings = auth_settings
         self._secret_key = secret_key
         self._revocations = revocation_store
         self._oidc_adapter = oidc_adapter
+        self._tenant_key_service = tenant_key_service
         self._oidc_replay = OidcReplayStore()
 
     def set_oidc_adapter(self, adapter: OidcProviderAdapter) -> None:
@@ -187,9 +191,23 @@ class AuthService:
             if not user.password_hash or not verify_password(password, user.password_hash):
                 raise UnauthenticatedError("Email or password is incorrect")
             if user.totp_secret_enc is not None:
-                if not totp_code or not verify_totp_code(
-                    user.totp_secret_enc, totp_code, self._secret_key
-                ):
+                totp_ok = False
+                if totp_code:
+                    if self._tenant_key_service is not None:
+                        try:
+                            plain_b32 = self._tenant_key_service.decrypt_totp(
+                                tenant_id=user.tenant_id,
+                                ciphertext=user.totp_secret_enc,
+                                legacy_secret_key=self._secret_key,
+                            )
+                            totp_ok = verify_totp_plaintext_secret(plain_b32, totp_code)
+                        except (ValidationError, ValueError):
+                            totp_ok = False
+                    else:
+                        totp_ok = verify_totp_code(
+                            user.totp_secret_enc, totp_code, self._secret_key
+                        )
+                if not totp_ok:
                     raise UnauthenticatedError("Invalid or missing verification code")
             return self._issue_session_login(user)
 

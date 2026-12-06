@@ -589,3 +589,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
   2. Store canonical per-tenant branding under `platform_settings` (`settings.branding`) with strict length/control-character sanitization and `settings.branding.updated` audit logs, store project rule-pack pins under `projects.settings["rule_pack_pin"]` enforced inside `generate_candidates_for_run`, sign canonical starter-rule manifests via `hmac-sha256` (plus optional `ed25519` asymmetric sign/verify helpers), and render branding across MD/DOCX/PDF while keeping safety disclosure banners and security statuses immutable.
 - **Choice:** Option 2.
 - **Reason:** Avoids schema churn for purely configuration/pinning metadata, preserves PostgreSQL RLS via existing `platform_settings` and `projects` tables, provides cryptographic tamper detection + deterministic pin enforcement, and guarantees report branding can never mask `UNCONFIRMED MODEL` or `not_assessed` warnings.
+
+---
+
+## DEC-0065: Per-Tenant Envelope Encryption Keys, Online Rotation & Retention Sweeps (Phase 5 Step 46 — `FR-A-6`, `FR-S-2`, `FR-S-4`, `NFR-1`, `NFR-14`)
+
+- **Problem:** Phase 5 Step 46 requires per-tenant encryption key isolation so one tenant's compromise or lookup cannot decrypt another tenant's secrets (`NFR-1`, `FR-A-6`), online zero-downtime key rotation (`tenant_keys` with reversible migration `NFR-14`), and Admin-callable operational retention sweeps & tenant summary metrics (`FR-S-2`, `FR-S-4`).
+- **Options:**
+  1. Store raw per-tenant keys in `platform_settings` JSONB and require synchronous batch re-encryption blocking logins on key rotation.
+  2. Derive an HKDF-SHA256 KEK from the platform master secret (`core/common/crypto.py`), generate independent random 256-bit DEKs per tenant wrapped with AES-256-GCM bound to `(tenant_id, key_version)` AAD, persist wrapped DEKs in a dedicated RLS-enforced table `tenant_keys` via reversible Alembic migration `0009_tenant_keys` (partial unique index ensuring one active version per tenant), frame per-tenant payloads in versioned `TMPK1` envelopes bound to `(purpose, tenant_id, key_version)`, support online rotation retiring prior keys while keeping historical versions decryptable and automatically upgrading legacy `tmp-totp-v1` + existing TOTP blobs, and expose Admin endpoints under `/api/v1/settings/keys*`, `/api/v1/settings/retention/sweep`, and `/api/v1/ops/tenant-summary`.
+- **Choice:** Option 2.
+- **Reason:** Provides strong defense-in-depth combining PostgreSQL RLS (`FORCE ROW LEVEL SECURITY`) with cryptographic tenant & purpose AAD binding, avoids re-key downtime during online rotation, maintains full migration reversibility (`0009_tenant_keys -> 0008_kb_rev_draft_rules`), and exposes zero key material over any API response or log.

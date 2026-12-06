@@ -8,8 +8,9 @@ from __future__ import annotations
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-from tmp.api.deps.auth import RuntimeDep
+from tmp.api.deps.auth import AdminPrincipal, RuntimeDep
 from tmp.api.schemas.auth import HealthResponse, ReadyResponse, VersionResponse
+from tmp.api.schemas.settings import TenantOpsSummaryResponse
 
 router = APIRouter(tags=["operations"])
 
@@ -41,3 +42,12 @@ def version(runtime: RuntimeDep) -> VersionResponse:
         version="0.1.0",
         environment=runtime.settings.environment,
     )
+
+
+@router.get("/ops/tenant-summary", response_model=TenantOpsSummaryResponse)
+def tenant_ops_summary(
+    principal: AdminPrincipal,
+    runtime: RuntimeDep,
+) -> TenantOpsSummaryResponse:
+    """Return RLS-scoped operational metrics & active encryption version (`FR-S-4`, `admin`)."""
+    return runtime.tenant_key_service.get_tenant_ops_summary(tenant_id=principal.tenant_id)

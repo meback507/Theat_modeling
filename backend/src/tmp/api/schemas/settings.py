@@ -25,6 +25,12 @@ from tmp.core.model.platform_settings import (
     LLMTestResultDTO,
     ReportBrandingSettingsPayload,
     RetentionSettingsPayload,
+    RetentionSweepDTO,
+)
+from tmp.core.model.tenant_keys import (
+    TenantKeyMetadataDTO,
+    TenantKeyRotationResultDTO,
+    TenantOpsSummaryDTO,
 )
 
 __all__ = [
@@ -42,6 +48,12 @@ __all__ = [
     "LLMTestResponse",
     "ReportBrandingSettingsPayload",
     "RetentionSettingsPayload",
+    "RetentionSweepRequest",
+    "RetentionSweepResponse",
+    "TenantKeyListResponse",
+    "TenantKeyMetadataResponse",
+    "TenantKeyRotationResponse",
+    "TenantOpsSummaryResponse",
 ]
 
 AdaptersSettingsUpdateRequest = AdaptersSettingsUpdateInput
@@ -49,6 +61,22 @@ AdaptersSettingsResponse = AdaptersSettingsViewDTO
 LLMSettingsUpdateRequest = LLMSettingsUpdateInput
 LLMSettingsResponse = LLMSettingsViewDTO
 LLMTestResponse = LLMTestResultDTO
+RetentionSweepResponse = RetentionSweepDTO
+TenantKeyMetadataResponse = TenantKeyMetadataDTO
+TenantKeyRotationResponse = TenantKeyRotationResultDTO
+TenantOpsSummaryResponse = TenantOpsSummaryDTO
+
+
+class RetentionSweepRequest(BaseModel):
+    """Request payload triggering a tenant retention sweep (`FR-S-2`)."""
+
+    dry_run: bool = True
+
+
+class TenantKeyListResponse(BaseModel):
+    """List of tenant DEK versions without key material (`FR-A-6`)."""
+
+    items: list[TenantKeyMetadataResponse]
 
 
 class AuditEntryResponse(BaseModel):
