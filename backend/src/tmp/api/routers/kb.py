@@ -26,7 +26,10 @@ from tmp.api.schemas.kb import (
     KBSourceListResponse,
     KBSourceResponse,
     RulePackListResponse,
+    RulePackPinRequest,
+    RulePackPinResponse,
     RulePackResponse,
+    SignedRulePackManifestResponse,
 )
 from tmp.core.common.exceptions import NotFoundError
 from tmp.core.model.auth_service import Principal
@@ -81,6 +84,62 @@ def list_rule_packs(
     return RulePackListResponse(
         items=[RulePackResponse.model_validate(d.model_dump()) for d in dtos]
     )
+
+
+@router.get("/rules/packs/signature", response_model=SignedRulePackManifestResponse)
+def get_signed_rule_packs_signature(
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+) -> SignedRulePackManifestResponse:
+    """Return HMAC-SHA256 signed rule-pack manifest envelope for verification (`FR-K-3`)."""
+    _ = principal
+    raw_secret = runtime.settings.auth.secret_key
+    key = raw_secret.encode("utf-8") if raw_secret else runtime.auth_service.hmac_signing_key
+    signed = runtime.kb_service.get_signed_rule_pack_manifest(hmac_key=key)
+    return SignedRulePackManifestResponse.model_validate(signed.model_dump())
+
+
+@router.get("/projects/{project_id}/rule-pack-pin", response_model=RulePackPinResponse)
+def get_project_rule_pack_pin(
+    project_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+) -> RulePackPinResponse:
+    """Read project rule-pack hash/version pinning configuration (`FR-K-3`)."""
+    dto = runtime.project_service.get_rule_pack_pin(
+        tenant_id=principal.tenant_id,
+        project_id=project_id,
+    )
+    return RulePackPinResponse.model_validate(dto.model_dump())
+
+
+@router.put("/projects/{project_id}/rule-pack-pin", response_model=RulePackPinResponse)
+@audited(action="project.rule_pack_pin.updated", target_kind="project")
+def update_project_rule_pack_pin(
+    request: Request,
+    project_id: uuid.UUID,
+    body: RulePackPinRequest,
+    principal: RuleReviewerPrincipal,
+    runtime: RuntimeDep,
+) -> RulePackPinResponse:
+    """Set project rule-pack hash/version pin enforced before threat generation (`FR-K-3`)."""
+    dto = runtime.project_service.set_rule_pack_pin(
+        tenant_id=principal.tenant_id,
+        project_id=project_id,
+        pinned_combined_hash=body.pinned_combined_hash,
+        pinned_packs=body.pinned_packs,
+    )
+    set_audit_context(
+        request,
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        target_id=project_id,
+        summary={
+            "pinned_combined_hash": dto.pinned_combined_hash,
+            "pinned_pack_count": len(dto.pinned_packs),
+        },
+    )
+    return RulePackPinResponse.model_validate(dto.model_dump())
 
 
 @router.post("/kb/import", response_model=KBImportResponse)

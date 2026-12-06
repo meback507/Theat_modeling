@@ -6,15 +6,22 @@ Requirements: FR-K-2, FR-K-4, FR-T-1.
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import hmac
 import json
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
 import jsonschema
 import yaml
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+)
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -75,6 +82,18 @@ class RulePackManifestSet(BaseModel):
 
     packs: list[RulePackManifest]
     combined_hash: str
+
+
+class SignedRulePackManifest(BaseModel):
+    """Cryptographically signed rule pack manifest (`FR-K-3`)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    algorithm: Literal["hmac-sha256", "ed25519"]
+    signer_id: str
+    combined_hash: str
+    signature: str
+    packs: list[RulePackManifest] = Field(default_factory=list)
 
 
 class RuleTestEvidenceSpec(BaseModel):
@@ -251,6 +270,99 @@ def compute_rule_pack_manifests(rules: Sequence[ThreatRuleSpec]) -> RulePackMani
     )
     combined_hash = hashlib.sha256(combined_payload.encode("utf-8")).hexdigest()
     return RulePackManifestSet(packs=packs, combined_hash=combined_hash)
+
+
+def _canonical_manifest_bytes(manifests: RulePackManifestSet) -> bytes:
+    payload = {
+        "combined_hash": manifests.combined_hash,
+        "packs": [p.model_dump(mode="json") for p in sorted(manifests.packs, key=lambda p: p.id)],
+    }
+    return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def sign_rule_pack_manifest(
+    manifests: RulePackManifestSet,
+    *,
+    hmac_key: bytes | None = None,
+    ed25519_private_key: Ed25519PrivateKey | None = None,
+    signer_id: str = "platform-default",
+) -> SignedRulePackManifest:
+    """Sign a canonical rule-pack manifest set using HMAC-SHA256 or Ed25519 (`FR-K-3`)."""
+    body = _canonical_manifest_bytes(manifests)
+    if ed25519_private_key is not None:
+        sig = base64.b64encode(ed25519_private_key.sign(body)).decode("ascii")
+        return SignedRulePackManifest(
+            algorithm="ed25519",
+            signer_id=signer_id,
+            combined_hash=manifests.combined_hash,
+            signature=sig,
+            packs=list(manifests.packs),
+        )
+    if hmac_key is None or not hmac_key:
+        raise ValidationError("Either hmac_key or ed25519_private_key is required to sign")
+    digest = hmac.new(hmac_key, body, hashlib.sha256).hexdigest()
+    return SignedRulePackManifest(
+        algorithm="hmac-sha256",
+        signer_id=signer_id,
+        combined_hash=manifests.combined_hash,
+        signature=digest,
+        packs=list(manifests.packs),
+    )
+
+
+def verify_rule_pack_manifest(
+    *,
+    manifests: RulePackManifestSet,
+    signed: SignedRulePackManifest,
+    hmac_key: bytes | None = None,
+    ed25519_public_key: Ed25519PublicKey | None = None,
+) -> None:
+    """Verify signed rule-pack manifest integrity & reject tampering (`FR-K-3`)."""
+    if manifests.combined_hash != signed.combined_hash:
+        raise ValidationError("Signed manifest combined_hash does not match active rule packs")
+    body = _canonical_manifest_bytes(manifests)
+    if signed.algorithm == "hmac-sha256":
+        if hmac_key is None or not hmac_key:
+            raise ValidationError("HMAC verification key is required")
+        expected = hmac.new(hmac_key, body, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, signed.signature):
+            raise ValidationError("Rule pack manifest HMAC signature verification failed")
+        return
+    if ed25519_public_key is None:
+        raise ValidationError("Ed25519 public key is required")
+    try:
+        raw_sig = base64.b64decode(signed.signature.encode("ascii"), validate=True)
+        ed25519_public_key.verify(raw_sig, body)
+    except (InvalidSignature, ValueError) as exc:
+        raise ValidationError("Rule pack manifest Ed25519 signature verification failed") from exc
+
+
+def assert_rule_pack_pin_matches(
+    *,
+    manifests: RulePackManifestSet,
+    pinned_combined_hash: str | None = None,
+    pinned_packs: Mapping[str, str] | None = None,
+) -> None:
+    """Enforce per-project pinned rule pack hash and pack versions (`FR-K-3`)."""
+    if pinned_combined_hash and pinned_combined_hash.strip():
+        clean_hash = pinned_combined_hash.strip()
+        if not hmac.compare_digest(clean_hash, manifests.combined_hash):
+            raise ValidationError(
+                f"Project rule pack pin mismatch: pinned combined hash '{clean_hash[:12]}' "
+                f"does not match active '{manifests.combined_hash[:12]}'"
+            )
+    if pinned_packs:
+        pack_map = {p.id: p for p in manifests.packs}
+        for pack_id, expected_ver_or_hash in sorted(pinned_packs.items()):
+            pack = pack_map.get(pack_id)
+            if pack is None:
+                raise ValidationError(f"Pinned rule pack '{pack_id}' is not installed/active")
+            expected = expected_ver_or_hash.strip()
+            if expected and expected not in {pack.version, pack.manifest_hash}:
+                raise ValidationError(
+                    f"Pinned rule pack '{pack_id}' expects '{expected}' "
+                    f"(found version='{pack.version}', hash='{pack.manifest_hash[:12]}')"
+                )
 
 
 def sync_rule_packs_to_db(

@@ -19,6 +19,7 @@ from tmp.api.schemas.settings import (
     LLMSettingsResponse,
     LLMSettingsUpdateRequest,
     LLMTestResponse,
+    ReportBrandingSettingsPayload,
     RetentionSettingsPayload,
 )
 from tmp.core.model.auth_service import Principal
@@ -165,6 +166,29 @@ def update_adapters_settings(
 ) -> AdaptersSettingsResponse:
     """Update optional adapter URLs and env-var credential references (`admin`)."""
     return runtime.platform_settings_service.update_adapters_settings(
+        tenant_id=principal.tenant_id,
+        actor_user_id=principal.user_id,
+        payload=body,
+    )
+
+
+@router.get("/branding", response_model=ReportBrandingSettingsPayload)
+def get_branding_settings(
+    principal: AdminPrincipal,
+    runtime: RuntimeDep,
+) -> ReportBrandingSettingsPayload:
+    """Read tenant report template branding configuration (`FR-O-8`, `admin`)."""
+    return runtime.platform_settings_service.get_branding_settings(tenant_id=principal.tenant_id)
+
+
+@router.put("/branding", response_model=ReportBrandingSettingsPayload)
+def update_branding_settings(
+    body: ReportBrandingSettingsPayload,
+    principal: AdminPrincipal,
+    runtime: RuntimeDep,
+) -> ReportBrandingSettingsPayload:
+    """Update tenant report template branding configuration (`FR-O-8`, `admin`)."""
+    return runtime.platform_settings_service.update_branding_settings(
         tenant_id=principal.tenant_id,
         actor_user_id=principal.user_id,
         payload=body,

@@ -163,6 +163,14 @@ class GapQuestionDTO(BaseModel):
     answered_at: dt.datetime | None
 
 
+class RulePackPinDTO(BaseModel):
+    """Per-project pinned rule pack combined hash and version mapping (`FR-K-3`)."""
+
+    project_id: uuid.UUID
+    pinned_combined_hash: str | None = None
+    pinned_packs: dict[str, str] = Field(default_factory=dict)
+
+
 class AssumptionDTO(BaseModel):
     """Assumption register entry joined with backing inferred/confirmed fact (FR-P-8)."""
 
@@ -1037,4 +1045,58 @@ class ProjectService:
             return load_environment_profile_for_version(
                 session=session,
                 version_id=version_id,
+            )
+
+    def get_rule_pack_pin(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        project_id: uuid.UUID,
+    ) -> RulePackPinDTO:
+        """Return project's pinned rule pack hash and pack version map (`FR-K-3`)."""
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            row = self._get_project_row(session, project_id)
+            pin_cfg = dict(row.settings.get("rule_pack_pin") or {}) if row.settings else {}
+            raw_hash = pin_cfg.get("pinned_combined_hash")
+            raw_packs = pin_cfg.get("pinned_packs")
+            return RulePackPinDTO(
+                project_id=row.id,
+                pinned_combined_hash=str(raw_hash) if raw_hash else None,
+                pinned_packs={str(k): str(v) for k, v in raw_packs.items()}
+                if isinstance(raw_packs, dict)
+                else {},
+            )
+
+    def set_rule_pack_pin(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        project_id: uuid.UUID,
+        pinned_combined_hash: str | None,
+        pinned_packs: dict[str, str],
+    ) -> RulePackPinDTO:
+        """Pin rule pack combined hash and/or per-pack versions on project (`FR-K-3`)."""
+        clean_hash = (
+            pinned_combined_hash.strip()
+            if isinstance(pinned_combined_hash, str) and pinned_combined_hash.strip()
+            else None
+        )
+        clean_packs = {
+            str(k).strip(): str(v).strip()
+            for k, v in pinned_packs.items()
+            if str(k).strip() and str(v).strip()
+        }
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            row = self._get_project_row(session, project_id)
+            updated = dict(row.settings or {})
+            updated["rule_pack_pin"] = {
+                "pinned_combined_hash": clean_hash,
+                "pinned_packs": clean_packs,
+            }
+            row.settings = updated
+            session.commit()
+            return RulePackPinDTO(
+                project_id=row.id,
+                pinned_combined_hash=clean_hash,
+                pinned_packs=clean_packs,
             )

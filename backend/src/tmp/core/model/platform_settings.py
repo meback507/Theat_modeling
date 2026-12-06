@@ -42,6 +42,7 @@ LLM_SETTINGS_KEY = "llm"
 FRAMEWORK_SETTINGS_KEY = "frameworks"
 RETENTION_SETTINGS_KEY = "retention"
 ADAPTER_SETTINGS_KEY = "adapters"
+BRANDING_SETTINGS_KEY = "branding"
 
 SUPPORTED_METHODOLOGIES: tuple[str, ...] = ("stride", "pasta", "linddun")
 SUPPORTED_TAXONOMIES: tuple[str, ...] = (
@@ -348,6 +349,37 @@ class RetentionSettingsPayload(BaseModel):
     llm_prompts_days: int = Field(default=30, ge=1, le=3650)
     audit_log_days: int = Field(default=365, ge=30, le=3650)
     exports_days: int = Field(default=90, ge=1, le=3650)
+
+
+def _strip_ctrl_chars(value: str) -> str:
+    return "".join(ch for ch in value if ch == " " or (ch >= " " and ch != "\x7f")).strip()
+
+
+class ReportBrandingSettingsPayload(BaseModel):
+    """Tenant output report branding & header/footer template settings (`FR-O-8`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    organization_name: str = Field(default="Threat Modeling Platform", min_length=1, max_length=120)
+    report_title_prefix: str = Field(default="", max_length=80)
+    header_text: str = Field(default="", max_length=200)
+    footer_text: str = Field(default="", max_length=200)
+    classification_label: str = Field(default="", max_length=60)
+    accent_color: str = Field(default="#1F4E79", pattern=r"^#[0-9A-Fa-f]{6}$")
+
+    @field_validator(
+        "organization_name",
+        "report_title_prefix",
+        "header_text",
+        "footer_text",
+        "classification_label",
+    )
+    @classmethod
+    def _sanitize_text(cls, value: str) -> str:
+        clean = _strip_ctrl_chars(value)
+        if "<script" in clean.lower():
+            raise ValueError("Unsafe markup is not allowed in report branding text")
+        return clean
 
 
 class RetentionSweepDTO(BaseModel):
@@ -832,3 +864,42 @@ class PlatformSettingsService:
             audit_deleted=audit_count,
             ran_at=ref_now,
         )
+
+    def get_branding_settings(self, *, tenant_id: uuid.UUID) -> ReportBrandingSettingsPayload:
+        """Read tenant output report branding template configuration (`FR-O-8`)."""
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            row = PlatformRepository(session).get_setting(BRANDING_SETTINGS_KEY)
+            if row is None or not isinstance(row.value, dict):
+                return ReportBrandingSettingsPayload()
+            return ReportBrandingSettingsPayload.model_validate(row.value)
+
+    def update_branding_settings(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        actor_user_id: uuid.UUID,
+        payload: ReportBrandingSettingsPayload,
+    ) -> ReportBrandingSettingsPayload:
+        """Persist tenant output branding template configuration with audit log (`FR-O-8`)."""
+        clean = ReportBrandingSettingsPayload.model_validate(payload.model_dump())
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            tid = require_tenant_id(session)
+            PlatformRepository(session).set_setting(
+                key=BRANDING_SETTINGS_KEY,
+                value=clean.model_dump(mode="json"),
+            )
+            session.add(
+                AuditLogORM(
+                    tenant_id=tid,
+                    actor=actor_user_id,
+                    action="settings.branding.updated",
+                    target_kind="settings",
+                    target_id=tid,
+                    summary={
+                        "organization_name": clean.organization_name,
+                        "classification_label": clean.classification_label,
+                    },
+                )
+            )
+            session.commit()
+            return clean

@@ -26,9 +26,11 @@ from tmp.core.kb.importer import (
 )
 from tmp.core.kb.repositories import KBRepository
 from tmp.core.kb.rules_loader import (
+    SignedRulePackManifest,
     compute_rule_pack_manifests,
     default_rules_dir,
     load_all_starter_rules,
+    sign_rule_pack_manifest,
     sync_rule_packs_to_db,
 )
 
@@ -166,3 +168,14 @@ class KBQueryService:
             report = rollback_kb_import(session=session, revision_id=revision_id)
             session.commit()
             return report
+
+    def get_signed_rule_pack_manifest(
+        self,
+        *,
+        hmac_key: bytes,
+        signer_id: str = "platform-default",
+    ) -> SignedRulePackManifest:
+        """Compute active rule-pack manifests and return HMAC-SHA256 signed envelope (FR-K-3)."""
+        rules = load_all_starter_rules(self._rules_dir)
+        manifests = compute_rule_pack_manifests(rules)
+        return sign_rule_pack_manifest(manifests, hmac_key=hmac_key, signer_id=signer_id)

@@ -23,6 +23,7 @@ from tmp.core.model.platform_settings import (
     LLMSettingsUpdateInput,
     LLMSettingsViewDTO,
     LLMTestResultDTO,
+    ReportBrandingSettingsPayload,
     RetentionSettingsPayload,
 )
 
@@ -39,6 +40,7 @@ __all__ = [
     "LLMSettingsResponse",
     "LLMSettingsUpdateRequest",
     "LLMTestResponse",
+    "ReportBrandingSettingsPayload",
     "RetentionSettingsPayload",
 ]
 

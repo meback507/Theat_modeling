@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 45 — Signed Rule Packs, Version Pinning & Output Template Branding (`FR-K-3`, `FR-O-8`, `FR-A-5`)
+- **Rule Pack Signing & Pinning (`FR-K-3`):** Added canonical starter rule-pack manifest signing (`hmac-sha256` + `ed25519`) and verification (`sign_rule_pack_manifest`, `verify_rule_pack_manifest`, `assert_rule_pack_pin_matches`), `GET /api/v1/rules/packs/signature`, project pin settings endpoints (`GET/PUT /api/v1/projects/{project_id}/rule-pack-pin`), and strict pin enforcement inside `generate_candidates_for_run`.
+- **Sanitized Report Branding (`FR-O-8`):** Added Admin-only per-tenant report branding (`GET/PUT /api/v1/settings/branding`, `settings.branding.updated` audit trail, control-character stripping, `#RRGGBB` accent color validation) and wired `ReportBranding` into Markdown, DOCX, and PDF exports via `OutputsService` while keeping `UNCONFIRMED MODEL` and `not_assessed` disclosures intact (`DEC-0064`).
+
 ### Step 44 — Hybrid Design-vs-Code Reconciliation, Drift Alerts & Linked Estate References (`FR-D-8`, `FR-R-7`, `FR-E-4`)
 - Created `backend/src/tmp/verification/hybrid.py` (`reconcile_hybrid_design_vs_code`, `reconcile_version_hybrid_drift_in_session`, `get_version_hybrid_drift`) identifying undocumented code endpoints, unimplemented design components, fact value drifts, and flow drifts.
 - Integrated hybrid drift detection and `"design_vs_code.drift"` notifications (`NotificationORM` + `ALLOWED_WEBHOOK_EVENTS`) into `execute_verifying_stage` (`verification/stage.py`) and added `GET /api/v1/versions/{version_id}/hybrid-drift` (`api/routers/versions.py`).

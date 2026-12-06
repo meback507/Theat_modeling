@@ -207,3 +207,14 @@ class AssumptionResponse(BaseModel):
 
 class AssumptionsListResponse(BaseModel):
     items: list[AssumptionResponse]
+
+
+class RulePackPinRequest(BaseModel):
+    pinned_combined_hash: str | None = Field(default=None, max_length=128)
+    pinned_packs: dict[str, str] = Field(default_factory=dict)
+
+
+class RulePackPinResponse(BaseModel):
+    project_id: uuid.UUID
+    pinned_combined_hash: str | None = None
+    pinned_packs: dict[str, str] = Field(default_factory=dict)

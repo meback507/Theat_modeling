@@ -50,6 +50,25 @@ class RulePackListResponse(BaseModel):
     items: list[RulePackResponse] = Field(default_factory=list)
 
 
+class SignedRulePackManifestResponse(BaseModel):
+    algorithm: str
+    signer_id: str
+    combined_hash: str
+    signature: str
+    packs: list[RulePackResponse] = Field(default_factory=list)
+
+
+class RulePackPinRequest(BaseModel):
+    pinned_combined_hash: str | None = Field(default=None, max_length=128)
+    pinned_packs: dict[str, str] = Field(default_factory=dict)
+
+
+class RulePackPinResponse(BaseModel):
+    project_id: uuid.UUID
+    pinned_combined_hash: str | None = None
+    pinned_packs: dict[str, str] = Field(default_factory=dict)
+
+
 class KBImportRequest(BaseModel):
     """Admin KB version update / dry-run diff request (`FR-K-5`)."""
 

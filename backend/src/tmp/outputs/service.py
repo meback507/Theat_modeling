@@ -37,6 +37,11 @@ from tmp.core.model.orm import (
     ThreatTagORM,
     ThreatTargetORM,
 )
+from tmp.core.model.platform_settings import (
+    BRANDING_SETTINGS_KEY,
+    ReportBrandingSettingsPayload,
+)
+from tmp.core.model.repos_identity import PlatformRepository
 from tmp.outputs.dfd import (
     DfdEdgeInput,
     DfdGraphInput,
@@ -54,6 +59,7 @@ from tmp.outputs.otm import OtmGraphInput, OtmThreatInput, render_otm_export
 from tmp.outputs.reports import (
     AssumptionSummaryRow,
     CoverageLayerEntry,
+    ReportBranding,
     ReportBundle,
     generate_report_summary_with_gateway,
     render_docx_report,
@@ -416,12 +422,18 @@ class OutputsService:
                     run_id=version.run_id,
                     session=session,
                 )
+                brand_row = PlatformRepository(session).get_setting(BRANDING_SETTINGS_KEY)
+                branding: ReportBranding | None = None
+                if brand_row is not None and isinstance(brand_row.value, dict):
+                    brand_cfg = ReportBrandingSettingsPayload.model_validate(brand_row.value)
+                    branding = ReportBranding(**brand_cfg.model_dump())
                 bundle = ReportBundle(
                     meta=meta,
                     summary=summary,
                     coverage_layers=cov_entries,
                     assumptions=asm_summaries,
                     threats=export_rows,
+                    branding=branding,
                 )
                 if clean_fmt == "md":
                     payload_bytes, media_type, ext = render_rich_markdown_report(bundle)

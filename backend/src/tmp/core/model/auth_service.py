@@ -142,6 +142,11 @@ class AuthService:
         """Configure or override the OIDC code-exchange adapter (useful for tests/adapters)."""
         self._oidc_adapter = adapter
 
+    @property
+    def hmac_signing_key(self) -> bytes:
+        """Expose configured server HMAC secret bytes for internal manifest signing."""
+        return self._secret_key
+
     def _issue_session_login(self, user: UserORM) -> LoginOutcome:
         csrf_token = secrets.token_urlsafe(24)
         session_token = sign_session_token(

@@ -18,6 +18,7 @@ from tmp.core.common.exceptions import NotFoundError
 from tmp.core.kb.repositories import KBRepository
 from tmp.core.kb.rules_loader import (
     RulePackManifestSet,
+    assert_rule_pack_pin_matches,
     compute_rule_pack_manifests,
     default_rules_dir,
     load_all_starter_rules,
@@ -26,7 +27,15 @@ from tmp.core.kb.rules_loader import (
 )
 from tmp.core.model.enums import Layer, Severity
 from tmp.core.model.hashing import canonical_json
-from tmp.core.model.orm import EdgeORM, EvidenceORM, FactORM, ModelVersionORM, NodeORM, RunORM
+from tmp.core.model.orm import (
+    EdgeORM,
+    EvidenceORM,
+    FactORM,
+    ModelVersionORM,
+    NodeORM,
+    ProjectORM,
+    RunORM,
+)
 from tmp.core.model.provenance import EvidenceInput
 
 
@@ -130,6 +139,21 @@ def generate_candidates_for_run(
                 rules.append(spec)
                 existing_ids.add(spec.id)
     manifest = compute_rule_pack_manifests(rules)
+    proj = session.scalar(select(ProjectORM).where(ProjectORM.id == run.project_id))
+    if proj is not None and isinstance(proj.settings, dict):
+        pin_cfg = proj.settings.get("rule_pack_pin")
+        if isinstance(pin_cfg, dict):
+            raw_hash = pin_cfg.get("pinned_combined_hash")
+            raw_packs = pin_cfg.get("pinned_packs")
+            assert_rule_pack_pin_matches(
+                manifests=manifest,
+                pinned_combined_hash=str(raw_hash) if raw_hash else None,
+                pinned_packs=(
+                    {str(k): str(v) for k, v in raw_packs.items()}
+                    if isinstance(raw_packs, dict)
+                    else None
+                ),
+            )
     bind = session.get_bind()
     sys_factory = sessionmaker(bind=bind, autoflush=False, expire_on_commit=False)
     with system_session(sys_factory) as cat_session:

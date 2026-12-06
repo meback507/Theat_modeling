@@ -60,6 +60,19 @@ class ReportExecutiveSummary(BaseModel):
     limitations: list[str] = Field(default_factory=list)
 
 
+class ReportBranding(BaseModel):
+    """Sanitized tenant template branding rendered into MD, DOCX & PDF reports (FR-O-8)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    organization_name: str = "Threat Modeling Platform"
+    report_title_prefix: str = ""
+    header_text: str = ""
+    footer_text: str = ""
+    classification_label: str = ""
+    accent_color: str = "#1F4E79"
+
+
 class ReportBundle(BaseModel):
     """Complete redacted dataset rendered into Markdown, DOCX, and PDF reports."""
 
@@ -70,6 +83,7 @@ class ReportBundle(BaseModel):
     coverage_layers: list[CoverageLayerEntry] = Field(default_factory=list)
     assumptions: list[AssumptionSummaryRow] = Field(default_factory=list)
     threats: list[ExportThreatRow] = Field(default_factory=list)
+    branding: ReportBranding | None = None
 
 
 def _clean(text: str) -> str:
@@ -105,12 +119,25 @@ def _sanitize_bundle(bundle: ReportBundle) -> ReportBundle:
     )
     assumptions = [a.model_copy(update={"text": _clean(a.text)}) for a in bundle.assumptions]
     threats = [_clean_row(t) for t in bundle.threats]
+    branding = (
+        ReportBranding(
+            organization_name=_clean(bundle.branding.organization_name),
+            report_title_prefix=_clean(bundle.branding.report_title_prefix),
+            header_text=_clean(bundle.branding.header_text),
+            footer_text=_clean(bundle.branding.footer_text),
+            classification_label=_clean(bundle.branding.classification_label),
+            accent_color=bundle.branding.accent_color,
+        )
+        if bundle.branding is not None
+        else None
+    )
     return ReportBundle(
         meta=meta,
         summary=summary,
         coverage_layers=list(bundle.coverage_layers),
         assumptions=assumptions,
         threats=threats,
+        branding=branding,
     )
 
 
@@ -284,10 +311,22 @@ def render_rich_markdown_report(bundle: ReportBundle) -> tuple[bytes, str, str]:
     b = _sanitize_bundle(bundle)
     meta = b.meta
     unconfirmed = meta.unconfirmed_model or not meta.is_confirmed
+    title_prefix = (
+        f"{b.branding.report_title_prefix} "
+        if b.branding and b.branding.report_title_prefix
+        else ""
+    )
     lines: list[str] = [
-        f"# Threat Model Report — {meta.project_name}",
+        f"# {title_prefix}Threat Model Report — {meta.project_name}",
         "",
     ]
+    if b.branding:
+        lines.append(f"**Organization:** {b.branding.organization_name}")
+        if b.branding.classification_label:
+            lines.append(f"**Classification:** `{b.branding.classification_label}`")
+        if b.branding.header_text:
+            lines.append(f"> {b.branding.header_text}")
+        lines.append("")
     if unconfirmed:
         lines.extend(
             [
@@ -385,6 +424,9 @@ def render_rich_markdown_report(bundle: ReportBundle) -> tuple[bytes, str, str]:
             ]
         )
 
+    if b.branding and b.branding.footer_text:
+        lines.extend(["---", "", f"_{b.branding.footer_text}_", ""])
+
     return "\n".join(lines).encode("utf-8"), "text/markdown; charset=utf-8", "md"
 
 
@@ -393,9 +435,20 @@ def _report_text_lines(bundle: ReportBundle) -> list[tuple[str, bool]]:
     b = _sanitize_bundle(bundle)
     meta = b.meta
     unconfirmed = meta.unconfirmed_model or not meta.is_confirmed
+    title_prefix = (
+        f"{b.branding.report_title_prefix} "
+        if b.branding and b.branding.report_title_prefix
+        else ""
+    )
     out: list[tuple[str, bool]] = [
-        (f"Threat Model Report - {meta.project_name}", True),
+        (f"{title_prefix}Threat Model Report - {meta.project_name}", True),
     ]
+    if b.branding:
+        out.append((f"Organization: {b.branding.organization_name}", False))
+        if b.branding.classification_label:
+            out.append((f"Classification: {b.branding.classification_label}", False))
+        if b.branding.header_text:
+            out.append((b.branding.header_text, False))
     if unconfirmed:
         out.append(
             (
@@ -457,6 +510,9 @@ def _report_text_lines(bundle: ReportBundle) -> list[tuple[str, bool]]:
         out.append(
             (f"Evidence: {', '.join(r.evidence_refs) if r.evidence_refs else 'none'}", False)
         )
+
+    if b.branding and b.branding.footer_text:
+        out.append((b.branding.footer_text, False))
 
     return out
 

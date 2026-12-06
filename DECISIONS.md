@@ -578,3 +578,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
   2. Implement pure + session-backed reconciliation in `tmp.verification.hybrid` (executed inside `execute_verifying_stage` + exposed read-only on `GET /api/v1/versions/{vid}/hybrid-drift`, emitting `"design_vs_code.drift"` notifications in `NotificationORM`) and keep `FR-E-4` application-to-estate linkage self-contained inside `tmp.estate.links` (`PlatformRepository.set_setting` under RLS + `/api/v1/estate/projects/{eid}/app-links/{app_id}` resolving inherited attack paths without modifying estate nodes/edges/facts).
 - **Choice:** Option 2.
 - **Reason:** Keeps `13/13` `import-linter` contracts unbroken, avoids unnecessary migration churn, maintains PostgreSQL RLS tenant isolation, and ensures application links can never mutate estate graphs. Note: if future scale requires querying reverse estate links across thousands of projects cleanly, promote `EstateAppLinkRecord` into an indexed foreign-key table with a migration.
+
+---
+
+## DEC-0064: Signed Rule Packs, Project Version Pinning & Sanitized Report Branding (Phase 5 Step 45 — `FR-K-3`, `FR-O-8`, `FR-A-5`)
+
+- **Problem:** Phase 5 Step 45 requires verifiable rule-pack integrity signing + project-level version pinning during candidate threat generation (`FR-K-3`), as well as per-tenant report header/footer/title branding across Markdown, DOCX, and PDF exports (`FR-O-8`) without introducing new unmigrated tables or weakening safety disclosures (`UNCONFIRMED MODEL`, `not_assessed` status).
+- **Options:**
+  1. Add dedicated `rule_pack_signatures` and `tenant_branding` relational tables requiring new Alembic migrations.
+  2. Store canonical per-tenant branding under `platform_settings` (`settings.branding`) with strict length/control-character sanitization and `settings.branding.updated` audit logs, store project rule-pack pins under `projects.settings["rule_pack_pin"]` enforced inside `generate_candidates_for_run`, sign canonical starter-rule manifests via `hmac-sha256` (plus optional `ed25519` asymmetric sign/verify helpers), and render branding across MD/DOCX/PDF while keeping safety disclosure banners and security statuses immutable.
+- **Choice:** Option 2.
+- **Reason:** Avoids schema churn for purely configuration/pinning metadata, preserves PostgreSQL RLS via existing `platform_settings` and `projects` tables, provides cryptographic tamper detection + deterministic pin enforcement, and guarantees report branding can never mask `UNCONFIRMED MODEL` or `not_assessed` warnings.
