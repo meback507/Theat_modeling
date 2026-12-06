@@ -1,0 +1,33 @@
+{
+  "benchmark": "ref_it_estate",
+  "expected_top_path": [
+    "firewall:internet-gw",
+    "server:bastion",
+    "privileged_account:tier0-ops",
+    "server:core-ledger"
+  ],
+  "expected_attack_paths": [
+    [
+      "firewall:internet-gw",
+      "server:bastion",
+      "privileged_account:tier0-ops",
+      "server:core-ledger"
+    ],
+    [
+      "firewall:internet-gw",
+      "application_asset:customer-portal",
+      "server:core-ledger"
+    ]
+  ],
+  "expected_techniques": ["T1190", "T1021", "T1078.002"],
+  "expected_gap_techniques": ["T1078.002"],
+  "expected_conflicts": [
+    {
+      "subject_key": "server:bastion",
+      "fact_key": "network.ssh_exposed",
+      "design_value": false,
+      "observed_value": true
+    }
+  ],
+  "expected_opaque_assets": ["application_asset:customer-portal"]
+}

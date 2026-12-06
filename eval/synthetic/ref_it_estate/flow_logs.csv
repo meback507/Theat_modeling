@@ -1,0 +1,4 @@
+src,dst,protocol,port,bytes,action
+firewall:internet-gw,server:bastion,tcp,22,150000,ACCEPT
+application_asset:customer-portal,server:core-ledger,tcp,5432,85000,ACCEPT
+subnet:corp-vpn,privileged_account:svc-ci,tcp,443,12000,ACCEPT

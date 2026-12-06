@@ -1,0 +1,22 @@
+{
+  "account_id": "prod-vault",
+  "account_name": "Prod Vault Cloud Account",
+  "clusters": [
+    { "id": "eks-prod", "name": "Prod EKS Cluster" }
+  ],
+  "subnets": [
+    { "id": "db-tier", "name": "Database Tier Subnet" }
+  ],
+  "findings": [
+    {
+      "subject_key": "cloud_account:prod-vault",
+      "key": "data.encryption_at_rest",
+      "value": true
+    },
+    {
+      "subject_key": "cloud_account:prod-vault",
+      "key": "authn.mfa_enforced",
+      "value": true
+    }
+  ]
+}

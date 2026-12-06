@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 42 — Phase 4 Exit: Reference IT Estate Evaluation & Security Review (`FR-IT-1..8`)
+- Created synthetic reference IT Estate benchmark `eval/synthetic/ref_it_estate/` (`scope.json`, `edge_firewall.csv`, `iac_network.tf`, `ad_entra.json`, `cmdb.csv`, `cloud_snapshot.json`, `flow_logs.csv`) and gold ground truth `eval/gold/ref_it_estate/expected.json`.
+- Created offline estate benchmark runner `eval/estate_runner.py` (`evaluate_estate_benchmark`), verifying `1.0` attack-path recall, top-path ranking accuracy, `1.0` design-vs-observed conflict accuracy, `1.0` coverage/evidence/stability, and mandatory `OPAQUE_APP_DISCLAIMER` + ranked-path-first compliance.
+- Authored Phase 4 security addendum `docs/security/self-threat-model-phase4.md` and added exit evaluation + adversarial/redaction tests `backend/tests/unit/test_phase4_exit_estate_eval.py`.
+
 ### Step F10 — IT Estate UI Workspace (`S16`, `FR-IT-1..8`)
 - Added typed Estate API client in `frontend/src/api/estate.ts`.
 - Built S16 IT Estate workspace in `frontend/src/features/estate/EstateScreen.tsx` and `frontend/src/features/estate/EstateTabs.tsx` with all 6 tabs (`Overview`, `Sources`, `Graph`, `Attack paths`, `Coverage map`, `Reports`), prominent `OPAQUE_APP_DISCLAIMER` banner, opaque-asset / design-vs-observed conflict badges, unknown `searched[]` markers, ranked attack-path hop inspector, loading/empty/error/permission-denied/disabled states, and strict design-token styling.

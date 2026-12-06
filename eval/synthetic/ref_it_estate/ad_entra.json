@@ -1,0 +1,29 @@
+{
+  "idp": { "id": "entra-corp", "name": "Corporate Entra ID" },
+  "accounts": [
+    { "id": "tier0-ops", "name": "Tier0 Domain Ops", "tier": "tier0", "mfa": false },
+    { "id": "svc-ci", "name": "CI Deploy Identity", "tier": "tier1" },
+    { "id": "cloud-auditor", "name": "Cloud Security Auditor", "tier": "tier2", "mfa": true }
+  ],
+  "trusts": [
+    {
+      "src": "server:bastion",
+      "dst": "privileged_account:tier0-ops",
+      "edge_type": "admin_access",
+      "protocol": "kerberos"
+    },
+    {
+      "src": "privileged_account:tier0-ops",
+      "dst": "server:core-ledger",
+      "edge_type": "reachability",
+      "protocol": "tcp",
+      "port": 5432
+    },
+    {
+      "src": "privileged_account:svc-ci",
+      "dst": "cloud_account:prod-vault",
+      "edge_type": "admin_access",
+      "protocol": "oidc"
+    }
+  ]
+}

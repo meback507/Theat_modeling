@@ -1,0 +1,21 @@
+{
+  "sites": ["iad-dc1", "fra-dc2"],
+  "networks": ["10.20.0.0/16", "10.90.0.0/24"],
+  "accounts": ["aws:prod-vault", "entra:corp"],
+  "environment_type": "hybrid",
+  "crown_jewels": [
+    {
+      "asset_key": "server:core-ledger",
+      "name": "Core Ledger DB",
+      "criticality": "critical",
+      "data_classes": ["pci", "pii"]
+    },
+    {
+      "asset_key": "cloud_account:prod-vault",
+      "name": "Prod Vault Cloud Account",
+      "criticality": "high",
+      "data_classes": ["secrets"]
+    }
+  ],
+  "data_classes": ["pci", "pii", "secrets"]
+}

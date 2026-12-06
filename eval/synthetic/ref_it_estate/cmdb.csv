@@ -1,0 +1,4 @@
+asset_id,asset_type,name,criticality,crown_jewel,data_classes,subnet
+core-ledger,server,Core Ledger DB,critical,true,pci|pii,subnet:db-tier
+customer-portal,application_asset,=Customer Portal (Opaque),high,false,pii,subnet:app-tier
+bastion,server,DMZ Bastion,medium,false,,subnet:dmz

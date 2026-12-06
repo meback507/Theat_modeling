@@ -1,0 +1,4 @@
+src_zone,dst_zone,protocol,port,action
+firewall:internet-gw,application_asset:customer-portal,tcp,443,allow
+firewall:internet-gw,server:bastion,tcp,22,deny
+subnet:corp-vpn,server:bastion,tcp,443,allow
