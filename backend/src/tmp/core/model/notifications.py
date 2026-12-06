@@ -35,6 +35,7 @@ ALLOWED_WEBHOOK_EVENTS: frozenset[str] = frozenset(
         "risk_acceptance.expiring",
         "vuln.import.completed",
         "threat.assigned",
+        "design_vs_code.drift",
     }
 )
 

@@ -201,3 +201,20 @@ class EstateExportResponse(BaseModel):
     download_url: str
     content: str
     opaque_app_notice: str
+
+
+class EstateAppLinkRequest(BaseModel):
+    estate_node_key: str = Field(min_length=1, max_length=256)
+
+
+class EstateAppLinkResponse(BaseModel):
+    linked: bool
+    app_project_id: uuid.UUID | None = None
+    estate_project_id: uuid.UUID | None = None
+    estate_project_name: str | None = None
+    estate_node_key: str | None = None
+    inherited_exposure: str | None = None
+    inherited_path_count: int = 0
+    inherited_threats: list[RankedAttackPath] = Field(default_factory=list)
+    controls_gaps: list[str] = Field(default_factory=list)
+    opaque_app_notice: str

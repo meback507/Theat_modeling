@@ -36,6 +36,12 @@ from tmp.estate.ingestors import (
     merge_estate_ingestions,
     parse_estate_source,
 )
+from tmp.estate.links import (
+    ESTATE_APP_LINK_KEY_PREFIX,
+    EstateAppLinkRecord,
+    EstateAppLinkView,
+    resolve_estate_link_inheritance,
+)
 from tmp.estate.paths import (
     ESTATE_ATTACK_EDGE_TYPES,
     EstateAttackHop,
@@ -68,6 +74,7 @@ from tmp.estate.service import (
 )
 
 __all__ = [
+    "ESTATE_APP_LINK_KEY_PREFIX",
     "ESTATE_ATTACK_EDGE_TYPES",
     "ESTATE_EDGE_TYPES",
     "ESTATE_NODE_TYPES",
@@ -76,6 +83,8 @@ __all__ = [
     "PROVENANCE_ORIGINS",
     "SUPPORTED_ESTATE_EXPORT_FORMATS",
     "CrownJewelSpec",
+    "EstateAppLinkRecord",
+    "EstateAppLinkView",
     "EstateAttackCoverageItem",
     "EstateAttackCoverageMap",
     "EstateAttackHop",
@@ -120,6 +129,7 @@ __all__ = [
     "parse_estate_source",
     "rank_estate_paths_in_memory",
     "render_estate_export",
+    "resolve_estate_link_inheritance",
     "score_cte_estate_paths",
     "validate_estate_fact_subject_depth",
 ]

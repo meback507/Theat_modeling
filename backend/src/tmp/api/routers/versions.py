@@ -24,6 +24,7 @@ from tmp.api.schemas.gate import (
     GateItemResolveRequest,
     GateItemResponse,
     GateQueueResponse,
+    HybridDriftReportResponse,
     ModelGraphResponse,
     ModelVersionListResponse,
     ModelVersionSummaryResponse,
@@ -34,6 +35,7 @@ from tmp.api.schemas.risk import Coverage360MatrixResponse
 from tmp.core.common.exceptions import ValidationError
 from tmp.core.model.auth_service import Principal
 from tmp.core.model.enums import FactStatus, Layer, Role, SourceType
+from tmp.verification.hybrid import get_version_hybrid_drift
 
 router = APIRouter(tags=["versions"])
 
@@ -320,3 +322,18 @@ def get_versions_diff(
         version_b_id=version_b,
     )
     return VersionDiffResponse.model_validate(diff.model_dump())
+
+
+@router.get("/versions/{version_id}/hybrid-drift", response_model=HybridDriftReportResponse)
+def get_version_hybrid_drift_report(
+    version_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+) -> HybridDriftReportResponse:
+    """Reconcile code vs design artifacts for a model version and report drift (FR-D-8)."""
+    report = get_version_hybrid_drift(
+        runtime.gate_service.session_factory,
+        tenant_id=principal.tenant_id,
+        version_id=version_id,
+    )
+    return HybridDriftReportResponse.model_validate(report.model_dump())

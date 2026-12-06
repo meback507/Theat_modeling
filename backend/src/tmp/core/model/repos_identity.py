@@ -193,3 +193,14 @@ class PlatformRepository:
 
     def get_setting(self, key: str) -> SettingORM | None:
         return self._session.scalar(select(SettingORM).where(SettingORM.key == key))
+
+    def delete_setting(self, key: str) -> bool:
+        tid = require_tenant_id(self._session)
+        row = self._session.scalar(
+            select(SettingORM).where(SettingORM.tenant_id == tid, SettingORM.key == key)
+        )
+        if row is None:
+            return False
+        self._session.delete(row)
+        self._session.flush()
+        return True

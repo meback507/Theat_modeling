@@ -46,6 +46,7 @@ from tmp.verification.evidence_checker import (
     EvidenceSourceIndex,
     extract_diagram_identifiers,
 )
+from tmp.verification.hybrid import reconcile_version_hybrid_drift_in_session
 from tmp.verification.verifier import sample_threat_stability, verify_threat_record
 
 _TERMINAL_STATES = {
@@ -169,6 +170,15 @@ def execute_verifying_stage(
         if version is None:
             raise NotFoundError(f"Model version {run.result_version_id} was not found")
 
+        hybrid_report = reconcile_version_hybrid_drift_in_session(
+            session,
+            version_id=version.id,
+            project_id=run.project_id,
+            emit_alerts=(run.approach == "hybrid"),
+        )
+        if hybrid_report.drift_count > 0:
+            warnings.append("design_vs_code_drift_detected")
+
         threats = list(
             session.scalars(
                 select(ThreatORM)
@@ -180,7 +190,11 @@ def execute_verifying_stage(
             session.commit()
             return StageExecutionResult(
                 outcome=StageExecutionOutcome.COMPLETED,
-                counts={"threats_checked": 0},
+                counts={
+                    "threats_checked": 0,
+                    "hybrid_drift_count": hybrid_report.drift_count,
+                },
+                warnings=warnings,
                 result_version_id=version.id,
             )
 
@@ -519,6 +533,7 @@ def execute_verifying_stage(
             "contradictions": len(fact_contradictions),
             "unstable_threats": unstable_cnt,
             "gate_items_opened": gate_items_opened,
+            "hybrid_drift_count": hybrid_report.drift_count,
         },
         tokens_in=tokens_in,
         tokens_out=tokens_out,

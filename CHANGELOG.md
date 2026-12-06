@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 44 — Hybrid Design-vs-Code Reconciliation, Drift Alerts & Linked Estate References (`FR-D-8`, `FR-R-7`, `FR-E-4`)
+- Created `backend/src/tmp/verification/hybrid.py` (`reconcile_hybrid_design_vs_code`, `reconcile_version_hybrid_drift_in_session`, `get_version_hybrid_drift`) identifying undocumented code endpoints, unimplemented design components, fact value drifts, and flow drifts.
+- Integrated hybrid drift detection and `"design_vs_code.drift"` notifications (`NotificationORM` + `ALLOWED_WEBHOOK_EVENTS`) into `execute_verifying_stage` (`verification/stage.py`) and added `GET /api/v1/versions/{version_id}/hybrid-drift` (`api/routers/versions.py`).
+- Created `backend/src/tmp/estate/links.py` (`resolve_estate_link_inheritance`) and extended `EstateService` + `api/routers/estate.py` with `PUT /api/v1/estate/projects/{estate_id}/app-links/{app_id}` and `GET/DELETE /api/v1/estate/app-links/{app_id}` for read-only inherited estate exposure & attack paths.
+- Added unit tests (`test_FR_D_8_R_7_E_4_hybrid_and_links.py`) and PostgreSQL RLS integration tests (`test_FR_D_8_R_7_E_4_hybrid_and_links_pg.py`).
+
 ### Step 43 — Generic OIDC Login Adapter (`FR-A-2`, `FR-A-5`)
 - Added `OidcSettings` (`enabled=false` default, `client_secret_env` / `shared_hs256_secret_env` env refs only) inside `backend/src/tmp/core/common/config.py`.
 - Created `backend/src/tmp/core/model/oidc.py` providing signed PKCE S256 state challenges, single-use replay prevention (`OidcReplayStore`), cryptographic `RS256` JWKS and `HS256` ID-token signature/claim verification (rejecting `alg=none`, expired/wrong `iss`/`aud`/`nonce`, and unverified emails), `HttpxOidcAdapter`, and safe JIT role clamping.

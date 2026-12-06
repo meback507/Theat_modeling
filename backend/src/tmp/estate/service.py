@@ -30,6 +30,7 @@ from tmp.core.model.orm import (
 )
 from tmp.core.model.project_service import ProjectDTO, ProjectService
 from tmp.core.model.provenance import EvidenceInput, EvidenceKind
+from tmp.core.model.repos_identity import PlatformRepository
 from tmp.core.model.repos_project import ProjectRepository, RunRepository
 from tmp.core.model.service import ModelService
 from tmp.estate.catalog import (
@@ -52,6 +53,12 @@ from tmp.estate.ingestors import (
     EstateIngestResult,
     merge_estate_ingestions,
     parse_estate_source,
+)
+from tmp.estate.links import (
+    ESTATE_APP_LINK_KEY_PREFIX,
+    EstateAppLinkRecord,
+    EstateAppLinkView,
+    resolve_estate_link_inheritance,
 )
 from tmp.estate.paths import (
     ESTATE_ATTACK_EDGE_TYPES,
@@ -1159,4 +1166,131 @@ class EstateService:
                 filename=row.filename,
                 media_type=row.media_type,
                 content=content,
+            )
+
+    def _resolve_link_view(
+        self,
+        session: Session,
+        *,
+        app_project_id: uuid.UUID,
+        estate_project_id: uuid.UUID,
+        estate_node_key: str,
+    ) -> EstateAppLinkView:
+        estate_proj, _, _, g_nodes, _, g_facts, _, ranked, _ = self._compute_snapshot_paths(
+            session,
+            project_id=estate_project_id,
+            version_id=None,
+        )
+        node_match = next((n for n in g_nodes if n.stable_key == estate_node_key), None)
+        if node_match is None:
+            raise ValidationError(
+                f"Estate node '{estate_node_key}' does not exist in estate project "
+                f"{estate_project_id}"
+            )
+        cov = build_estate_attack_coverage_map(paths=ranked, nodes=g_nodes, facts=g_facts)
+        gaps = [
+            f"{item.technique_id}: {', '.join(item.controls_gaps)}"
+            for item in cov.items
+            if item.controls_gaps
+        ]
+        return resolve_estate_link_inheritance(
+            estate_project_id=estate_proj.id,
+            estate_project_name=estate_proj.name,
+            estate_node=node_match,
+            ranked_paths=ranked,
+            coverage_gaps=gaps,
+            app_project_id=app_project_id,
+        )
+
+    def link_application_to_estate(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        estate_project_id: uuid.UUID,
+        app_project_id: uuid.UUID,
+        estate_node_key: str,
+    ) -> EstateAppLinkView:
+        """Bind an application project by reference to an IT Estate node read-only (FR-E-4)."""
+        self._require_enabled()
+        clean_key = estate_node_key.strip()
+        if not clean_key:
+            raise ValidationError("estate_node_key must not be empty")
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            app_proj = ProjectRepository(session).get_project(app_project_id)
+            if app_proj is None or app_proj.kind != "application":
+                raise NotFoundError(f"Application project {app_project_id} was not found")
+            self._require_estate_row(session, estate_project_id)
+            view = self._resolve_link_view(
+                session,
+                app_project_id=app_project_id,
+                estate_project_id=estate_project_id,
+                estate_node_key=clean_key,
+            )
+            record = EstateAppLinkRecord(
+                app_project_id=app_project_id,
+                estate_project_id=estate_project_id,
+                estate_node_key=clean_key,
+            )
+            PlatformRepository(session).set_setting(
+                key=f"{ESTATE_APP_LINK_KEY_PREFIX}{app_project_id}",
+                value=record.model_dump(mode="json"),
+            )
+            session.commit()
+            return view
+
+    def get_application_estate_link(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        app_project_id: uuid.UUID,
+    ) -> EstateAppLinkView:
+        """Resolve an application project's linked IT Estate posture read-only (FR-E-4)."""
+        self._require_enabled()
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            app_proj = ProjectRepository(session).get_project(app_project_id)
+            if app_proj is None or app_proj.kind != "application":
+                raise NotFoundError(f"Application project {app_project_id} was not found")
+            row = PlatformRepository(session).get_setting(
+                f"{ESTATE_APP_LINK_KEY_PREFIX}{app_project_id}"
+            )
+            if row is None or not isinstance(row.value, Mapping):
+                return EstateAppLinkView(
+                    linked=False,
+                    app_project_id=app_project_id,
+                    opaque_app_notice=OPAQUE_APP_DISCLAIMER,
+                )
+            record = EstateAppLinkRecord.model_validate(dict(row.value))
+            if not record.linked:
+                return EstateAppLinkView(
+                    linked=False,
+                    app_project_id=app_project_id,
+                    opaque_app_notice=OPAQUE_APP_DISCLAIMER,
+                )
+            return self._resolve_link_view(
+                session,
+                app_project_id=app_project_id,
+                estate_project_id=record.estate_project_id,
+                estate_node_key=record.estate_node_key,
+            )
+
+    def unlink_application_from_estate(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        app_project_id: uuid.UUID,
+    ) -> EstateAppLinkView:
+        """Remove an application project's linked IT Estate reference (FR-E-4)."""
+        self._require_enabled()
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            app_proj = ProjectRepository(session).get_project(app_project_id)
+            if app_proj is None or app_proj.kind != "application":
+                raise NotFoundError(f"Application project {app_project_id} was not found")
+            PlatformRepository(session).delete_setting(
+                f"{ESTATE_APP_LINK_KEY_PREFIX}{app_project_id}"
+            )
+            session.commit()
+            return EstateAppLinkView(
+                linked=False,
+                app_project_id=app_project_id,
+                opaque_app_notice=OPAQUE_APP_DISCLAIMER,
             )

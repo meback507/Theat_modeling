@@ -565,6 +565,11 @@ class GateService:
             raise ServiceUnavailableError("Database is not configured")
         return self._session_factory
 
+    @property
+    def session_factory(self) -> sessionmaker[Session] | None:
+        """Expose configured session factory for read-only verification extensions."""
+        return self._session_factory
+
     def _build_gate_item_dto(
         self,
         *,

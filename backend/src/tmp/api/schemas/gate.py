@@ -192,3 +192,26 @@ class VersionDiffResponse(BaseModel):
     reopened_threats: list[ChangedThreatDiff] = Field(default_factory=list)
     unchanged_threat_keys: list[str] = Field(default_factory=list)
     summary: DiffSummary
+
+
+class DesignVsCodeFindingResponse(BaseModel):
+    finding_id: str
+    category: str
+    severity: str
+    subject_signature: str
+    code_ref: str | None = None
+    design_ref: str | None = None
+    fact_key: str | None = None
+    design_value: str | None = None
+    code_value: str | None = None
+    summary: str
+
+
+class HybridDriftReportResponse(BaseModel):
+    version_id: uuid.UUID | None = None
+    drift_count: int
+    undocumented_code_count: int
+    unimplemented_design_count: int
+    fact_drift_count: int
+    flow_drift_count: int
+    findings: list[DesignVsCodeFindingResponse] = Field(default_factory=list)

@@ -11,6 +11,8 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 from tmp.api.deps.audit import audited, set_audit_context
 from tmp.api.deps.auth import CurrentPrincipal, RuntimeDep, require_roles
 from tmp.api.schemas.estate import (
+    EstateAppLinkRequest,
+    EstateAppLinkResponse,
     EstateAttackPathsResponse,
     EstateCatalogResponse,
     EstateCoverageMapResponse,
@@ -336,3 +338,70 @@ def download_estate_export(
         media_type=dl.media_type,
         headers={"Content-Disposition": f'attachment; filename="{dl.filename}"'},
     )
+
+
+@router.put(
+    "/projects/{estate_project_id}/app-links/{app_project_id}",
+    response_model=EstateAppLinkResponse,
+)
+@audited(action="estate.app_link.updated", target_kind="project")
+def link_application_to_estate(
+    request: Request,
+    estate_project_id: uuid.UUID,
+    app_project_id: uuid.UUID,
+    payload: EstateAppLinkRequest,
+    principal: WriterPrincipal,
+    runtime: RuntimeDep,
+) -> EstateAppLinkResponse:
+    dto = runtime.estate_service.link_application_to_estate(
+        tenant_id=principal.tenant_id,
+        estate_project_id=estate_project_id,
+        app_project_id=app_project_id,
+        estate_node_key=payload.estate_node_key,
+    )
+    set_audit_context(
+        request,
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        target_id=app_project_id,
+        summary={
+            "estate_project_id": str(estate_project_id),
+            "estate_node_key": dto.estate_node_key,
+        },
+    )
+    return EstateAppLinkResponse(**dto.model_dump())
+
+
+@router.get("/app-links/{app_project_id}", response_model=EstateAppLinkResponse)
+def get_application_estate_link(
+    app_project_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+) -> EstateAppLinkResponse:
+    dto = runtime.estate_service.get_application_estate_link(
+        tenant_id=principal.tenant_id,
+        app_project_id=app_project_id,
+    )
+    return EstateAppLinkResponse(**dto.model_dump())
+
+
+@router.delete("/app-links/{app_project_id}", response_model=EstateAppLinkResponse)
+@audited(action="estate.app_link.deleted", target_kind="project")
+def unlink_application_from_estate(
+    request: Request,
+    app_project_id: uuid.UUID,
+    principal: WriterPrincipal,
+    runtime: RuntimeDep,
+) -> EstateAppLinkResponse:
+    dto = runtime.estate_service.unlink_application_from_estate(
+        tenant_id=principal.tenant_id,
+        app_project_id=app_project_id,
+    )
+    set_audit_context(
+        request,
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        target_id=app_project_id,
+        summary={"linked": False},
+    )
+    return EstateAppLinkResponse(**dto.model_dump())
