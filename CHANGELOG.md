@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step F10 — IT Estate UI Workspace (`S16`, `FR-IT-1..8`)
+- Added typed Estate API client in `frontend/src/api/estate.ts`.
+- Built S16 IT Estate workspace in `frontend/src/features/estate/EstateScreen.tsx` and `frontend/src/features/estate/EstateTabs.tsx` with all 6 tabs (`Overview`, `Sources`, `Graph`, `Attack paths`, `Coverage map`, `Reports`), prominent `OPAQUE_APP_DISCLAIMER` banner, opaque-asset / design-vs-observed conflict badges, unknown `searched[]` markers, ranked attack-path hop inspector, loading/empty/error/permission-denied/disabled states, and strict design-token styling.
+- Wired `/estate` route and feature-flag nav visibility (`GET /api/v1/estate/catalog` probe) in `frontend/src/App.tsx`.
+- Added Vitest + `axe-core` UI test suite `frontend/src/features/estate/EstateScreen.test.tsx`.
+
 ### Step 41 — IT Estate ATT&CK Control Coverage Map, Ranked-Path Exports & Boundary Verification (`FR-IT-5`, `FR-IT-6`, `FR-IT-8`)
 - Created `backend/src/tmp/estate/coverage.py` (`build_estate_attack_coverage_map`) classifying ATT&CK techniques strictly into `covered`, `partial`, `gap`, or `unknown` (preserving non-empty `searched[]` and never defaulting unknown controls to safe).
 - Created `backend/src/tmp/estate/exports.py` (`render_estate_export`) rendering ranked-attack-path-first `md`, `json`, and CSV-formula-safe `csv` exports prominently embedding `OPAQUE_APP_DISCLAIMER`.

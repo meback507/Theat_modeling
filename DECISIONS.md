@@ -542,3 +542,12 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
   2. Keep coverage & report rendering self-contained in `tmp.estate.coverage` and `tmp.estate.exports`, persist generated artifacts into the shared `ExportORM` table + `FilesystemArtifactStore`, serve audited downloads under `/api/v1/estate/projects/{id}/exports/{export_id}/download` (enforcing `features.estate` + `kind='estate'`), return decoded `content` in `EstateExportResponse` for immediate UI inspection, and neutralize leading `=+-@\t\r` characters in CSV exports.
 - **Choice:** Option 2.
 - **Reason:** Reuses the migrated `exports` table under PostgreSQL RLS with zero schema churn, avoids cross-feature module coupling (`13/13` `import-linter` contracts preserved), guarantees `OPAQUE_APP_DISCLAIMER` and ranked attack paths appear first in every output format, and records both `estate.export.created` and `estate.export.downloaded` audit events.
+
+## DEC-0060: Step F10 Feature-Flagged `/estate` UI Routing & Transitive `dompurify` Audit Note
+- **Step:** Step F10 (IT Estate UI workspace `S16`)
+- **Problem:** Gating the IT Estate navigation entry (`/estate`) cleanly in `AppShell` without hardcoding build-time env flags (so runtime backend toggle `features.estate` controls visibility), and handling the newly reported transitive `dompurify <=3.4.18` advisory inside `monaco-editor@0.58.0` reported by `npm audit --omit=dev`.
+- **Options:**
+  1. Hardcode navigation visibility in frontend env or downgrade `monaco-editor` via `npm audit fix --force` (breaking downgrade to `0.53.0`).
+  2. Probe `GET /api/v1/estate/catalog` on session initialization (`200` enables nav item and command palette shortcut; `404` hides `/estate` nav while direct navigation renders a feature-disabled notice cleanly in `EstateScreen`), and defer upstream `dompurify` resolution to Phase 5 dependency hardening without introducing a breaking `monaco-editor` downgrade (`MonacoPane` does not render untrusted HTML via DOMPurify `SAFE_FOR_TEMPLATES`).
+- **Choice:** Option 2.
+- **Reason:** Matches backend runtime feature-flag truth cleanly without extra `/me` schema fields and preserves tested `MonacoPane` functionality until an upstream `monaco-editor`/`dompurify` patch is verified in Phase 5.

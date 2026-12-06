@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, fetchMe, logout } from "./api/auth";
+import { fetchEstateCatalog } from "./api/estate";
 import type { ProjectRecord } from "./api/projects";
 import { listProjects } from "./api/projects";
 import { listProjectVersions } from "./api/runs";
@@ -16,6 +17,7 @@ import { applyTheme, getStoredTheme } from "./design/theme";
 import type { CommandItem, MeUser, NavItem, ProjectSummary, ThemeMode } from "./design/types";
 import { AuditLogScreen } from "./features/audit/AuditLogScreen";
 import { LoginScreen } from "./features/auth/LoginScreen";
+import { EstateScreen } from "./features/estate/EstateScreen";
 import { ModelGraphScreen } from "./features/model/ModelGraphScreen";
 import { NewProjectWizard } from "./features/projects/NewProjectWizard";
 import { ProjectInputsScreen } from "./features/projects/ProjectInputsScreen";
@@ -54,6 +56,7 @@ type ParsedRoute =
   | { kind: "projects" }
   | { kind: "new_project" }
   | { kind: "vuln" }
+  | { kind: "estate" }
   | { kind: "settings" }
   | { kind: "audit" }
   | { kind: "project_overview"; projectId: string }
@@ -79,6 +82,9 @@ function parseAppRoute(locationLike: { pathname: string; search: string }): Pars
   }
   if (pathname === "/vuln" || pathname === "/vuln/") {
     return { kind: "vuln" };
+  }
+  if (pathname === "/estate" || pathname === "/estate/") {
+    return { kind: "estate" };
   }
   if (pathname === "/audit" || pathname === "/audit/") {
     return { kind: "audit" };
@@ -215,6 +221,7 @@ export function App() {
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [estateEnabled, setEstateEnabled] = useState(false);
   const [session, setSession] = useState<SessionState>({ status: "loading" });
 
   useEffect(() => {
@@ -306,6 +313,17 @@ export function App() {
       .catch(() => {
         // Screen-level queries display errors cleanly without tearing down AppShell
       });
+    void fetchEstateCatalog()
+      .then(() => {
+        if (!cancelled) {
+          setEstateEnabled(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setEstateEnabled(false);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -371,6 +389,7 @@ export function App() {
     route.kind === "projects" ||
     route.kind === "new_project" ||
     route.kind === "vuln" ||
+    route.kind === "estate" ||
     route.kind === "settings" ||
     route.kind === "audit"
       ? selectedProjectId || projects[0]?.id || "default"
@@ -386,7 +405,9 @@ export function App() {
       ? "settings"
       : route.kind === "vuln"
         ? "vuln"
-        : route.kind === "audit"
+        : route.kind === "estate"
+          ? "estate"
+          : route.kind === "audit"
           ? "audit"
           : route.kind === "project_run"
             ? "runs"
@@ -441,6 +462,18 @@ export function App() {
         navigateTo("/vuln");
       },
     },
+    ...(estateEnabled
+      ? [
+          {
+            id: "nav-estate",
+            label: "Open IT Estate Workspace",
+            section: "Navigation",
+            onSelect: () => {
+              navigateTo("/estate");
+            },
+          },
+        ]
+      : []),
     {
       id: "nav-audit",
       label: "Open Immutable Audit Log",
@@ -488,6 +521,9 @@ export function App() {
           activeProjectId={selectedProjectId || projects[0]?.id}
         />
       );
+    }
+    if (route.kind === "estate") {
+      return <EstateScreen user={session.user} />;
     }
     if (route.kind === "audit") {
       return <AuditLogScreen user={session.user} />;
@@ -689,15 +725,25 @@ export function App() {
     );
   };
 
+  const visibleNavItems: NavItem[] = estateEnabled
+    ? [
+        ...NAV_ITEMS.slice(0, 6),
+        { id: "estate", label: "IT Estate", href: "/estate", featureFlagged: true },
+        ...NAV_ITEMS.slice(6),
+      ]
+    : NAV_ITEMS;
+
   return (
     <AppShell
-      navItems={NAV_ITEMS}
+      navItems={visibleNavItems}
       activeNavId={activeNav}
       onNavigate={(item) => {
         if (item.id === "projects") {
           navigateTo("/projects");
         } else if (item.id === "vuln") {
           navigateTo("/vuln");
+        } else if (item.id === "estate") {
+          navigateTo("/estate");
         } else if (item.id === "settings") {
           navigateTo("/settings");
         } else if (item.id === "audit") {
@@ -738,6 +784,7 @@ export function App() {
         route.kind === "projects" ||
         route.kind === "new_project" ||
         route.kind === "vuln" ||
+        route.kind === "estate" ||
         route.kind === "settings" ||
         route.kind === "audit"
           ? undefined

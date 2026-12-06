@@ -16,10 +16,10 @@
 | Phase 2 — Artifacts, Diffs, Outputs, CI | Step 21..26, F7 | Complete | **Steps 21–26 (B), F7 (F) & Phase 2 Exit verified** |
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Complete | **Steps 27–31 (B), F8 (F) & Phase 2b Exit verified** (`0.0` wrongly downgraded, `1.0` mapping/dedupe accuracy) |
 | Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | Complete | **7 / 7 steps + Phase 3 Exit verified** (Cloud, Visio/Lucidchart, Vision, AI/LLM, PASTA, Attack Trees, KB Diff, Rule Learning, Adapters, `cloud_ai_arch` eval) |
-| Phase 4 — IT Estate | Step 38..42, F10 | In progress | **Steps 38–41 (B) done**; next: **Step F10 (F)** (IT Estate UI workspace `S16`) |
+| Phase 4 — IT Estate | Step 38..42, F10 | In progress | **Steps 38–41 (B) & F10 (F) done**; next: **Step 42 (B)** (Phase 4 Exit — Reference estate evaluation & security review) |
 | Phase 5 — Hardening | P5 outline | Not started | Expand step details in `11-BUILD-PLAN.md` before starting |
 
-**Current Step:** **Step F10 (F)** — IT Estate UI workspace (`S16`, `FR-IT-1..8`).
+**Current Step:** **Step 42 (B)** — Phase 4 Exit — Reference estate evaluation & security review (`FR-IT-1..8`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -33,8 +33,8 @@
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
-2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–41, F1–F9, and Phases 1 / 2 / 2b / 3 Exit gates complete**.
-3. Continue **Phase 4 (IT Estate)** with **Step F10 (F)**, **Step 42 (B)**, and expand & execute **Phase 5 (Hardening)**.
+2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–41, F1–F10, and Phases 1 / 2 / 2b / 3 Exit gates complete**.
+3. Continue **Phase 4 (IT Estate)** with **Step 42 (B)**, then expand & execute **Phase 5 (Hardening)**.
 
 ---
 
@@ -120,8 +120,8 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 39 (B):** Estate multi-source ingestors & analysis pipeline (`FR-IT-2`, `FR-IT-7`, `FR-IT-6`)
 - [x] **Step 40 (B):** Recursive-CTE attack-path engine & ATT&CK ranking (`FR-IT-4`, `FR-IT-8`)
 - [x] **Step 41 (B):** Estate ATT&CK control coverage map, exports & boundary verification (`FR-IT-5`, `FR-IT-6`, `FR-IT-8`)
-- [~] **Step F10 (F):** IT Estate UI workspace (`S16`)
-- [ ] **Step 42 (B):** Phase 4 Exit — Reference estate evaluation & security review
+- [x] **Step F10 (F):** IT Estate UI workspace (`S16`)
+- [~] **Step 42 (B):** Phase 4 Exit — Reference estate evaluation & security review
 
 ### Phase 5: Hardening
 - [ ] **Phase 5:** Hardening (`FR-A-2`, `FR-D-8`, `FR-E-4`, `FR-K-3`, `FR-O-8`, multi-tenant ops, per-tenant keys, Self-security checklist)
@@ -129,6 +129,10 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 ---
 
 ## Step Completion Log
+
+### Step F10 (F) — IT Estate UI Workspace (`S16`, `2026-12-06`)
+- Added `frontend/src/api/estate.ts`, `frontend/src/features/estate/EstateTabs.tsx`, `frontend/src/features/estate/EstateScreen.tsx`, and feature-flagged `/estate` nav gating in `frontend/src/App.tsx`.
+- Implemented all 6 S16 tabs (`Overview`, `Sources`, `Graph`, `Attack paths`, `Coverage map`, `Reports`), prominent opaque-app disclaimer, design-vs-observed badges, loading/empty/error/permission-denied/disabled states, and Vitest + `axe-core` tests (`12/12` files / `38/38` tests passed, 0 axe violations); recorded `DEC-0060`.
 
 ### Step 41 (B) — Estate ATT&CK Control Coverage Map, Exports & Boundary Verification (`2026-12-06`)
 - Created `backend/src/tmp/estate/coverage.py` (`build_estate_attack_coverage_map`) mapping ATT&CK techniques strictly to `covered`/`partial`/`gap`/`unknown` (`searched[]` preserved).
