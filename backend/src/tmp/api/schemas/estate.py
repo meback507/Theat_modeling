@@ -9,6 +9,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from tmp.estate.catalog import EstateOriginConflict, EstateScope, ProvenanceOrigin
+from tmp.estate.paths import RankedAttackPath
 
 
 class EstateCatalogResponse(BaseModel):
@@ -88,4 +89,82 @@ class EstateRunResponse(BaseModel):
     facts_count: int
     opaque_app_count: int
     conflicts: list[EstateOriginConflict] = Field(default_factory=list)
+    opaque_app_notice: str
+
+
+class EstateAttackPathsResponse(BaseModel):
+    project_id: uuid.UUID
+    version_id: uuid.UUID
+    engine: str
+    total: int
+    crown_jewel_targets: list[str]
+    opaque_app_count: int
+    opaque_app_notice: str
+    items: list[RankedAttackPath] = Field(default_factory=list)
+
+
+class EstateGraphNodeResponse(BaseModel):
+    id: uuid.UUID
+    stable_key: str
+    node_type: str
+    name: str
+    layer: str | None
+    attrs: dict[str, Any] = Field(default_factory=dict)
+    evidence_refs: list[str] = Field(default_factory=list)
+
+
+class EstateGraphEdgeResponse(BaseModel):
+    id: uuid.UUID
+    stable_key: str
+    edge_type: str
+    src_node_id: uuid.UUID
+    dst_node_id: uuid.UUID
+    src_key: str
+    dst_key: str
+    attrs: dict[str, Any] = Field(default_factory=dict)
+    evidence_refs: list[str] = Field(default_factory=list)
+
+
+class EstateGraphFactResponse(BaseModel):
+    id: uuid.UUID
+    subject_key: str
+    key: str
+    value: Any
+    status: str
+    searched: list[str] | None = None
+    evidence_refs: list[str] = Field(default_factory=list)
+
+
+class EstateGraphResponse(BaseModel):
+    project_id: uuid.UUID
+    version_id: uuid.UUID
+    nodes: list[EstateGraphNodeResponse] = Field(default_factory=list)
+    edges: list[EstateGraphEdgeResponse] = Field(default_factory=list)
+    facts: list[EstateGraphFactResponse] = Field(default_factory=list)
+    conflicts: list[EstateOriginConflict] = Field(default_factory=list)
+    opaque_app_count: int = 0
+    opaque_app_notice: str
+
+
+class EstateThreatItemResponse(BaseModel):
+    path_id: str
+    rank: int
+    primary_output_kind: str
+    title: str
+    summary: str
+    severity: str
+    score: float
+    hop_count: int
+    path_keys: list[str]
+    attack_techniques: list[str]
+    evidence_refs: list[str]
+    verified_controls_count: int
+    unknown_controls_count: int
+
+
+class EstateThreatListResponse(BaseModel):
+    project_id: uuid.UUID
+    version_id: uuid.UUID
+    items: list[EstateThreatItemResponse] = Field(default_factory=list)
+    total: int
     opaque_app_notice: str

@@ -11,7 +11,9 @@ from starlette.datastructures import UploadFile as StarletteUploadFile
 from tmp.api.deps.audit import audited, set_audit_context
 from tmp.api.deps.auth import CurrentPrincipal, RuntimeDep, require_roles
 from tmp.api.schemas.estate import (
+    EstateAttackPathsResponse,
     EstateCatalogResponse,
+    EstateGraphResponse,
     EstateProjectCreateRequest,
     EstateProjectListResponse,
     EstateProjectResponse,
@@ -19,6 +21,7 @@ from tmp.api.schemas.estate import (
     EstateRunResponse,
     EstateSourceListResponse,
     EstateSourceResponse,
+    EstateThreatListResponse,
 )
 from tmp.core.common.exceptions import RateLimitedError, ValidationError
 from tmp.core.model.auth_service import Principal
@@ -205,3 +208,52 @@ def run_estate_analysis(
         },
     )
     return EstateRunResponse(**result.model_dump())
+
+
+@router.get("/projects/{project_id}/paths", response_model=EstateAttackPathsResponse)
+def list_estate_attack_paths(
+    project_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+    version_id: uuid.UUID | None = None,
+    max_depth: int = Query(default=8, ge=1, le=16),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> EstateAttackPathsResponse:
+    dto = runtime.estate_service.list_attack_paths(
+        tenant_id=principal.tenant_id,
+        project_id=project_id,
+        version_id=version_id,
+        max_depth=max_depth,
+        limit=limit,
+    )
+    return EstateAttackPathsResponse(**dto.model_dump())
+
+
+@router.get("/projects/{project_id}/graph", response_model=EstateGraphResponse)
+def get_estate_graph(
+    project_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+    version_id: uuid.UUID | None = None,
+) -> EstateGraphResponse:
+    dto = runtime.estate_service.get_estate_graph(
+        tenant_id=principal.tenant_id,
+        project_id=project_id,
+        version_id=version_id,
+    )
+    return EstateGraphResponse(**dto.model_dump())
+
+
+@router.get("/projects/{project_id}/threats", response_model=EstateThreatListResponse)
+def list_estate_threats(
+    project_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+    version_id: uuid.UUID | None = None,
+) -> EstateThreatListResponse:
+    dto = runtime.estate_service.list_estate_threats(
+        tenant_id=principal.tenant_id,
+        project_id=project_id,
+        version_id=version_id,
+    )
+    return EstateThreatListResponse(**dto.model_dump())

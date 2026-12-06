@@ -162,6 +162,43 @@ _BOUNDARY_CROSSINGS_SQL = text(
     """
 )
 
+_FIND_ESTATE_ATTACK_PATHS_SQL = text(
+    """
+    WITH RECURSIVE walk AS (
+        SELECT
+            e.dst_node_id AS current_id,
+            1 AS depth,
+            ARRAY[e.src_node_id, e.dst_node_id] AS node_path,
+            ARRAY[e.id] AS edge_path
+        FROM edges e
+        WHERE e.tenant_id = :tenant_id
+          AND e.version_id = :version_id
+          AND e.src_node_id = ANY(:source_ids)
+          AND e.type = ANY(:edge_types)
+        UNION ALL
+        SELECT
+            e.dst_node_id AS current_id,
+            w.depth + 1 AS depth,
+            w.node_path || e.dst_node_id AS node_path,
+            w.edge_path || e.id AS edge_path
+        FROM walk w
+        JOIN edges e
+          ON e.src_node_id = w.current_id
+         AND e.tenant_id = :tenant_id
+         AND e.version_id = :version_id
+         AND e.type = ANY(:edge_types)
+        WHERE w.depth < :max_depth
+          AND NOT (w.current_id = ANY(:target_ids))
+          AND NOT (e.dst_node_id = ANY(w.node_path))
+    )
+    SELECT w.node_path, w.edge_path
+    FROM walk w
+    WHERE w.current_id = ANY(:target_ids)
+    ORDER BY w.depth ASC, w.node_path ASC
+    LIMIT :limit
+    """
+)
+
 
 @dataclass(frozen=True)
 class ReachableNode:
@@ -178,6 +215,14 @@ class GraphPath:
     """Cycle-free directed path of node UUIDs between two nodes."""
 
     node_ids: list[uuid.UUID]
+
+
+@dataclass(frozen=True)
+class EstateRawPath:
+    """Cycle-free estate traversal path preserving ordered node and edge UUID chains."""
+
+    node_ids: list[uuid.UUID]
+    edge_ids: list[uuid.UUID]
 
 
 @dataclass(frozen=True)
@@ -308,6 +353,40 @@ class GraphQueryService:
                 dst_node_id=_as_uuid(row["dst_node_id"]),
                 src_boundary_id=_as_opt_uuid(row["src_boundary_id"]),
                 dst_boundary_id=_as_opt_uuid(row["dst_boundary_id"]),
+            )
+            for row in rows
+        ]
+
+    def find_estate_attack_paths(
+        self,
+        *,
+        version_id: uuid.UUID,
+        source_node_ids: list[uuid.UUID],
+        target_node_ids: list[uuid.UUID],
+        edge_types: list[str],
+        max_depth: int = 8,
+        limit: int = 100,
+    ) -> list[EstateRawPath]:
+        """Traverse IT Estate reachability/permission edges via PostgreSQL recursive CTE."""
+        if not source_node_ids or not target_node_ids or not edge_types:
+            return []
+        tid = require_tenant_id(self._session)
+        rows = self._session.execute(
+            _FIND_ESTATE_ATTACK_PATHS_SQL,
+            {
+                "tenant_id": tid,
+                "version_id": version_id,
+                "source_ids": source_node_ids,
+                "target_ids": target_node_ids,
+                "edge_types": edge_types,
+                "max_depth": max(1, max_depth),
+                "limit": max(1, limit),
+            },
+        ).mappings()
+        return [
+            EstateRawPath(
+                node_ids=[_as_uuid(uid) for uid in row["node_path"]],
+                edge_ids=[_as_uuid(eid) for eid in row["edge_path"]],
             )
             for row in rows
         ]

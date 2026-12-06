@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 40 — Recursive-CTE Estate Attack-Path Engine & ATT&CK Ranking (`FR-IT-4`, `FR-IT-8`)
+- Added cycle-safe PostgreSQL recursive CTE query `GraphQueryService.find_estate_attack_paths` (`EstateRawPath`) in `backend/src/tmp/core/model/graph_queries.py`.
+- Created `backend/src/tmp/estate/paths.py` for entry/crown-jewel identification, ATT&CK technique mapping, gap penalties (never downgrading on `unknown` facts), and deterministic composite ranking (`score_cte_estate_paths`, `rank_estate_paths_in_memory`).
+- Extended `EstateService`, `backend/src/tmp/api/schemas/estate.py`, and `backend/src/tmp/api/routers/estate.py` with `GET /api/v1/estate/projects/{project_id}/{paths,graph,threats}`.
+- Added unit tests (`test_FR_IT_4_8_estate_attack_paths.py`) and PostgreSQL CTE integration tests (`test_FR_IT_4_8_estate_paths_cte_pg.py`).
+
 ### Step 39 — IT Estate Multi-Source Ingestors & Pipeline Persistence (`FR-IT-2`, `FR-IT-6`, `FR-IT-7`)
 
 - **Offline Static IT Estate Ingestors (`tmp.estate.ingestors`, `87%+` coverage):**

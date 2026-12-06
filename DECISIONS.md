@@ -524,3 +524,12 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
   2. Store uploaded estate sources in canonical `inputs` (`"iac"` or `"document"`) with typed `"estate_source_kind"`, `"origin"`, and `"summary"` metadata inside `inputs.meta`; wrap persisted estate facts cleanly with explicit `"origin"` and `"source_kind"` provenance; let `"observed"` win as the active fact on `(subject_id, key)` while annotating `"conflict": true` and `"design_value"` AND persisting the secondary design record under `estate.design.<key>` so zero design evidence is lost; and delegate IaC parsing to existing `extract_deployment_artifacts`.
 - **Choice:** Option 2.
 - **Reason:** Avoids unnecessary schema migrations while staying 100% compatible with PostgreSQL RLS and `ModelService`, keeps zero duplicated IaC logic, and retains both declared design intent and observed reality with explicit conflict records in `coverage_report["estate"]`.
+
+## DEC-0058: Step 40 PostgreSQL Recursive CTE vs Dedicated Graph Database (`FR-IT-4`, `FR-IT-8`)
+- **Step:** Step 40 (Recursive-CTE estate attack-path engine & ATT&CK ranking)
+- **Problem:** Multi-hop attack-path traversal across estate nodes (`internet_ingress`, `identity_provider`, `jump_host`, `subnet_vlan`, `service_account`, `ci_runner`, `crown_jewel`, `opaque_application_asset`, etc.) requires cycle-safe path enumeration up to bounded hop depth without breaking multi-tenant PostgreSQL RLS isolation or introducing heavy operational sprawl.
+- **Options:**
+  1. Introduce a dedicated graph database (e.g., Neo4j) with dual-write / async sync workers alongside PostgreSQL.
+  2. Implement bounded, cycle-safe recursive CTE traversal directly inside `GraphQueryService.find_estate_attack_paths` (`backend/src/tmp/core/model/graph_queries.py`, the sole module permitted raw SQL per `AGENTS.md` and `import-linter`) paired with pure Python ATT&CK mapping, entry/crown-jewel identification, and composite risk/evidence/length ranking in `tmp.estate.paths` (`score_cte_estate_paths`).
+- **Choice:** Option 2.
+- **Reason:** Preserves PostgreSQL RLS isolation on `nodes`/`edges`, eliminates dual-store synchronization drift and container overhead, and fits medium enterprise estates cleanly. Re-evaluate adding a dedicated graph engine only if estates exceed ~50,000 edges or require sub-50 ms unconstrained multi-hop analytics at P99.

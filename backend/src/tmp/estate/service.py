@@ -16,8 +16,18 @@ from tmp.core.common.db import tenant_session
 from tmp.core.common.exceptions import NotFoundError, ServiceUnavailableError, ValidationError
 from tmp.core.common.storage import ArtifactStore, FilesystemArtifactStore
 from tmp.core.model.enums import FactStatus, Role, RunStatus
-from tmp.core.model.orm import InputORM, ProjectORM
+from tmp.core.model.graph_queries import GraphQueryService
+from tmp.core.model.orm import (
+    EdgeORM,
+    EvidenceORM,
+    FactORM,
+    InputORM,
+    ModelVersionORM,
+    NodeORM,
+    ProjectORM,
+)
 from tmp.core.model.project_service import ProjectDTO, ProjectService
+from tmp.core.model.provenance import EvidenceInput, EvidenceKind
 from tmp.core.model.repos_project import ProjectRepository, RunRepository
 from tmp.core.model.service import ModelService
 from tmp.estate.catalog import (
@@ -34,6 +44,16 @@ from tmp.estate.ingestors import (
     EstateIngestResult,
     merge_estate_ingestions,
     parse_estate_source,
+)
+from tmp.estate.paths import (
+    ESTATE_ATTACK_EDGE_TYPES,
+    EstateGraphEdge,
+    EstateGraphFact,
+    EstateGraphNode,
+    RankedAttackPath,
+    identify_crown_jewel_nodes,
+    identify_entry_nodes,
+    score_cte_estate_paths,
 )
 
 _STORAGE_INPUT_KIND: dict[str, str] = {
@@ -115,6 +135,86 @@ class EstateRunResultDTO(BaseModel):
     facts_count: int
     opaque_app_count: int
     conflicts: list[EstateOriginConflict] = Field(default_factory=list)
+    opaque_app_notice: str = OPAQUE_APP_DISCLAIMER
+
+
+class EstateAttackPathsDTO(BaseModel):
+    """Ranked SQL recursive-CTE attack paths response for an estate project."""
+
+    project_id: uuid.UUID
+    version_id: uuid.UUID
+    engine: str = "postgresql_recursive_cte"
+    total: int
+    crown_jewel_targets: list[str]
+    opaque_app_count: int
+    opaque_app_notice: str = OPAQUE_APP_DISCLAIMER
+    items: list[RankedAttackPath] = Field(default_factory=list)
+
+
+class EstateGraphNodeViewDTO(BaseModel):
+    id: uuid.UUID
+    stable_key: str
+    node_type: str
+    name: str
+    layer: str | None
+    attrs: dict[str, Any] = Field(default_factory=dict)
+    evidence_refs: list[str] = Field(default_factory=list)
+
+
+class EstateGraphEdgeViewDTO(BaseModel):
+    id: uuid.UUID
+    stable_key: str
+    edge_type: str
+    src_node_id: uuid.UUID
+    dst_node_id: uuid.UUID
+    src_key: str
+    dst_key: str
+    attrs: dict[str, Any] = Field(default_factory=dict)
+    evidence_refs: list[str] = Field(default_factory=list)
+
+
+class EstateGraphFactViewDTO(BaseModel):
+    id: uuid.UUID
+    subject_key: str
+    key: str
+    value: Any
+    status: str
+    searched: list[str] | None = None
+    evidence_refs: list[str] = Field(default_factory=list)
+
+
+class EstateGraphViewDTO(BaseModel):
+    project_id: uuid.UUID
+    version_id: uuid.UUID
+    nodes: list[EstateGraphNodeViewDTO] = Field(default_factory=list)
+    edges: list[EstateGraphEdgeViewDTO] = Field(default_factory=list)
+    facts: list[EstateGraphFactViewDTO] = Field(default_factory=list)
+    conflicts: list[EstateOriginConflict] = Field(default_factory=list)
+    opaque_app_count: int = 0
+    opaque_app_notice: str = OPAQUE_APP_DISCLAIMER
+
+
+class EstateThreatItemDTO(BaseModel):
+    path_id: str
+    rank: int
+    primary_output_kind: str = "attack_path"
+    title: str
+    summary: str
+    severity: str
+    score: float
+    hop_count: int
+    path_keys: list[str]
+    attack_techniques: list[str]
+    evidence_refs: list[str]
+    verified_controls_count: int
+    unknown_controls_count: int
+
+
+class EstateThreatListDTO(BaseModel):
+    project_id: uuid.UUID
+    version_id: uuid.UUID
+    items: list[EstateThreatItemDTO] = Field(default_factory=list)
+    total: int
     opaque_app_notice: str = OPAQUE_APP_DISCLAIMER
 
 
@@ -580,3 +680,261 @@ class EstateService:
                 conflicts=list(merged.conflicts),
                 opaque_app_notice=OPAQUE_APP_DISCLAIMER,
             )
+
+    @staticmethod
+    def _load_version_snapshot(
+        session: Session,
+        *,
+        project_id: uuid.UUID,
+        version_id: uuid.UUID | None,
+    ) -> tuple[
+        EstateScope,
+        ModelVersionORM,
+        list[NodeORM],
+        list[EdgeORM],
+        list[FactORM],
+        dict[uuid.UUID, list[EvidenceInput]],
+    ]:
+        proj = EstateService._require_estate_row(session, project_id)
+        scope = EstateScope.model_validate(dict(proj.scope))
+        if version_id is not None:
+            version = session.scalar(
+                select(ModelVersionORM).where(
+                    ModelVersionORM.id == version_id,
+                    ModelVersionORM.project_id == project_id,
+                )
+            )
+        else:
+            version = session.scalar(
+                select(ModelVersionORM)
+                .where(ModelVersionORM.project_id == project_id)
+                .order_by(ModelVersionORM.created_at.desc(), ModelVersionORM.id.desc())
+            )
+        if version is None:
+            raise NotFoundError(f"No analyzed estate version exists for project {project_id}")
+
+        node_rows = list(
+            session.scalars(
+                select(NodeORM)
+                .where(NodeORM.version_id == version.id)
+                .order_by(NodeORM.stable_key.asc())
+            ).all()
+        )
+        edge_rows = list(
+            session.scalars(
+                select(EdgeORM)
+                .where(EdgeORM.version_id == version.id)
+                .order_by(EdgeORM.stable_key.asc())
+            ).all()
+        )
+        fact_rows = list(
+            session.scalars(select(FactORM).where(FactORM.version_id == version.id)).all()
+        )
+        owner_ids = (
+            {n.id for n in node_rows} | {e.id for e in edge_rows} | {f.id for f in fact_rows}
+        )
+        ev_by_owner: dict[uuid.UUID, list[EvidenceInput]] = {}
+        if owner_ids:
+            ev_rows = session.scalars(
+                select(EvidenceORM).where(
+                    EvidenceORM.tenant_id == proj.tenant_id,
+                    EvidenceORM.owner_kind.in_(["node", "edge", "fact"]),
+                )
+            ).all()
+            for row in ev_rows:
+                if row.owner_id not in owner_ids:
+                    continue
+                kind_lit: EvidenceKind = row.kind  # type: ignore[assignment]
+                ev_by_owner.setdefault(row.owner_id, []).append(
+                    EvidenceInput(
+                        kind=kind_lit,
+                        ref=row.ref,
+                        range=row.range,
+                        input_id=row.input_id,
+                        content_hash=row.content_hash,
+                        excerpt_redacted=row.excerpt_redacted,
+                    )
+                )
+        return scope, version, node_rows, edge_rows, fact_rows, ev_by_owner
+
+    def list_attack_paths(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        project_id: uuid.UUID,
+        version_id: uuid.UUID | None = None,
+        max_depth: int = 8,
+        limit: int = 50,
+    ) -> EstateAttackPathsDTO:
+        """Traverse estate graph via SQL recursive CTE and rank attack paths (FR-IT-4/8)."""
+        self._require_enabled()
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            scope, version, node_rows, edge_rows, fact_rows, ev_by_owner = (
+                self._load_version_snapshot(session, project_id=project_id, version_id=version_id)
+            )
+            g_nodes = [
+                EstateGraphNode(
+                    id=n.id,
+                    stable_key=n.stable_key,
+                    node_type=n.type,
+                    name=n.name,
+                    layer=n.layer,
+                    attrs=dict(n.attrs),
+                    evidence=tuple(ev_by_owner.get(n.id, ())),
+                )
+                for n in node_rows
+            ]
+            g_edges = [
+                EstateGraphEdge(
+                    id=e.id,
+                    edge_type=e.type,
+                    src_id=e.src_node_id,
+                    dst_id=e.dst_node_id,
+                    attrs=dict(e.attrs),
+                    evidence=tuple(ev_by_owner.get(e.id, ())),
+                )
+                for e in edge_rows
+            ]
+            g_facts = [
+                EstateGraphFact(
+                    subject_id=f.subject_id,
+                    key=f.key,
+                    value=f.value,
+                    status=f.status,
+                    searched=tuple(f.searched) if f.searched is not None else None,
+                )
+                for f in fact_rows
+            ]
+
+            crown_keys = {cj.asset_key for cj in scope.crown_jewels}
+            entries = identify_entry_nodes(g_nodes, g_edges)
+            targets = identify_crown_jewel_nodes(g_nodes, crown_jewel_keys=crown_keys)
+
+            raw_paths = GraphQueryService(session).find_estate_attack_paths(
+                version_id=version.id,
+                source_node_ids=[n.id for n in entries],
+                target_node_ids=[n.id for n in targets],
+                edge_types=list(ESTATE_ATTACK_EDGE_TYPES),
+                max_depth=max(1, min(16, max_depth)),
+                limit=max(limit, 50) * 2,
+            )
+            ranked = score_cte_estate_paths(
+                raw_paths=raw_paths,
+                nodes=g_nodes,
+                edges=g_edges,
+                facts=g_facts,
+            )[:limit]
+            opaque_count = sum(1 for n in node_rows if n.type == "application_asset")
+            return EstateAttackPathsDTO(
+                project_id=project_id,
+                version_id=version.id,
+                engine="postgresql_recursive_cte",
+                total=len(ranked),
+                crown_jewel_targets=[n.stable_key for n in targets],
+                opaque_app_count=opaque_count,
+                opaque_app_notice=OPAQUE_APP_DISCLAIMER,
+                items=ranked,
+            )
+
+    def get_estate_graph(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        project_id: uuid.UUID,
+        version_id: uuid.UUID | None = None,
+    ) -> EstateGraphViewDTO:
+        """Return versioned estate nodes, edges, provenance facts, and opaque markers."""
+        self._require_enabled()
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            _, version, node_rows, edge_rows, fact_rows, ev_by_owner = self._load_version_snapshot(
+                session, project_id=project_id, version_id=version_id
+            )
+            key_by_id = {n.id: n.stable_key for n in node_rows}
+            cov = dict(version.coverage_report or {})
+            estate_meta = dict(cov.get("estate") or {})
+            raw_conflicts = estate_meta.get("conflicts") or []
+            conflicts = [EstateOriginConflict.model_validate(c) for c in raw_conflicts]
+            return EstateGraphViewDTO(
+                project_id=project_id,
+                version_id=version.id,
+                nodes=[
+                    EstateGraphNodeViewDTO(
+                        id=n.id,
+                        stable_key=n.stable_key,
+                        node_type=n.type,
+                        name=n.name,
+                        layer=n.layer.value if n.layer is not None else None,
+                        attrs=dict(n.attrs),
+                        evidence_refs=[ev.ref for ev in ev_by_owner.get(n.id, ())],
+                    )
+                    for n in node_rows
+                ],
+                edges=[
+                    EstateGraphEdgeViewDTO(
+                        id=e.id,
+                        stable_key=e.stable_key,
+                        edge_type=e.type,
+                        src_node_id=e.src_node_id,
+                        dst_node_id=e.dst_node_id,
+                        src_key=key_by_id.get(e.src_node_id, str(e.src_node_id)),
+                        dst_key=key_by_id.get(e.dst_node_id, str(e.dst_node_id)),
+                        attrs=dict(e.attrs),
+                        evidence_refs=[ev.ref for ev in ev_by_owner.get(e.id, ())],
+                    )
+                    for e in edge_rows
+                ],
+                facts=[
+                    EstateGraphFactViewDTO(
+                        id=f.id,
+                        subject_key=key_by_id.get(f.subject_id, str(f.subject_id)),
+                        key=f.key,
+                        value=f.value,
+                        status=f.status.value,
+                        searched=list(f.searched) if f.searched is not None else None,
+                        evidence_refs=[ev.ref for ev in ev_by_owner.get(f.id, ())],
+                    )
+                    for f in fact_rows
+                ],
+                conflicts=conflicts,
+                opaque_app_count=sum(1 for n in node_rows if n.type == "application_asset"),
+                opaque_app_notice=OPAQUE_APP_DISCLAIMER,
+            )
+
+    def list_estate_threats(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        project_id: uuid.UUID,
+        version_id: uuid.UUID | None = None,
+    ) -> EstateThreatListDTO:
+        """Expose ranked attack paths as primary threat outputs per FR-IT-8."""
+        paths_res = self.list_attack_paths(
+            tenant_id=tenant_id,
+            project_id=project_id,
+            version_id=version_id,
+        )
+        items = [
+            EstateThreatItemDTO(
+                path_id=p.path_id,
+                rank=p.rank,
+                primary_output_kind="attack_path",
+                title=f"Crown-jewel attack path to {p.target_name}",
+                summary=p.summary,
+                severity=p.severity,
+                score=p.score,
+                hop_count=p.hop_count,
+                path_keys=list(p.path_keys),
+                attack_techniques=list(p.attack_techniques),
+                evidence_refs=sorted({ref for h in p.hops for ref in h.evidence_refs}),
+                verified_controls_count=p.verified_controls_count,
+                unknown_controls_count=p.unknown_controls_count,
+            )
+            for p in paths_res.items
+        ]
+        return EstateThreatListDTO(
+            project_id=project_id,
+            version_id=paths_res.version_id,
+            items=items,
+            total=len(items),
+            opaque_app_notice=OPAQUE_APP_DISCLAIMER,
+        )
