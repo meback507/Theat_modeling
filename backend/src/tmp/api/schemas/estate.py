@@ -9,6 +9,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from tmp.estate.catalog import EstateOriginConflict, EstateScope, ProvenanceOrigin
+from tmp.estate.coverage import EstateAttackCoverageItem
 from tmp.estate.paths import RankedAttackPath
 
 
@@ -167,4 +168,36 @@ class EstateThreatListResponse(BaseModel):
     version_id: uuid.UUID
     items: list[EstateThreatItemResponse] = Field(default_factory=list)
     total: int
+    opaque_app_notice: str
+
+
+class EstateCoverageMapResponse(BaseModel):
+    project_id: uuid.UUID
+    version_id: uuid.UUID
+    total_techniques: int
+    covered_count: int
+    partial_count: int
+    gap_count: int
+    unknown_count: int
+    opaque_app_count: int
+    opaque_app_notice: str
+    items: list[EstateAttackCoverageItem] = Field(default_factory=list)
+
+
+class EstateExportCreateRequest(BaseModel):
+    format: str = Field(default="md", min_length=2, max_length=20)
+    version_id: uuid.UUID | None = None
+
+
+class EstateExportResponse(BaseModel):
+    export_id: uuid.UUID
+    project_id: uuid.UUID
+    version_id: uuid.UUID
+    format: str
+    filename: str
+    media_type: str
+    sha256: str
+    size_bytes: int
+    download_url: str
+    content: str
     opaque_app_notice: str

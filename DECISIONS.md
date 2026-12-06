@@ -533,3 +533,12 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
   2. Implement bounded, cycle-safe recursive CTE traversal directly inside `GraphQueryService.find_estate_attack_paths` (`backend/src/tmp/core/model/graph_queries.py`, the sole module permitted raw SQL per `AGENTS.md` and `import-linter`) paired with pure Python ATT&CK mapping, entry/crown-jewel identification, and composite risk/evidence/length ranking in `tmp.estate.paths` (`score_cte_estate_paths`).
 - **Choice:** Option 2.
 - **Reason:** Preserves PostgreSQL RLS isolation on `nodes`/`edges`, eliminates dual-store synchronization drift and container overhead, and fits medium enterprise estates cleanly. Re-evaluate adding a dedicated graph engine only if estates exceed ~50,000 edges or require sub-50 ms unconstrained multi-hop analytics at P99.
+
+## DEC-0059: Step 41 Estate ATT&CK Coverage Map & Ranked-Path Export Storage (`FR-IT-5`, `FR-IT-6`, `FR-IT-8`)
+- **Step:** Step 41 (Estate ATT&CK control coverage map, exports & boundary verification)
+- **Problem:** Storing and serving ranked-attack-path-first estate reports (`md`, `json`, `csv`) while enforcing the `features.estate` flag (`404` when disabled), tenant RLS isolation, spreadsheet CSV safety, and strict `import-linter` isolation (`Estate` must not import `outputs`, `vuln`, `api`, or `cli`).
+- **Options:**
+  1. Delegate estate exports directly into `tmp.outputs` or return ephemeral in-memory bytes without audit/artifact tracking.
+  2. Keep coverage & report rendering self-contained in `tmp.estate.coverage` and `tmp.estate.exports`, persist generated artifacts into the shared `ExportORM` table + `FilesystemArtifactStore`, serve audited downloads under `/api/v1/estate/projects/{id}/exports/{export_id}/download` (enforcing `features.estate` + `kind='estate'`), return decoded `content` in `EstateExportResponse` for immediate UI inspection, and neutralize leading `=+-@\t\r` characters in CSV exports.
+- **Choice:** Option 2.
+- **Reason:** Reuses the migrated `exports` table under PostgreSQL RLS with zero schema churn, avoids cross-feature module coupling (`13/13` `import-linter` contracts preserved), guarantees `OPAQUE_APP_DISCLAIMER` and ranked attack paths appear first in every output format, and records both `estate.export.created` and `estate.export.downloaded` audit events.

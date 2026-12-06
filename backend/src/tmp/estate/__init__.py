@@ -16,6 +16,16 @@ from tmp.estate.catalog import (
     normalize_estate_node_type,
     validate_estate_fact_subject_depth,
 )
+from tmp.estate.coverage import (
+    EstateAttackCoverageItem,
+    EstateAttackCoverageMap,
+    build_estate_attack_coverage_map,
+)
+from tmp.estate.exports import (
+    SUPPORTED_ESTATE_EXPORT_FORMATS,
+    EstateRenderedExport,
+    render_estate_export,
+)
 from tmp.estate.ingestors import (
     ESTATE_SOURCE_KINDS,
     EstateEdgeRecord,
@@ -41,6 +51,9 @@ from tmp.estate.paths import (
 from tmp.estate.service import (
     EstateAttackPathsDTO,
     EstateCatalogDTO,
+    EstateCoverageMapDTO,
+    EstateExportDownloadDTO,
+    EstateExportDTO,
     EstateGraphEdgeViewDTO,
     EstateGraphFactViewDTO,
     EstateGraphNodeViewDTO,
@@ -61,11 +74,17 @@ __all__ = [
     "ESTATE_SOURCE_KINDS",
     "OPAQUE_APP_DISCLAIMER",
     "PROVENANCE_ORIGINS",
+    "SUPPORTED_ESTATE_EXPORT_FORMATS",
     "CrownJewelSpec",
+    "EstateAttackCoverageItem",
+    "EstateAttackCoverageMap",
     "EstateAttackHop",
     "EstateAttackPathsDTO",
     "EstateCatalogDTO",
+    "EstateCoverageMapDTO",
     "EstateEdgeRecord",
+    "EstateExportDTO",
+    "EstateExportDownloadDTO",
     "EstateFactRecord",
     "EstateGraphEdge",
     "EstateGraphEdgeViewDTO",
@@ -80,6 +99,7 @@ __all__ = [
     "EstateProjectDTO",
     "EstateProjectListDTO",
     "EstateProvenanceFact",
+    "EstateRenderedExport",
     "EstateRunResultDTO",
     "EstateScope",
     "EstateService",
@@ -89,6 +109,7 @@ __all__ = [
     "MergedEstateGraph",
     "RankedAttackPath",
     "annotate_estate_fact",
+    "build_estate_attack_coverage_map",
     "build_opaque_application_asset",
     "detect_design_vs_observed_conflicts",
     "identify_crown_jewel_nodes",
@@ -98,6 +119,7 @@ __all__ = [
     "normalize_estate_node_type",
     "parse_estate_source",
     "rank_estate_paths_in_memory",
+    "render_estate_export",
     "score_cte_estate_paths",
     "validate_estate_fact_subject_depth",
 ]

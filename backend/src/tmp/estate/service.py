@@ -14,12 +14,14 @@ from sqlalchemy.orm import Session, sessionmaker
 from tmp.core.common.config import AppSettings
 from tmp.core.common.db import tenant_session
 from tmp.core.common.exceptions import NotFoundError, ServiceUnavailableError, ValidationError
+from tmp.core.common.ids import uuid7
 from tmp.core.common.storage import ArtifactStore, FilesystemArtifactStore
 from tmp.core.model.enums import FactStatus, Role, RunStatus
 from tmp.core.model.graph_queries import GraphQueryService
 from tmp.core.model.orm import (
     EdgeORM,
     EvidenceORM,
+    ExportORM,
     FactORM,
     InputORM,
     ModelVersionORM,
@@ -39,6 +41,12 @@ from tmp.estate.catalog import (
     EstateScope,
     ProvenanceOrigin,
 )
+from tmp.estate.coverage import (
+    EstateAttackCoverageItem,
+    EstateAttackCoverageMap,
+    build_estate_attack_coverage_map,
+)
+from tmp.estate.exports import render_estate_export
 from tmp.estate.ingestors import (
     EstateFactRecord,
     EstateIngestResult,
@@ -216,6 +224,43 @@ class EstateThreatListDTO(BaseModel):
     items: list[EstateThreatItemDTO] = Field(default_factory=list)
     total: int
     opaque_app_notice: str = OPAQUE_APP_DISCLAIMER
+
+
+class EstateCoverageMapDTO(BaseModel):
+    project_id: uuid.UUID
+    version_id: uuid.UUID
+    total_techniques: int
+    covered_count: int
+    partial_count: int
+    gap_count: int
+    unknown_count: int
+    opaque_app_count: int
+    opaque_app_notice: str = OPAQUE_APP_DISCLAIMER
+    items: list[EstateAttackCoverageItem] = Field(default_factory=list)
+
+
+class EstateExportDTO(BaseModel):
+    export_id: uuid.UUID
+    project_id: uuid.UUID
+    version_id: uuid.UUID
+    format: str
+    filename: str
+    media_type: str
+    sha256: str
+    size_bytes: int
+    download_url: str
+    content: str
+    opaque_app_notice: str = OPAQUE_APP_DISCLAIMER
+
+
+class EstateExportDownloadDTO(BaseModel):
+    export_id: uuid.UUID
+    project_id: uuid.UUID
+    version_id: uuid.UUID
+    format: str
+    filename: str
+    media_type: str
+    content: bytes
 
 
 class EstateService:
@@ -757,6 +802,90 @@ class EstateService:
                 )
         return scope, version, node_rows, edge_rows, fact_rows, ev_by_owner
 
+    @staticmethod
+    def _compute_snapshot_paths(
+        session: Session,
+        *,
+        project_id: uuid.UUID,
+        version_id: uuid.UUID | None,
+        max_depth: int = 8,
+        limit: int = 50,
+    ) -> tuple[
+        ProjectORM,
+        EstateScope,
+        ModelVersionORM,
+        list[EstateGraphNode],
+        list[EstateGraphEdge],
+        list[EstateGraphFact],
+        list[EstateGraphNode],
+        list[RankedAttackPath],
+        list[EstateOriginConflict],
+    ]:
+        proj = EstateService._require_estate_row(session, project_id)
+        scope, version, node_rows, edge_rows, fact_rows, ev_by_owner = (
+            EstateService._load_version_snapshot(
+                session, project_id=project_id, version_id=version_id
+            )
+        )
+        g_nodes = [
+            EstateGraphNode(
+                id=n.id,
+                stable_key=n.stable_key,
+                node_type=n.type,
+                name=n.name,
+                layer=n.layer,
+                attrs=dict(n.attrs),
+                evidence=tuple(ev_by_owner.get(n.id, ())),
+            )
+            for n in node_rows
+        ]
+        g_edges = [
+            EstateGraphEdge(
+                id=e.id,
+                edge_type=e.type,
+                src_id=e.src_node_id,
+                dst_id=e.dst_node_id,
+                attrs=dict(e.attrs),
+                evidence=tuple(ev_by_owner.get(e.id, ())),
+            )
+            for e in edge_rows
+        ]
+        g_facts = [
+            EstateGraphFact(
+                subject_id=f.subject_id,
+                key=f.key,
+                value=f.value,
+                status=f.status,
+                searched=tuple(f.searched) if f.searched is not None else None,
+            )
+            for f in fact_rows
+        ]
+
+        crown_keys = {cj.asset_key for cj in scope.crown_jewels}
+        entries = identify_entry_nodes(g_nodes, g_edges)
+        targets = identify_crown_jewel_nodes(g_nodes, crown_jewel_keys=crown_keys)
+
+        raw_paths = GraphQueryService(session).find_estate_attack_paths(
+            version_id=version.id,
+            source_node_ids=[n.id for n in entries],
+            target_node_ids=[n.id for n in targets],
+            edge_types=list(ESTATE_ATTACK_EDGE_TYPES),
+            max_depth=max(1, min(16, max_depth)),
+            limit=max(limit, 50) * 2,
+        )
+        ranked = score_cte_estate_paths(
+            raw_paths=raw_paths,
+            nodes=g_nodes,
+            edges=g_edges,
+            facts=g_facts,
+        )[:limit]
+
+        cov = dict(version.coverage_report or {})
+        estate_meta = dict(cov.get("estate") or {})
+        raw_conflicts = estate_meta.get("conflicts") or []
+        conflicts = [EstateOriginConflict.model_validate(c) for c in raw_conflicts]
+        return proj, scope, version, g_nodes, g_edges, g_facts, targets, ranked, conflicts
+
     def list_attack_paths(
         self,
         *,
@@ -769,62 +898,14 @@ class EstateService:
         """Traverse estate graph via SQL recursive CTE and rank attack paths (FR-IT-4/8)."""
         self._require_enabled()
         with tenant_session(self._require_factory(), tenant_id) as session:
-            scope, version, node_rows, edge_rows, fact_rows, ev_by_owner = (
-                self._load_version_snapshot(session, project_id=project_id, version_id=version_id)
+            _, _, version, g_nodes, _, _, targets, ranked, _ = self._compute_snapshot_paths(
+                session,
+                project_id=project_id,
+                version_id=version_id,
+                max_depth=max_depth,
+                limit=limit,
             )
-            g_nodes = [
-                EstateGraphNode(
-                    id=n.id,
-                    stable_key=n.stable_key,
-                    node_type=n.type,
-                    name=n.name,
-                    layer=n.layer,
-                    attrs=dict(n.attrs),
-                    evidence=tuple(ev_by_owner.get(n.id, ())),
-                )
-                for n in node_rows
-            ]
-            g_edges = [
-                EstateGraphEdge(
-                    id=e.id,
-                    edge_type=e.type,
-                    src_id=e.src_node_id,
-                    dst_id=e.dst_node_id,
-                    attrs=dict(e.attrs),
-                    evidence=tuple(ev_by_owner.get(e.id, ())),
-                )
-                for e in edge_rows
-            ]
-            g_facts = [
-                EstateGraphFact(
-                    subject_id=f.subject_id,
-                    key=f.key,
-                    value=f.value,
-                    status=f.status,
-                    searched=tuple(f.searched) if f.searched is not None else None,
-                )
-                for f in fact_rows
-            ]
-
-            crown_keys = {cj.asset_key for cj in scope.crown_jewels}
-            entries = identify_entry_nodes(g_nodes, g_edges)
-            targets = identify_crown_jewel_nodes(g_nodes, crown_jewel_keys=crown_keys)
-
-            raw_paths = GraphQueryService(session).find_estate_attack_paths(
-                version_id=version.id,
-                source_node_ids=[n.id for n in entries],
-                target_node_ids=[n.id for n in targets],
-                edge_types=list(ESTATE_ATTACK_EDGE_TYPES),
-                max_depth=max(1, min(16, max_depth)),
-                limit=max(limit, 50) * 2,
-            )
-            ranked = score_cte_estate_paths(
-                raw_paths=raw_paths,
-                nodes=g_nodes,
-                edges=g_edges,
-                facts=g_facts,
-            )[:limit]
-            opaque_count = sum(1 for n in node_rows if n.type == "application_asset")
+            opaque_count = sum(1 for n in g_nodes if n.node_type == "application_asset")
             return EstateAttackPathsDTO(
                 project_id=project_id,
                 version_id=version.id,
@@ -938,3 +1019,144 @@ class EstateService:
             total=len(items),
             opaque_app_notice=OPAQUE_APP_DISCLAIMER,
         )
+
+    def get_coverage_map(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        project_id: uuid.UUID,
+        version_id: uuid.UUID | None = None,
+    ) -> EstateCoverageMapDTO:
+        """Compute ATT&CK technique vs control coverage map for estate version (FR-IT-5)."""
+        self._require_enabled()
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            _, _, version, g_nodes, _, g_facts, _, ranked, _ = self._compute_snapshot_paths(
+                session,
+                project_id=project_id,
+                version_id=version_id,
+            )
+            cov_map: EstateAttackCoverageMap = build_estate_attack_coverage_map(
+                paths=ranked,
+                nodes=g_nodes,
+                facts=g_facts,
+            )
+            return EstateCoverageMapDTO(
+                project_id=project_id,
+                version_id=version.id,
+                total_techniques=cov_map.total_techniques,
+                covered_count=cov_map.covered_count,
+                partial_count=cov_map.partial_count,
+                gap_count=cov_map.gap_count,
+                unknown_count=cov_map.unknown_count,
+                opaque_app_count=cov_map.opaque_app_count,
+                opaque_app_notice=cov_map.opaque_app_notice,
+                items=list(cov_map.items),
+            )
+
+    def create_export(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        project_id: uuid.UUID,
+        fmt: str,
+        version_id: uuid.UUID | None = None,
+        actor_user_id: uuid.UUID | None = None,
+    ) -> EstateExportDTO:
+        """Render & store ranked attack-path-first export with opaque disclaimer (FR-IT-6/8)."""
+        self._require_enabled()
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            proj, scope, version, g_nodes, _, g_facts, _, ranked, conflicts = (
+                self._compute_snapshot_paths(
+                    session,
+                    project_id=project_id,
+                    version_id=version_id,
+                )
+            )
+            cov_map = build_estate_attack_coverage_map(
+                paths=ranked,
+                nodes=g_nodes,
+                facts=g_facts,
+            )
+            rendered = render_estate_export(
+                fmt=fmt,
+                project_name=proj.name,
+                version_label=version.label or str(version.id)[:8],
+                scope=scope,
+                paths=ranked,
+                coverage=cov_map,
+                conflicts=conflicts,
+            )
+            stored = self._artifact_store.put_bytes(
+                tenant_id=tenant_id,
+                content=rendered.content_bytes,
+            )
+            export_id = uuid7()
+            now = dt.datetime.now(dt.UTC)
+            filename = f"estate-attack-paths-{version.id}.{rendered.extension}"
+
+            exp_row = ExportORM(
+                id=export_id,
+                tenant_id=tenant_id,
+                project_id=proj.id,
+                version_id=version.id,
+                run_id=version.run_id,
+                format=rendered.format,
+                status="completed",
+                options={"kind": "estate", "primary_output_kind": "attack_path"},
+                filename=filename,
+                media_type=rendered.media_type,
+                sha256=stored.sha256,
+                size_bytes=stored.size_bytes,
+                storage_uri=stored.storage_uri,
+                created_by=actor_user_id,
+                created_at=now,
+                completed_at=now,
+            )
+            session.add(exp_row)
+            session.commit()
+
+            return EstateExportDTO(
+                export_id=export_id,
+                project_id=proj.id,
+                version_id=version.id,
+                format=rendered.format,
+                filename=filename,
+                media_type=rendered.media_type,
+                sha256=stored.sha256,
+                size_bytes=stored.size_bytes,
+                download_url=f"/api/v1/estate/projects/{proj.id}/exports/{export_id}/download",
+                content=rendered.content_bytes.decode("utf-8"),
+                opaque_app_notice=OPAQUE_APP_DISCLAIMER,
+            )
+
+    def download_export(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        project_id: uuid.UUID,
+        export_id: uuid.UUID,
+    ) -> EstateExportDownloadDTO:
+        """Fetch persisted estate export bytes from ArtifactStore under tenant RLS."""
+        self._require_enabled()
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            self._require_estate_row(session, project_id)
+            row = session.scalar(
+                select(ExportORM).where(
+                    ExportORM.id == export_id,
+                    ExportORM.project_id == project_id,
+                )
+            )
+            if row is None:
+                raise NotFoundError(f"Estate export {export_id} was not found")
+            if not self._artifact_store.exists(row.storage_uri):
+                raise ValidationError(f"Export artifact blob missing for {export_id}")
+            content = self._artifact_store.get_bytes(row.storage_uri)
+            return EstateExportDownloadDTO(
+                export_id=row.id,
+                project_id=row.project_id,
+                version_id=row.version_id,
+                format=row.format,
+                filename=row.filename,
+                media_type=row.media_type,
+                content=content,
+            )

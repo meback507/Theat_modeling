@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step 41 — IT Estate ATT&CK Control Coverage Map, Ranked-Path Exports & Boundary Verification (`FR-IT-5`, `FR-IT-6`, `FR-IT-8`)
+- Created `backend/src/tmp/estate/coverage.py` (`build_estate_attack_coverage_map`) classifying ATT&CK techniques strictly into `covered`, `partial`, `gap`, or `unknown` (preserving non-empty `searched[]` and never defaulting unknown controls to safe).
+- Created `backend/src/tmp/estate/exports.py` (`render_estate_export`) rendering ranked-attack-path-first `md`, `json`, and CSV-formula-safe `csv` exports prominently embedding `OPAQUE_APP_DISCLAIMER`.
+- Extended `EstateService` (sharing `_compute_snapshot_paths`), `backend/src/tmp/api/schemas/estate.py`, and `backend/src/tmp/api/routers/estate.py` with `GET /api/v1/estate/projects/{id}/coverage-map`, `POST /api/v1/estate/projects/{id}/exports`, and `GET /api/v1/estate/projects/{id}/exports/{export_id}/download`.
+- Added unit tests (`test_FR_IT_5_6_8_estate_coverage_and_exports.py`, including AST boundary verification) and PostgreSQL RLS integration tests (`test_FR_IT_5_6_8_estate_coverage_exports_pg.py`).
+
 ### Step 40 — Recursive-CTE Estate Attack-Path Engine & ATT&CK Ranking (`FR-IT-4`, `FR-IT-8`)
 - Added cycle-safe PostgreSQL recursive CTE query `GraphQueryService.find_estate_attack_paths` (`EstateRawPath`) in `backend/src/tmp/core/model/graph_queries.py`.
 - Created `backend/src/tmp/estate/paths.py` for entry/crown-jewel identification, ATT&CK technique mapping, gap penalties (never downgrading on `unknown` facts), and deterministic composite ranking (`score_cte_estate_paths`, `rank_estate_paths_in_memory`).

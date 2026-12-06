@@ -13,6 +13,9 @@ from tmp.api.deps.auth import CurrentPrincipal, RuntimeDep, require_roles
 from tmp.api.schemas.estate import (
     EstateAttackPathsResponse,
     EstateCatalogResponse,
+    EstateCoverageMapResponse,
+    EstateExportCreateRequest,
+    EstateExportResponse,
     EstateGraphResponse,
     EstateProjectCreateRequest,
     EstateProjectListResponse,
@@ -257,3 +260,79 @@ def list_estate_threats(
         version_id=version_id,
     )
     return EstateThreatListResponse(**dto.model_dump())
+
+
+@router.get("/projects/{project_id}/coverage-map", response_model=EstateCoverageMapResponse)
+def get_estate_coverage_map(
+    project_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+    version_id: uuid.UUID | None = None,
+) -> EstateCoverageMapResponse:
+    dto = runtime.estate_service.get_coverage_map(
+        tenant_id=principal.tenant_id,
+        project_id=project_id,
+        version_id=version_id,
+    )
+    return EstateCoverageMapResponse(**dto.model_dump())
+
+
+@router.post("/projects/{project_id}/exports", response_model=EstateExportResponse, status_code=201)
+@audited(action="estate.export.created", target_kind="export")
+def create_estate_export(
+    request: Request,
+    project_id: uuid.UUID,
+    payload: EstateExportCreateRequest,
+    principal: WriterPrincipal,
+    runtime: RuntimeDep,
+) -> EstateExportResponse:
+    dto = runtime.estate_service.create_export(
+        tenant_id=principal.tenant_id,
+        project_id=project_id,
+        fmt=payload.format,
+        version_id=payload.version_id,
+        actor_user_id=principal.user_id,
+    )
+    set_audit_context(
+        request,
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        target_id=dto.export_id,
+        summary={
+            "project_id": str(dto.project_id),
+            "version_id": str(dto.version_id),
+            "format": dto.format,
+        },
+    )
+    return EstateExportResponse(**dto.model_dump())
+
+
+@router.get("/projects/{project_id}/exports/{export_id}/download")
+def download_estate_export(
+    project_id: uuid.UUID,
+    export_id: uuid.UUID,
+    principal: CurrentPrincipal,
+    runtime: RuntimeDep,
+) -> Response:
+    dl = runtime.estate_service.download_export(
+        tenant_id=principal.tenant_id,
+        project_id=project_id,
+        export_id=export_id,
+    )
+    runtime.audit_service.record(
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        action="estate.export.downloaded",
+        target_kind="export",
+        target_id=dl.export_id,
+        summary={
+            "project_id": str(dl.project_id),
+            "version_id": str(dl.version_id),
+            "format": dl.format,
+        },
+    )
+    return Response(
+        content=dl.content,
+        media_type=dl.media_type,
+        headers={"Content-Disposition": f'attachment; filename="{dl.filename}"'},
+    )
