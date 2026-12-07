@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Step F11 — Phase 5 UI Hardening Controls (`FR-A-2`, `FR-A-6`, `FR-D-8`, `FR-E-4`, `FR-K-3`, `FR-O-8`, `FR-S-2`, `FR-S-4`)
+- **OIDC Login & Admin Hardening Panels:** Extended `LoginScreen` with OIDC provider discovery, PKCE authorize trigger, and callback code/state exchange; added Admin `Branding & keys` tab (`Phase5AdminPanels.tsx`) for report template branding, signed rule-pack verification, tenant DEK inventory & online rotation, tenant ops metrics summary, plus dry-run/execute retention sweep actions in `SettingsScreen`.
+- **Hybrid Drift, Estate Posture & Rule Pinning (`Phase5ProjectPanels.tsx`):** Surfaced design-vs-code reconciliation findings and read-only linked IT Estate posture on `ProjectOverviewScreen`, plus active branding summary and project rule-pack version pinning on `ReportsExportsScreen`; verified 13/13 Vitest suites (`41/41` tests, 0 `axe-core` violations), ESLint 0 errors, strict `tsc -b`, and production Vite build (`DEC-0066`).
+
 ### Step 46 — Per-Tenant Encryption Keys, Online Rotation & Operational Sweeps (`FR-A-6`, `FR-S-2`, `FR-S-4`, `NFR-1`, `NFR-14`)
 - **Envelope KMS & Per-Tenant Keys (`NFR-1`, `FR-A-6`, `NFR-14`):** Added `tmp.core.common.crypto` (HKDF-SHA256 KEK derivation, AES-256-GCM DEK wrapping bound to `(tenant_id, key_version)` AAD, versioned `TMPK1` payload framing), reversible Alembic migration `0009_tenant_keys` (`tenant_keys` table with partial active-version index + `FORCE ROW LEVEL SECURITY`), `TenantKeyORM`, and `TenantKeyService` supporting non-blocking online key rotation and legacy/active TOTP secret re-encryption wired into `AuthService`.
 - **Operational Admin Controls (`FR-S-2`, `FR-S-4`):** Added Admin endpoints `GET /api/v1/settings/keys`, `POST /api/v1/settings/keys/rotate` (`settings.keys.rotated` audit log), `POST /api/v1/settings/retention/sweep` (triggering `apply_retention_policy` with `dry_run` toggle), and `GET /api/v1/ops/tenant-summary` (RLS-scoped operational metrics & active DEK version) (`DEC-0065`).

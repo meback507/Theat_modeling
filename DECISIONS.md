@@ -600,3 +600,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
   2. Derive an HKDF-SHA256 KEK from the platform master secret (`core/common/crypto.py`), generate independent random 256-bit DEKs per tenant wrapped with AES-256-GCM bound to `(tenant_id, key_version)` AAD, persist wrapped DEKs in a dedicated RLS-enforced table `tenant_keys` via reversible Alembic migration `0009_tenant_keys` (partial unique index ensuring one active version per tenant), frame per-tenant payloads in versioned `TMPK1` envelopes bound to `(purpose, tenant_id, key_version)`, support online rotation retiring prior keys while keeping historical versions decryptable and automatically upgrading legacy `tmp-totp-v1` + existing TOTP blobs, and expose Admin endpoints under `/api/v1/settings/keys*`, `/api/v1/settings/retention/sweep`, and `/api/v1/ops/tenant-summary`.
 - **Choice:** Option 2.
 - **Reason:** Provides strong defense-in-depth combining PostgreSQL RLS (`FORCE ROW LEVEL SECURITY`) with cryptographic tenant & purpose AAD binding, avoids re-key downtime during online rotation, maintains full migration reversibility (`0009_tenant_keys -> 0008_kb_rev_draft_rules`), and exposes zero key material over any API response or log.
+
+---
+
+## DEC-0066: Phase 5 Hardening UI Controls & Graceful Feature Probing (Phase 5 Step F11 — `FR-A-2`, `FR-A-6`, `FR-D-8`, `FR-E-4`, `FR-K-3`, `FR-O-8`, `FR-S-2`, `FR-S-4`)
+
+- **Problem:** Phase 5 surfaces multiple optional or role-gated hardening capabilities (OIDC SSO on Login, Admin report branding & DEK rotation, retention sweep triggers, hybrid design-vs-code drift, rule-pack pinning, and read-only linked IT Estate exposure) alongside existing application workflows that may run in environments where an optional capability (such as OIDC or Estate linking) is disabled or absent.
+- **Options:**
+  1. Require all Phase 5 endpoints to succeed unconditionally during page load, failing entire screens if optional OIDC or Estate link probes return `404`/`disabled`.
+  2. Probe optional Phase 5 endpoints (`GET /auth/oidc/config`, `GET /versions/{id}/hybrid-drift`, `GET /estate/app-links/{id}`, `GET /settings/{branding,keys}`, `GET /ops/tenant-summary`, `GET /projects/{id}/rule-pack-pin`) via `Promise.allSettled` with runtime shape validation and zero inline color styles, rendering controls only when enabled and strictly keeping Admin-only branding/key/retention tabs behind Admin RBAC while displaying linked IT Estate posture as read-only reference.
+- **Choice:** Option 2.
+- **Reason:** Keeps login, project overview, exports, and settings resilient across single-feature or offline deployments, prevents unexpected API/mock shapes from crashing parent views, satisfies WCAG 2.2 AA (`axe-core` 0 violations across all new UI flows), and preserves strict module and security boundaries (`FR-E-4` read-only estate references).

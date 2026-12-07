@@ -403,3 +403,103 @@ export async function updateAdaptersSettings(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+export interface ReportBrandingPayload {
+  organization_name: string;
+  report_title_prefix: string;
+  header_text: string;
+  footer_text: string;
+  classification_label: string;
+  accent_color: string;
+}
+
+export interface RulePackSummaryRecord {
+  id: string;
+  version: string;
+  manifest_hash: string | null;
+  enabled: boolean;
+  rule_count: number;
+}
+
+export interface SignedRulePackManifestRecord {
+  algorithm: string;
+  signer_id: string;
+  combined_hash: string;
+  signature: string;
+  packs: RulePackSummaryRecord[];
+}
+
+export interface TenantKeyMetadataRecord {
+  id: string;
+  tenant_id: string;
+  key_version: number;
+  algorithm: string;
+  dek_fingerprint: string;
+  status: string;
+  created_by: string | null;
+  created_at: string;
+  rotated_at: string | null;
+}
+
+export interface TenantKeyRotationResult {
+  new_key: TenantKeyMetadataRecord;
+  previous_version: number | null;
+  totp_secrets_rotated: number;
+  rotated_at: string;
+}
+
+export interface RetentionSweepResult {
+  dry_run: boolean;
+  inputs_deleted: number;
+  llm_calls_deleted: number;
+  exports_deleted: number;
+  audit_deleted: number;
+  ran_at: string;
+}
+
+export interface TenantOpsSummaryRecord {
+  tenant_id: string;
+  active_key_version: number | null;
+  key_versions_total: number;
+  retention_settings: Record<string, unknown>;
+  counts: Record<string, number>;
+  generated_at: string;
+}
+
+export async function getBrandingSettings(): Promise<ReportBrandingPayload> {
+  return apiRequest<ReportBrandingPayload>("/api/v1/settings/branding");
+}
+
+export async function updateBrandingSettings(
+  payload: ReportBrandingPayload,
+): Promise<ReportBrandingPayload> {
+  return apiRequest<ReportBrandingPayload>("/api/v1/settings/branding", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getSignedRulePackManifest(): Promise<SignedRulePackManifestRecord> {
+  return apiRequest<SignedRulePackManifestRecord>("/api/v1/rules/packs/signature");
+}
+
+export async function listTenantKeys(): Promise<{ items: TenantKeyMetadataRecord[] }> {
+  return apiRequest<{ items: TenantKeyMetadataRecord[] }>("/api/v1/settings/keys");
+}
+
+export async function rotateTenantKey(): Promise<TenantKeyRotationResult> {
+  return apiRequest<TenantKeyRotationResult>("/api/v1/settings/keys/rotate", {
+    method: "POST",
+  });
+}
+
+export async function runRetentionSweep(dryRun: boolean): Promise<RetentionSweepResult> {
+  return apiRequest<RetentionSweepResult>("/api/v1/settings/retention/sweep", {
+    method: "POST",
+    body: JSON.stringify({ dry_run: dryRun }),
+  });
+}
+
+export async function getTenantOpsSummary(): Promise<TenantOpsSummaryRecord> {
+  return apiRequest<TenantOpsSummaryRecord>("/api/v1/ops/tenant-summary");
+}

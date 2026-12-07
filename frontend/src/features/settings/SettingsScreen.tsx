@@ -9,6 +9,7 @@ import type {
   LLMSettingsUpdateRequest,
   LLMTestResponse,
   RetentionSettingsPayload,
+  RetentionSweepResult,
   RiskSettingsPayload,
   SupportedTaxonomy,
   TenantUserRecord,
@@ -22,6 +23,7 @@ import {
   getRiskSettings,
   listUsers,
   patchUser,
+  runRetentionSweep,
   testLlmSettings,
   updateFrameworkSettings,
   updateLlmSettings,
@@ -33,6 +35,7 @@ import {
   KbUpdatesTabPanel,
   RuleLearningTabPanel,
 } from "./Phase3AdminPanels";
+import { BrandingAndKeysTabPanel } from "./Phase5AdminPanels";
 import {
   Banner,
   ErrorState,
@@ -52,6 +55,7 @@ type SettingsTabId =
   | "frameworks"
   | "risk"
   | "retention"
+  | "branding_keys"
   | "kb_updates"
   | "rule_learning"
   | "adapters"
@@ -104,6 +108,7 @@ export function SettingsScreen({
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<LLMTestResponse | null>(null);
+  const [sweepResult, setSweepResult] = useState<RetentionSweepResult | null>(null);
 
   const isAdmin = user.role === "admin";
 
@@ -313,6 +318,25 @@ export function SettingsScreen({
     }
   };
 
+  const handleRetentionSweep = async (dryRun: boolean) => {
+    setBusy(true);
+    setSaveNotice(null);
+    setActionError(null);
+    try {
+      const res = await runRetentionSweep(dryRun);
+      setSweepResult(res);
+      setSaveNotice(
+        dryRun
+          ? `Dry-run retention preview complete.`
+          : `Retention sweep completed.`,
+      );
+    } catch (err) {
+      setActionError(formatApiError(err, "Failed to run retention sweep."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleCreateUser = async (ev: SyntheticEvent<HTMLFormElement>) => {
     ev.preventDefault();
     setBusy(true);
@@ -362,6 +386,7 @@ export function SettingsScreen({
     { id: "frameworks", label: "Frameworks" },
     { id: "risk", label: "Risk" },
     { id: "retention", label: "Retention" },
+    { id: "branding_keys", label: "Branding & keys" },
     { id: "kb_updates", label: "KB updates" },
     { id: "rule_learning", label: "Rule learning" },
     { id: "adapters", label: "Adapters" },
@@ -832,13 +857,52 @@ export function SettingsScreen({
               }}
             />
           </div>
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  void handleRetentionSweep(true);
+                }}
+              >
+                Preview sweep
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  void handleRetentionSweep(false);
+                }}
+              >
+                Run sweep now
+              </Button>
+            </div>
             <Button type="submit" variant="primary" disabled={busy}>
               <Save size={14} aria-hidden="true" />
               <span>Save retention policy</span>
             </Button>
           </div>
+          {sweepResult ? (
+            <p className="tmp-mono-tabular m-0 text-xs text-ink-2">
+              {sweepResult.dry_run ? "Dry-run" : "Executed"}: {String(sweepResult.inputs_deleted)} input(s),{" "}
+              {String(sweepResult.llm_calls_deleted)} LLM log(s), {String(sweepResult.exports_deleted)} export(s),{" "}
+              {String(sweepResult.audit_deleted)} expired audit event(s).
+            </p>
+          ) : null}
         </form>
+      ) : null}
+
+      {activeTab === "branding_keys" ? (
+        <BrandingAndKeysTabPanel
+          onNotice={(msg) => {
+            setActionError(null);
+            setSaveNotice(msg);
+          }}
+          onError={(msg) => {
+            setActionError(msg || null);
+          }}
+        />
       ) : null}
 
       {activeTab === "kb_updates" ? (

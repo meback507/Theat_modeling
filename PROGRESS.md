@@ -17,9 +17,9 @@
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Complete | **Steps 27–31 (B), F8 (F) & Phase 2b Exit verified** (`0.0` wrongly downgraded, `1.0` mapping/dedupe accuracy) |
 | Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | Complete | **7 / 7 steps + Phase 3 Exit verified** (Cloud, Visio/Lucidchart, Vision, AI/LLM, PASTA, Attack Trees, KB Diff, Rule Learning, Adapters, `cloud_ai_arch` eval) |
 | Phase 4 — IT Estate | Step 38..42, F10 | Complete | **Steps 38–42 (B) & F10 (F) done** — Phase 4 Exit gate passed |
-| Phase 5 — Hardening | Step 43..47, F11 | In progress | **Steps 43–46 (B) done**; next: **Step F11 (F)** (Phase 5 UI hardening controls) |
+| Phase 5 — Hardening | Step 43..47, F11 | In progress | **Steps 43–46 (B) & F11 (F) done**; next: **Step 47 (B)** (Phase 5 Exit — Security checklist, backup/restore & dependency audit) |
 
-**Current Step:** **Step F11 (F)** — Phase 5 UI hardening controls (OIDC SSO button, report branding, tenant key rotation, hybrid drift & rule pack pinning).
+**Current Step:** **Step 47 (B)** — Phase 5 Exit: Complete Self-security checklist, backup/restore verification, prompt-injection sweep, and `THIRD_PARTY.md` / dependency audit (`NFR-1..14`).
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -33,8 +33,8 @@
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
-2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–46, F1–F10, and Phases 1 / 2 / 2b / 3 / 4 Exit gates complete**.
-3. Continue **Phase 5 (Hardening)** with **Step F11 (F)** & **Step 47 (B)** (Exit).
+2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–46, F1–F11, and Phases 1 / 2 / 2b / 3 / 4 Exit gates complete**.
+3. Finish **Phase 5 (Hardening)** with **Step 47 (B)** (Final Exit Gate).
 
 ---
 
@@ -128,12 +128,16 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 44 (B):** Hybrid design-vs-code reconciliation, drift alerts & linked estate references (`FR-D-8`, `FR-R-7`, `FR-E-4`)
 - [x] **Step 45 (B):** Signed rule packs, version pinning & output template branding (`FR-K-3`, `FR-O-8`)
 - [x] **Step 46 (B):** Multi-tenant per-tenant encryption keys & operational sweeps (`FR-A-6`, `FR-S-2`, `NFR-1`)
-- [~] **Step F11 (F):** Phase 5 UI hardening controls (OIDC login, branding, key rotation, drift & pinning)
-- [ ] **Step 47 (B):** Phase 5 Exit — Complete Self-security checklist, backup/restore & dependency audit
+- [x] **Step F11 (F):** Phase 5 UI hardening controls (OIDC login, branding, key rotation, drift & pinning)
+- [~] **Step 47 (B):** Phase 5 Exit — Complete Self-security checklist, backup/restore & dependency audit
 
 ---
 
 ## Step Completion Log
+
+### Step F11 (F) — Phase 5 Hardening UI Controls (`2026-12-07`)
+- Added OIDC SSO flow (`getOidcConfig`, `beginOidcAuthorize`, `exchangeOidcCallback`) in `LoginScreen.tsx`, Admin `Branding & keys` tab (`Phase5AdminPanels.tsx` + retention dry-run/execute sweep triggers in `SettingsScreen.tsx`), and `HybridDriftAndEstatePanels` + `ReportsBrandingAndPinPanel` (`Phase5ProjectPanels.tsx`) across `ProjectOverviewScreen` & `ReportsExportsScreen`.
+- Added `frontend/src/features/phase5/Phase5Hardening.test.tsx`; passed `41/41` Vitest tests (`13/13` files, 0 `axe-core` violations), ESLint 0 errors, strict `tsc -b`, and Vite production bundle; recorded `DEC-0066`.
 
 ### Step 46 (B) — Multi-Tenant Per-Tenant Encryption Keys & Operational Sweeps (`2026-12-06`)
 - Added `tmp.core.common.crypto` (HKDF-SHA256 KEK + AES-256-GCM DEK wrapping + `TMPK1` versioned per-tenant envelopes), reversible Alembic `0009_tenant_keys` with `FORCE ROW LEVEL SECURITY`, `TenantKeyORM`, and `TenantKeyService` with online key rotation + `AuthService` TOTP integration.

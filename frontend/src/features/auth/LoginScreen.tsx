@@ -1,7 +1,14 @@
 import type { SyntheticEvent } from "react";
-import { useState } from "react";
-import { ApiError, login } from "../../api/auth";
-import { ErrorState } from "../../components/feedback/Feedback";
+import { useEffect, useState } from "react";
+import type { OidcConfigResponse } from "../../api/auth";
+import {
+  ApiError,
+  beginOidcAuthorize,
+  exchangeOidcCallback,
+  getOidcConfig,
+  login,
+} from "../../api/auth";
+import { Banner, ErrorState } from "../../components/feedback/Feedback";
 import { Button, TextField } from "../../components/inputs/Controls";
 import type { MeUser } from "../../design/types";
 
@@ -32,12 +39,74 @@ export function LoginScreen({
   showDesignLink = false,
   onOpenDesign,
 }: LoginScreenProps) {
+  const initialParams = new URLSearchParams(window.location.search);
+  const hasInitialOidcCallback = Boolean(
+    initialParams.get("code") && initialParams.get("state"),
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [totpCode, setTotpCode] = useState("");
   const [showTotp, setShowTotp] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, setSubmitting] = useState(hasInitialOidcCallback);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [oidcConfig, setOidcConfig] = useState<OidcConfigResponse | null>(null);
+  const [oidcStatus, setOidcStatus] = useState<{
+    message: string;
+    authorizeUrl?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getOidcConfig()
+      .then((cfg) => {
+        if (!cancelled && cfg.enabled) {
+          setOidcConfig(cfg);
+        }
+      })
+      .catch(() => undefined);
+
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const stateParam = params.get("state");
+    if (code && stateParam) {
+      void exchangeOidcCallback({ code, state: stateParam })
+        .then((me) => {
+          if (cancelled) return;
+          window.history.replaceState({}, "", window.location.pathname || "/");
+          onSuccess(me);
+        })
+        .catch((err: unknown) => {
+          if (!cancelled) {
+            setErrorMessage(formatAuthError(err));
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setSubmitting(false);
+          }
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [onSuccess]);
+
+  const handleOidcStart = async () => {
+    setErrorMessage(null);
+    setSubmitting(true);
+    try {
+      const challenge = await beginOidcAuthorize();
+      setOidcStatus({
+        message: `OIDC login challenge prepared for ${oidcConfig?.provider_name ?? "SSO"}.`,
+        authorizeUrl: challenge.authorization_url,
+      });
+    } catch (err) {
+      setErrorMessage(formatAuthError(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleSubmit = async (ev: SyntheticEvent<HTMLFormElement>) => {
     ev.preventDefault();
@@ -79,6 +148,20 @@ export function LoginScreen({
                 setErrorMessage(null);
               }}
             />
+          </div>
+        ) : null}
+
+        {oidcStatus ? (
+          <div className="mb-4 flex flex-col gap-2">
+            <Banner variant="info" banner={{ type: "stale-snapshot", message: oidcStatus.message }} />
+            {oidcStatus.authorizeUrl ? (
+              <a
+                href={oidcStatus.authorizeUrl}
+                className="text-xs font-medium text-accent underline"
+              >
+                Continue to {oidcConfig?.provider_name ?? "identity provider"}
+              </a>
+            ) : null}
           </div>
         ) : null}
 
@@ -134,10 +217,23 @@ export function LoginScreen({
             </Button>
           )}
 
-          <div className="mt-2 flex items-center justify-between gap-2">
-            <Button type="submit" variant="primary" disabled={submitting}>
-              {submitting ? "Signing in..." : "Sign in"}
-            </Button>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="submit" variant="primary" disabled={submitting}>
+                {submitting ? "Signing in..." : "Sign in"}
+              </Button>
+              {oidcConfig?.enabled ? (
+                <Button
+                  variant="secondary"
+                  disabled={submitting}
+                  onClick={() => {
+                    void handleOidcStart();
+                  }}
+                >
+                  Sign in with {oidcConfig.provider_name}
+                </Button>
+              ) : null}
+            </div>
             {showDesignLink && onOpenDesign ? (
               <Button size="sm" variant="ghost" onClick={onOpenDesign}>
                 Component gallery

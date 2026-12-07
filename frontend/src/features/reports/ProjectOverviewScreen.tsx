@@ -12,6 +12,7 @@ import {
 } from "../../api/threats";
 import { SeverityBadge } from "../../components/badges/RiskBadges";
 import { PastaWorkflowPanel } from "../../components/projects/PastaWorkflowPanel";
+import { HybridDriftAndEstatePanels } from "../phase5/Phase5ProjectPanels";
 import {
   Banner,
   EmptyState,
@@ -278,6 +279,8 @@ export function ProjectOverviewScreen({
           </div>
         </div>
       </div>
+
+      <HybridDriftAndEstatePanels projectId={projectId} versionId={latestVersion?.id ?? null} />
 
       <div className="flex flex-col gap-2">
         <h3 className="m-0 text-sm font-semibold text-ink">Security requirements tracker</h3>

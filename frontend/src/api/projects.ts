@@ -319,3 +319,57 @@ export async function startProjectRun(
     body: JSON.stringify(payload ?? {}),
   });
 }
+
+export interface HybridDriftFinding {
+  finding_id: string;
+  category:
+    | "undocumented_code_entry_point"
+    | "unimplemented_design_component"
+    | "fact_value_drift"
+    | "unmatched_flow_drift";
+  severity: "high" | "medium" | "low";
+  subject_signature: string;
+  code_ref: string | null;
+  design_ref: string | null;
+  fact_key?: string | null;
+  design_value?: string | null;
+  code_value?: string | null;
+  summary: string;
+}
+
+export interface HybridDriftReport {
+  version_id: string | null;
+  drift_count: number;
+  undocumented_code_count: number;
+  unimplemented_design_count: number;
+  fact_drift_count: number;
+  flow_drift_count: number;
+  findings: HybridDriftFinding[];
+}
+
+export interface RulePackPinRecord {
+  project_id: string;
+  pinned_combined_hash: string | null;
+  pinned_packs: Record<string, string>;
+}
+
+export async function getVersionHybridDrift(versionId: string): Promise<HybridDriftReport> {
+  return apiRequest<HybridDriftReport>(`/api/v1/versions/${encodeURIComponent(versionId)}/hybrid-drift`);
+}
+
+export async function getProjectRulePackPin(projectId: string): Promise<RulePackPinRecord> {
+  return apiRequest<RulePackPinRecord>(`/api/v1/projects/${encodeURIComponent(projectId)}/rule-pack-pin`);
+}
+
+export async function updateProjectRulePackPin(
+  projectId: string,
+  payload: {
+    pinned_combined_hash: string | null;
+    pinned_packs: Record<string, string>;
+  },
+): Promise<RulePackPinRecord> {
+  return apiRequest<RulePackPinRecord>(`/api/v1/projects/${encodeURIComponent(projectId)}/rule-pack-pin`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}

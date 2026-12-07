@@ -317,3 +317,32 @@ export function createEstateExport(
     },
   );
 }
+
+export interface LinkedEstatePathSummary {
+  path_id: string;
+  severity: string;
+  score: number;
+  hop_count: number;
+  path_keys: string[];
+  attack_techniques: string[];
+  summary: string;
+}
+
+export interface EstateAppLinkRecord {
+  linked: boolean;
+  app_project_id: string | null;
+  estate_project_id: string | null;
+  estate_project_name: string | null;
+  estate_node_key: string | null;
+  inherited_exposure: string | null;
+  inherited_path_count: number;
+  inherited_threats: LinkedEstatePathSummary[];
+  controls_gaps: string[];
+  opaque_app_notice: string;
+}
+
+export function getAppEstateLink(appProjectId: string): Promise<EstateAppLinkRecord> {
+  return apiRequest<EstateAppLinkRecord>(
+    `/api/v1/estate/app-links/${encodeURIComponent(appProjectId)}`,
+  );
+}

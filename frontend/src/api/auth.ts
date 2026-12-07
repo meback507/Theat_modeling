@@ -24,3 +24,35 @@ export async function logout(): Promise<void> {
     method: "POST",
   });
 }
+
+export interface OidcConfigResponse {
+  enabled: boolean;
+  provider_name: string;
+  authorize_path: string;
+}
+
+export interface OidcAuthorizeResponse {
+  authorization_url: string;
+  state: string;
+  nonce: string;
+  code_challenge: string;
+}
+
+export async function getOidcConfig(): Promise<OidcConfigResponse> {
+  return apiRequest<OidcConfigResponse>("/api/v1/auth/oidc/config");
+}
+
+export async function beginOidcAuthorize(tenantId?: string): Promise<OidcAuthorizeResponse> {
+  const qs = tenantId ? `?tenant_id=${encodeURIComponent(tenantId)}` : "";
+  return apiRequest<OidcAuthorizeResponse>(`/api/v1/auth/oidc/authorize${qs}`);
+}
+
+export async function exchangeOidcCallback(payload: {
+  code: string;
+  state: string;
+}): Promise<MeUser> {
+  return apiRequest<MeUser>("/api/v1/auth/oidc/callback", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}

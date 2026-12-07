@@ -23,6 +23,7 @@ import {
 } from "../../components/feedback/Feedback";
 import { Button, CheckboxField, SelectField } from "../../components/inputs/Controls";
 import type { MeUser } from "../../design/types";
+import { ReportsBrandingAndPinPanel } from "../phase5/Phase5ProjectPanels";
 
 type ReportsLoadState =
   | { status: "loading" }
@@ -231,6 +232,8 @@ export function ReportsExportsScreen({
           {version.is_confirmed ? "confirmed" : "unconfirmed_model"}
         </p>
       </div>
+
+      <ReportsBrandingAndPinPanel projectId={projectId} canWrite={canWrite} />
 
       <form
         onSubmit={(ev) => {
