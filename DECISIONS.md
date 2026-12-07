@@ -622,3 +622,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
   2. Pin `"overrides": { "dompurify": "3.5.1" }` in `frontend/package.json` (plus non-breaking lockfile updates for dev tooling `cross-spawn@7.1.2` and `minimatch@11.0.10`), enforce `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: no-referrer` in FastAPI (`tmp/api/app.py`) plus strict CSP in `deploy/Caddyfile`, reconcile `THIRD_PARTY.md`, author `docs/security/self-threat-model-phase5.{md,json}`, and verify all 8 Self-security checklist items alongside live PG 16 + artifact store backup/restore tests.
 - **Choice:** Option 2.
 - **Reason:** Achieves `0` known vulnerabilities in both `pip_audit` and `npm audit` (runtime and dev) while keeping `monaco-editor@0.58.0` compatibility intact, layers browser & reverse-proxy security headers over API/UI traffic, and cryptographically + relationally verifies that backups preserve historical DEK decryption and RLS enforcement cleanly.
+
+---
+
+## DEC-0068: Docker Image Asset Packaging, Automatic Migration Init & Shared Artifact Volume (`US-7`, `NFR-10`)
+
+- **Problem:** Live Docker Compose boot testing showed that the initial Step 0 [backend/Dockerfile](file:///d:/threat-model-platform-spec/backend/Dockerfile) omitted runtime `kb/`, `prompts/`, and `rules/` folders and installed `tmp` into `site-packages` (breaking `Path(__file__).resolve().parents[4]` lookups), while [deploy/docker-compose.yml](file:///d:/threat-model-platform-spec/deploy/docker-compose.yml) lacked a one-shot migration initializer, shared artifact volume across `api` + Celery workers, and explicit `TMP_COOKIE_SECURE` / `TMP_SECRET_KEY` environment plumbing for local HTTP compose stacks.
+- **Options:**
+  1. Document manual post-build `docker cp` workarounds and manual per-container migration commands.
+  2. Update `backend/Dockerfile` to copy `kb/`, `prompts/`, `rules/` and install editable (`--no-build-isolation -e .`) under UID `10001` with `HOME=/tmp` (supporting read-only `worker-ingest`), switch `frontend/Dockerfile` to `npm ci`, add `.dockerignore`, add a one-shot `migrate` init service + shared `artifact_data:/data/artifacts` volume and explicit `TMP_SECRET_KEY` / `TMP_COOKIE_SECURE` env wiring in `deploy/docker-compose.yml` & `.env.example`, and verify end-to-end live via `docker compose up --build -d --wait`.
+- **Choice:** Option 2.
+- **Reason:** Makes single-command Compose deployment (`US-7`, `NFR-10`) work cleanly out of the box with zero manual workarounds while preserving non-root read-only worker sandboxing and fail-closed `TMP_SECRET_KEY` checks when `TMP_ENV=production`.

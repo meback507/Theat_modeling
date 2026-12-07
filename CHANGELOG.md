@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Deployment Hardening — Docker Stack Asset Bundling, Auto-Migrate & Live Boot Verification (`US-7`, `NFR-10`)
+- Fixed [backend/Dockerfile](file:///d:/threat-model-platform-spec/backend/Dockerfile) to copy `kb/`, `prompts/`, and `rules/`, install `tmp` editably so `parents[4]` runtime asset/config lookups resolve to `/app`, create UID `10001`-owned `/data/artifacts`, and default `HOME=/tmp`; updated [frontend/Dockerfile](file:///d:/threat-model-platform-spec/frontend/Dockerfile) to `npm ci` and added root [.dockerignore](file:///d:/threat-model-platform-spec/.dockerignore).
+- Added `migrate` init service, shared `artifact_data` volume, `api` healthcheck, and `TMP_SECRET_KEY` / `TMP_COOKIE_SECURE` / `TMP_ARTIFACT_URI` wiring in [deploy/docker-compose.yml](file:///d:/threat-model-platform-spec/deploy/docker-compose.yml) & [.env.example](file:///d:/threat-model-platform-spec/.env.example); verified full stack boot, DB/web readiness, admin bootstrap, login (`200 OK`), and Celery worker readiness (`DEC-0068`).
+
 ### Step 47 — Phase 5 Exit: Complete Self-Security Checklist, Backup/Restore & Dependency Audit (`NFR-1..14`)
 - **Zero-CVE Dependency & License Reconciliation (`NFR-13`):** Resolved `dompurify` (`GHSA-qm7q-q8h9-jg8q`, `GHSA-hrxw-jjj6-2g2j`) cleanly via `"overrides": { "dompurify": "3.5.1" }` in `frontend/package.json` plus patch lockfile bumps (`cross-spawn@7.1.2`, `minimatch@11.0.10`) without downgrading `monaco-editor@0.58.0`; verified `0` vulnerabilities in both `pip_audit` and `npm audit` and reconciled `THIRD_PARTY.md`.
 - **Browser/API Security Headers & Phase 5 Self-Threat Model:** Added `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: no-referrer` headers to FastAPI responses (`tmp/api/app.py`) and CSP + security headers to `deploy/Caddyfile`; authored `docs/security/self-threat-model-phase5.{md,json}` completing all 8 Self-security checklist items.

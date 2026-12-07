@@ -3,7 +3,7 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: ${TMP_DB_USER:-tmp_app}
-      POSTGRES_PASSWORD: ${TMP_DB_PASSWORD:?Set TMP_DB_PASSWORD in environment or .env}
+      POSTGRES_PASSWORD: ${TMP_DB_PASSWORD:?Set TMP_DB_PASSWORD in .env}
       POSTGRES_DB: ${TMP_DB_NAME:-threat_model_platform}
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -26,6 +26,27 @@ services:
       timeout: 5s
       retries: 10
 
+  migrate:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: "no"
+    command:
+      [
+        "python",
+        "-c",
+        "import os; from tmp.core.common.migrations import upgrade_database; upgrade_database(os.environ['TMP_DATABASE_URL'])",
+      ]
+    environment:
+      TMP_ENV: ${TMP_ENV:-development}
+      TMP_DATABASE_URL: postgresql+psycopg://${TMP_DB_USER:-tmp_app}:${TMP_DB_PASSWORD:?Set TMP_DB_PASSWORD}@postgres:5432/${TMP_DB_NAME:-threat_model_platform}
+      TMP_FEATURE_VULN_CONTEXT: ${TMP_FEATURE_VULN_CONTEXT:-false}
+    networks:
+      - backend_internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   api:
     build:
       context: ../backend
@@ -34,14 +55,31 @@ services:
       TMP_ENV: ${TMP_ENV:-development}
       TMP_DATABASE_URL: postgresql+psycopg://${TMP_DB_USER:-tmp_app}:${TMP_DB_PASSWORD:?Set TMP_DB_PASSWORD}@postgres:5432/${TMP_DB_NAME:-threat_model_platform}
       TMP_REDIS_URL: redis://redis:6379/0
+      TMP_ARTIFACT_URI: file:///data/artifacts
+      TMP_SECRET_KEY: ${TMP_SECRET_KEY:?Set TMP_SECRET_KEY in .env}
+      TMP_COOKIE_SECURE: ${TMP_COOKIE_SECURE:-false}
+      TMP_FEATURE_VULN_CONTEXT: ${TMP_FEATURE_VULN_CONTEXT:-false}
+    volumes:
+      - artifact_data:/data/artifacts
     networks:
       - backend_internal
       - frontend_edge
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     ports:
       - "8000:8000"
 
@@ -57,6 +95,8 @@ services:
       - ALL
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=512m
+    volumes:
+      - artifact_data:/data/artifacts
     mem_limit: 2g
     cpus: 2.0
     pids_limit: 128
@@ -65,12 +105,15 @@ services:
       TMP_ENV: ${TMP_ENV:-development}
       TMP_DATABASE_URL: postgresql+psycopg://${TMP_DB_USER:-tmp_app}:${TMP_DB_PASSWORD:?Set TMP_DB_PASSWORD}@postgres:5432/${TMP_DB_NAME:-threat_model_platform}
       TMP_REDIS_URL: redis://redis:6379/0
+      TMP_ARTIFACT_URI: file:///data/artifacts
+      TMP_SECRET_KEY: ${TMP_SECRET_KEY:?Set TMP_SECRET_KEY in .env}
+      TMP_FEATURE_VULN_CONTEXT: ${TMP_FEATURE_VULN_CONTEXT:-false}
     networks:
       - backend_internal
       - git_egress
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
 
@@ -79,17 +122,22 @@ services:
       context: ../backend
       dockerfile: Dockerfile
     user: "10001:10001"
+    volumes:
+      - artifact_data:/data/artifacts
     command: ["celery", "-A", "tmp.workers.celery_app:celery_app", "worker", "--loglevel=info"]
     environment:
       TMP_ENV: ${TMP_ENV:-development}
       TMP_DATABASE_URL: postgresql+psycopg://${TMP_DB_USER:-tmp_app}:${TMP_DB_PASSWORD:?Set TMP_DB_PASSWORD}@postgres:5432/${TMP_DB_NAME:-threat_model_platform}
       TMP_REDIS_URL: redis://redis:6379/0
+      TMP_ARTIFACT_URI: file:///data/artifacts
+      TMP_SECRET_KEY: ${TMP_SECRET_KEY:?Set TMP_SECRET_KEY in .env}
+      TMP_FEATURE_VULN_CONTEXT: ${TMP_FEATURE_VULN_CONTEXT:-false}
     networks:
       - backend_internal
       - llm_egress
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
 
@@ -100,12 +148,14 @@ services:
     networks:
       - frontend_edge
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     ports:
       - "8080:80"
 
 volumes:
   postgres_data:
+  artifact_data:
 
 networks:
   backend_internal:
@@ -113,4 +163,3 @@ networks:
   frontend_edge: {}
   git_egress: {}
   llm_egress: {}
-
