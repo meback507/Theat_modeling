@@ -1,0 +1,110 @@
+{
+  "phase": "5",
+  "title": "Threat Modeling Platform Phase 5 Hardening Self-Threat Model",
+  "checklist_complete": true,
+  "threats": [
+    {
+      "id": "STM-P5-01",
+      "title": "OIDC state/PKCE replay, alg=none forgery, and base64url signature malleability",
+      "state": "mitigated",
+      "controls": [
+        "OidcReplayStore single-use nonce consumption",
+        "Strict RS256 JWKS / HS256 verification rejecting alg=none",
+        "Canonical unpadded base64url decode check in _b64u_decode"
+      ],
+      "evidence_refs": [
+        "backend/src/tmp/core/model/oidc.py:110",
+        "backend/tests/unit/test_FR_A_2_oidc_adapter.py:1",
+        "backend/tests/integration/test_FR_A_2_A_5_oidc_auth_pg.py:1"
+      ]
+    },
+    {
+      "id": "STM-P5-02",
+      "title": "Tampered rule packs or silent version drift during threat candidate generation",
+      "state": "mitigated",
+      "controls": [
+        "Canonical SHA-256 rule-pack manifest signing (HMAC-SHA256 / Ed25519)",
+        "Project rule_pack_pin enforcement inside generate_candidates_for_run"
+      ],
+      "evidence_refs": [
+        "backend/src/tmp/core/kb/rules_loader.py:1",
+        "backend/src/tmp/engine/candidates.py:1",
+        "backend/tests/unit/test_FR_K_3_O_8_rule_signing_and_branding.py:1"
+      ]
+    },
+    {
+      "id": "STM-P5-03",
+      "title": "Report branding control injection or suppression of unconfirmed/not_assessed notices",
+      "state": "mitigated",
+      "controls": [
+        "Admin-only /settings/branding with control-character sanitization and #RRGGBB check",
+        "Immutable UNCONFIRMED MODEL banners and not_assessed status rendering in MD/DOCX/PDF"
+      ],
+      "evidence_refs": [
+        "backend/src/tmp/core/model/platform_settings.py:354",
+        "backend/src/tmp/outputs/reports.py:1",
+        "backend/tests/integration/test_FR_K_3_O_8_pinning_branding_pg.py:1"
+      ]
+    },
+    {
+      "id": "STM-P5-04",
+      "title": "Cross-tenant DEK compromise or downtime during online key rotation",
+      "state": "mitigated",
+      "controls": [
+        "HKDF-SHA256 KEK + AES-256-GCM DEK wrapping bound to tenant_id and key_version",
+        "TMPK1 envelopes binding purpose, tenant_id, and version with FORCE ROW LEVEL SECURITY",
+        "Zero-downtime online DEK rotation preserving retired DEKs and upgrading TOTP secrets"
+      ],
+      "evidence_refs": [
+        "backend/src/tmp/core/common/crypto.py:1",
+        "backend/src/tmp/core/model/tenant_keys.py:1",
+        "backend/alembic/versions/0009_tenant_keys.py:1",
+        "backend/tests/integration/test_FR_A_6_NFR_1_tenant_keys_pg.py:1"
+      ]
+    },
+    {
+      "id": "STM-P5-05",
+      "title": "Silent hybrid design-vs-code drift or mutation of IT Estate graphs from app links",
+      "state": "mitigated",
+      "controls": [
+        "Hybrid reconciliation & signed design_vs_code.drift notifications",
+        "Read-only EstateAppLinkRecord projections preventing estate graph mutation"
+      ],
+      "evidence_refs": [
+        "backend/src/tmp/verification/hybrid.py:1",
+        "backend/src/tmp/estate/links.py:1",
+        "backend/tests/integration/test_FR_D_8_R_7_E_4_hybrid_and_links_pg.py:1"
+      ]
+    },
+    {
+      "id": "STM-P5-06",
+      "title": "Dependency CVEs, missing HTTP security headers, or prompt/log secret leakage",
+      "state": "mitigated",
+      "controls": [
+        "dompurify 3.5.1 override and patched lockfiles (0 pip_audit and 0 npm audit CVEs)",
+        "API and Caddy nosniff/X-Frame-Options/Referrer-Policy/CSP security headers",
+        "allow_tools: false across all 13 prompt packs plus JsonFormatter redaction"
+      ],
+      "evidence_refs": [
+        "frontend/package.json:22",
+        "backend/src/tmp/api/app.py:65",
+        "deploy/Caddyfile:1",
+        "backend/tests/unit/test_phase5_exit_security.py:1"
+      ]
+    },
+    {
+      "id": "STM-P5-07",
+      "title": "Database or artifact backup corruption breaking RLS or historical key decryptability",
+      "state": "mitigated",
+      "controls": [
+        "pg_dump custom-format + pg_restore preserving RLS grants, tenant_keys, and data",
+        "Content-addressed artifact store round-trip verification"
+      ],
+      "evidence_refs": [
+        "deploy/scripts/backup.sh:1",
+        "deploy/scripts/restore.sh:1",
+        "backend/tests/integration/test_phase5_exit_backup_and_rls_pg.py:1"
+      ]
+    }
+  ]
+}

@@ -99,3 +99,14 @@ All starter Knowledge Base seed records in `backend/kb/` contain **codes, short 
 | `mitigations` | Threat Modeling Platform Starter Mitigations | 1.0.0 | Project-authored (Apache-2.0 / internal) | Canonical control library linked to ASVS/NIST/CIS (`10-KNOWLEDGE-RULES.md` §5) |
 
 *(Exploit intelligence imports such as EPSS and CISA KEV remain user-imported in Step 29 / Vulnerability Context.)*
+
+## Phase 5 Lockfile & Vulnerability Reconciliation (Step 47)
+
+- **Python dependencies (`backend/requirements.lock`):** Audited via `pip_audit` (`0` known vulnerabilities across runtime and dev lockfile dependencies). Key cryptography/hardening packages (`cryptography 50.0.2`, `argon2-cffi 25.1.0`, `pyotp 2.9.0+`, `defusedxml 0.7.1`, `detect-secrets 1.5.0`) remain pinned and verified under compatible OSS licenses (`Apache-2.0`, `BSD-3-Clause`, `MIT`, `PSF-2.0`).
+- **Frontend transitive security overrides (`frontend/package.json` & `frontend/package-lock.json`):**
+
+| Package | Version | License | Scope | Purpose |
+|---|---|---|---|---|
+| `dompurify` | 3.5.1 (via npm `overrides`) | MPL-2.0 OR Apache-2.0 | runtime (transitive via `monaco-editor@0.58.0`) | Patched HTML/Markdown sanitizer resolving `GHSA-qm7q-q8h9-jg8q` and `GHSA-hrxw-jjj6-2g2j` without downgrading `monaco-editor` (`DEC-0067`) |
+| `cross-spawn` | 7.1.2 (lockfile bump) | MIT | dev (transitive via `eslint`) | Patched process spawning dependency resolving `GHSA-ghv9-86vm-4v8m`, `GHSA-m6qr-m48x-3xhh`, and `GHSA-w3gc-668g-rf8f` |
+| `minimatch` | 11.0.10 (lockfile bump) | ISC | dev (transitive via `eslint` / `typescript-eslint`) | Patched glob matcher resolving `GHSA-3924-r96c-gp9w` |

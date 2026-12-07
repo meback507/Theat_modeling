@@ -17,9 +17,9 @@
 | Phase 2b — Vulnerability Context | Step 27..31, F8 | Complete | **Steps 27–31 (B), F8 (F) & Phase 2b Exit verified** (`0.0` wrongly downgraded, `1.0` mapping/dedupe accuracy) |
 | Phase 3 — Cloud Pack & Extras | Step 32..37, F9 | Complete | **7 / 7 steps + Phase 3 Exit verified** (Cloud, Visio/Lucidchart, Vision, AI/LLM, PASTA, Attack Trees, KB Diff, Rule Learning, Adapters, `cloud_ai_arch` eval) |
 | Phase 4 — IT Estate | Step 38..42, F10 | Complete | **Steps 38–42 (B) & F10 (F) done** — Phase 4 Exit gate passed |
-| Phase 5 — Hardening | Step 43..47, F11 | In progress | **Steps 43–46 (B) & F11 (F) done**; next: **Step 47 (B)** (Phase 5 Exit — Security checklist, backup/restore & dependency audit) |
+| Phase 5 — Hardening | Step 43..47, F11 | Complete | **Steps 43–47 (B) & F11 (F) done** — Phase 5 Exit gate passed; **100% build plan complete** |
 
-**Current Step:** **Step 47 (B)** — Phase 5 Exit: Complete Self-security checklist, backup/restore verification, prompt-injection sweep, and `THIRD_PARTY.md` / dependency audit (`NFR-1..14`).
+**Current Step:** **Project Complete** — All Phases `0..5`, `F1..F11`, and Phase Exit gates `1 / 2 / 2b / 3 / 4 / 5` complete and verified.
 
 ### Remaining Work Effort Estimate (Snapshot `2026-12-02`)
 
@@ -33,8 +33,8 @@
 
 ### Resume Checklist for Next Session
 1. Ensure **Docker Desktop** is running for PostgreSQL `testcontainers` integration tests (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`).
-2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–46, F1–F11, and Phases 1 / 2 / 2b / 3 / 4 Exit gates complete**.
-3. Finish **Phase 5 (Hardening)** with **Step 47 (B)** (Final Exit Gate).
+2. Pull latest `origin/dev` (`git pull origin dev`) — HEAD has **Steps 0–47, F1–F11, and Phases 1 / 2 / 2b / 3 / 4 / 5 Exit gates complete**.
+3. Run full regression & audit (`& 'C:\Program Files\Git\bin\bash.exe' ci/all`, `pip_audit`, `npm audit`) before release tagging.
 
 ---
 
@@ -129,11 +129,15 @@ Legend: `[ ]` Pending · `[~]` In Progress · `[x]` Done · `[!]` Blocked
 - [x] **Step 45 (B):** Signed rule packs, version pinning & output template branding (`FR-K-3`, `FR-O-8`)
 - [x] **Step 46 (B):** Multi-tenant per-tenant encryption keys & operational sweeps (`FR-A-6`, `FR-S-2`, `NFR-1`)
 - [x] **Step F11 (F):** Phase 5 UI hardening controls (OIDC login, branding, key rotation, drift & pinning)
-- [~] **Step 47 (B):** Phase 5 Exit — Complete Self-security checklist, backup/restore & dependency audit
+- [x] **Step 47 (B):** Phase 5 Exit — Complete Self-security checklist, backup/restore & dependency audit
 
 ---
 
 ## Step Completion Log
+
+### Step 47 (B) — Phase 5 Exit: Security Checklist, Backup/Restore & Dependency Audit (`2026-12-07`)
+- Upgraded `dompurify` (`3.5.1` override) + lockfile patch updates (`cross-spawn@7.1.2`, `minimatch@11.0.10`), added FastAPI & Caddy HTTP security headers (`nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, CSP), and reconciled `THIRD_PARTY.md` with `0` CVEs in both `pip_audit` and `npm audit`.
+- Authored `docs/security/self-threat-model-phase5.{md,json}` (8/8 Self-security checklist items verified) and added `test_phase5_exit_security.py` + `test_phase5_exit_backup_and_rls_pg.py` verifying forced RLS across every tenant table and end-to-end DB (`pg_dump`/`pg_restore`) + artifact store wipe/restore; recorded `DEC-0067`.
 
 ### Step F11 (F) — Phase 5 Hardening UI Controls (`2026-12-07`)
 - Added OIDC SSO flow (`getOidcConfig`, `beginOidcAuthorize`, `exchangeOidcCallback`) in `LoginScreen.tsx`, Admin `Branding & keys` tab (`Phase5AdminPanels.tsx` + retention dry-run/execute sweep triggers in `SettingsScreen.tsx`), and `HybridDriftAndEstatePanels` + `ReportsBrandingAndPinPanel` (`Phase5ProjectPanels.tsx`) across `ProjectOverviewScreen` & `ReportsExportsScreen`.

@@ -611,3 +611,14 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
   2. Probe optional Phase 5 endpoints (`GET /auth/oidc/config`, `GET /versions/{id}/hybrid-drift`, `GET /estate/app-links/{id}`, `GET /settings/{branding,keys}`, `GET /ops/tenant-summary`, `GET /projects/{id}/rule-pack-pin`) via `Promise.allSettled` with runtime shape validation and zero inline color styles, rendering controls only when enabled and strictly keeping Admin-only branding/key/retention tabs behind Admin RBAC while displaying linked IT Estate posture as read-only reference.
 - **Choice:** Option 2.
 - **Reason:** Keeps login, project overview, exports, and settings resilient across single-feature or offline deployments, prevents unexpected API/mock shapes from crashing parent views, satisfies WCAG 2.2 AA (`axe-core` 0 violations across all new UI flows), and preserves strict module and security boundaries (`FR-E-4` read-only estate references).
+
+---
+
+## DEC-0067: Phase 5 Exit Security Hardening, Transitive `dompurify` Override & Backup/Restore Verification (Phase 5 Step 47 — `NFR-1..14`, `THIRD_PARTY.md`)
+
+- **Problem:** Closing Phase 5 (`Step 47`) requires resolving the upstream `monaco-editor@0.58.0` -> `dompurify@3.4.17` security advisories flagged in Step F10 (`DEC-0060`) without performing a breaking downgrade of Monaco (`0.53.0`), adding consistent HTTP security headers across API responses and reverse-proxy serving, and verifying PostgreSQL RLS + backup/restore survivability across encrypted per-tenant DEKs (`tenant_keys`) and content-addressed artifact stores.
+- **Options:**
+  1. Downgrade `monaco-editor` to `0.53.0` via `npm audit fix --force` or waive `npm audit --omit=dev` warnings.
+  2. Pin `"overrides": { "dompurify": "3.5.1" }` in `frontend/package.json` (plus non-breaking lockfile updates for dev tooling `cross-spawn@7.1.2` and `minimatch@11.0.10`), enforce `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: no-referrer` in FastAPI (`tmp/api/app.py`) plus strict CSP in `deploy/Caddyfile`, reconcile `THIRD_PARTY.md`, author `docs/security/self-threat-model-phase5.{md,json}`, and verify all 8 Self-security checklist items alongside live PG 16 + artifact store backup/restore tests.
+- **Choice:** Option 2.
+- **Reason:** Achieves `0` known vulnerabilities in both `pip_audit` and `npm audit` (runtime and dev) while keeping `monaco-editor@0.58.0` compatibility intact, layers browser & reverse-proxy security headers over API/UI traffic, and cryptographically + relationally verifies that backups preserve historical DEK decryption and RLS enforcement cleanly.
