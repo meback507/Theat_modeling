@@ -272,6 +272,7 @@ describe("Step F2 Projects list, wizard, inputs and gap questions (S2, S3, S5)",
     const user = userEvent.setup();
     let projectCreated = false;
     let inputsList: Array<Record<string, unknown>> = [];
+    let capturedRepoRef: string | undefined;
     const onComplete = vi.fn();
 
     vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
@@ -318,6 +319,9 @@ describe("Step F2 Projects list, wizard, inputs and gap questions (S2, S3, S5)",
         );
       }
       if (url.endsWith(`/api/v1/projects/${BASE_PROJECT.id}/inputs`) && method === "POST") {
+        const rawBody = typeof init?.body === "string" ? init.body : "{}";
+        const body = JSON.parse(rawBody) as { ref?: string };
+        capturedRepoRef = body.ref;
         const createdInput = {
           id: "018f0000-0000-7000-8000-000000000501",
           project_id: BASE_PROJECT.id,
@@ -326,7 +330,7 @@ describe("Step F2 Projects list, wizard, inputs and gap questions (S2, S3, S5)",
           sha256: "a".repeat(64),
           size_bytes: null,
           storage_uri: "repo://https://github.com/example/payments",
-          meta: { url: "https://github.com/example/payments", ref: "main" },
+          meta: { url: "https://github.com/example/payments", ref: body.ref ?? "HEAD" },
           created_by: ANALYST_USER.id,
           created_at: "2026-11-28T10:02:00Z",
           deduplicated: false,
@@ -387,6 +391,7 @@ describe("Step F2 Projects list, wizard, inputs and gap questions (S2, S3, S5)",
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /^Continue$/i })).toBeEnabled();
     });
+    expect(capturedRepoRef).toBe("HEAD");
     await user.click(screen.getByRole("button", { name: /^Continue$/i }));
 
     // Step 4: Context + Business rules

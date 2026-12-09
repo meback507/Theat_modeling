@@ -633,3 +633,69 @@ Precedence rule (`AGENTS.md`): `01-SRS.md` > `03-DATA-MODEL.md` > `08-API-SPEC.m
   2. Update `backend/Dockerfile` to copy `kb/`, `prompts/`, `rules/` and install editable (`--no-build-isolation -e .`) under UID `10001` with `HOME=/tmp` (supporting read-only `worker-ingest`), switch `frontend/Dockerfile` to `npm ci`, add `.dockerignore`, add a one-shot `migrate` init service + shared `artifact_data:/data/artifacts` volume and explicit `TMP_SECRET_KEY` / `TMP_COOKIE_SECURE` env wiring in `deploy/docker-compose.yml` & `.env.example`, and verify end-to-end live via `docker compose up --build -d --wait`.
 - **Choice:** Option 2.
 - **Reason:** Makes single-command Compose deployment (`US-7`, `NFR-10`) work cleanly out of the box with zero manual workarounds while preserving non-root read-only worker sandboxing and fail-closed `TMP_SECRET_KEY` checks when `TMP_ENV=production`.
+
+---
+
+## DEC-0069: Runtime DB-to-Worker LLM Settings Merge, Job-Class Model UI Controls & Optional Cloud API Key Passthrough (`FR-S-1`, `FR-L-1`, `FR-L-2`)
+
+- **Problem:** Although `Settings -> LLM` (`PUT /api/v1/settings/llm`) saved tenant providers into Postgres `settings`, Celery pipeline stages (`engine/stage.py`, `ingestion/artifacts/stage.py`, `ingestion/code/stage.py`, `verification/stage.py`, `engine/scoring.py`, `engine/rule_learning.py`, `outputs/service.py`, `vuln/service.py`) constructed `LLMGateway` from static YAML `settings` instead of merging DB-saved providers/models, `SettingsScreen.tsx` lacked UI controls for `job_classes` model names (`FR-S-1`), `gateway.py` did not strip `/v1beta` or add `gemini/` for native `gemini` providers, and `deploy/docker-compose.yml` did not forward `GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `LLM_API_KEY` into `api` and `worker-engine`.
+- **Options:**
+  1. Require manual edits to `backend/config/defaults.yaml` and image rebuilds for every LLM provider or model change.
+  2. Introduce a shared `merge_llm_settings` helper in `tmp.core.common.capabilities` and `load_effective_llm_settings` in `tmp.core.model.platform_settings` wired into all LLM stages/services (plus a tenant RLS getter for isolated `VulnService`), normalize `gemini` provider models and `/v1beta` base URLs in `LLMGateway`, guard `configured-in-settings` in `_run_canned_llm_test`, expose **Models per job class** + uppercase `api_key_env` validation in `SettingsScreen.tsx`, and add optional `${VAR:-}` cloud key forwarding to `api` and `worker-engine` (never `worker-ingest`) in `deploy/docker-compose.yml`.
+- **Choice:** Option 2.
+- **Reason:** Aligns `SettingsScreen.tsx` with `FR-S-1`, ensures UI-saved providers and models take effect immediately across both `Test connection` and pipeline workers without storing secrets in Postgres, preserves `worker-ingest` secret isolation, and supports Google AI Studio (`gemini` and `openai_compatible`) cleanly.
+
+---
+
+## DEC-0070: Root Compose Entrypoint Delegating to `deploy/docker-compose.yml` (`US-7`, `NFR-10`)
+
+- **Problem:** Users running plain `docker compose up` from the repository root failed because `docker-compose.yml` lives under `deploy/`, and also would have defaulted to a separate Compose project name (`threat-model-platform-spec`) unless invoked via `docker compose --env-file .env -f deploy/docker-compose.yml`.
+- **Options:**
+  1. Move `deploy/docker-compose.yml` to root and break existing `deploy/` path expectations (`NFR-12` scaffold tests and docs).
+  2. Keep `deploy/docker-compose.yml` intact and add a minimal root `compose.yaml` with `name: deploy` and `include: [deploy/docker-compose.yml]`.
+- **Choice:** Option 2.
+- **Reason:** Allows plain `docker compose up` (and `docker compose up --build`) from the repository root to load `.env` automatically and target the exact same `deploy` stack and volumes while keeping all existing `deploy/` references valid.
+
+---
+
+## DEC-0071: UI-Driven First-Time Administrator Setup (`FR-A-1`, `FR-A-5`, `FR-A-6`)
+
+- **Problem:** Fresh deployments with zero user rows required administrators to run a manual CLI/Python bootstrap command before signing in via the web UI.
+- **Options:**
+  1. Ship hardcoded default admin credentials (`admin/admin`) in database migrations or container startup scripts.
+  2. Expose `GET /api/v1/auth/setup-status` (`{ needs_setup }`) and fail-closed, advisory-locked `POST /api/v1/auth/bootstrap` (`@audited`, `409 Conflict` whenever any user already exists), surfaced cleanly in `LoginScreen.tsx` when zero accounts exist so the operator creates their own initial Admin email, display name, workspace name, and password in the browser and signs in immediately.
+- **Choice:** Option 2.
+- **Reason:** Eliminates hardcoded default passwords (`AGENTS.md`, `NFR-1`), serializes concurrent setup requests via PostgreSQL transaction advisory lock + tenant RLS, audits the bootstrap action without leaking secrets, and fails closed (`409`) as soon as any user account exists.
+
+---
+
+## DEC-0072: Line-Number Clarification in `P-VERIFY-THREAT` Prompt & Schema (`FR-V-1`, `FR-L-3`)
+
+- **Problem:** Live verification and Settings connectivity testing against `gemini-2.5-flash` observed the model occasionally returning character-index bounds (such as `E1:1-19`) on single-line excerpts (`ping.txt:1-1`), causing `validate_llm_output` to reject `quote_location` outside `1-1`.
+- **Options:**
+  1. Relax line-range validation in `validator.py` or replace `P-VERIFY-THREAT` in `_run_canned_llm_test` with a weaker prompt.
+  2. Keep strict line-range validation unchanged (`FR-V-1`) and clarify explicitly in `backend/prompts/P-VERIFY-THREAT/{v1.md,schema.json}` and retry error guidance (`core/llm/gateway.py`) that `quote_location` uses 1-based line numbers rather than character offsets.
+- **Choice:** Option 2.
+- **Reason:** Preserves strict anti-hallucination verification bounds while eliminating ambiguity about `<start>-<end>` units across live cloud models (`FR-L-3`, `FR-V-7`).
+
+---
+
+## DEC-0073: Env-Configured `TMP_GIT_ALLOWLIST`, `TMP_WORKSPACE_ROOT`, and Descriptor `token_ref` Resolution (`FR-C-1`, `FR-C-4`)
+
+- **Problem:** Live repository run execution failed at `acquire` with `validation_failed: git_allowlist must be configured before fetching repositories` because `defaults.yaml` sets `git_allowlist: []` while `_apply_env_overrides` (`core/common/config.py`) had no `TMP_GIT_ALLOWLIST` or `TMP_WORKSPACE_ROOT` override, `deploy/docker-compose.yml` did not forward Git host/token/workspace env vars into workers, `execute_acquire_stage` (`ingestion/code/stage.py`) ignored descriptor `token_ref`, and POSIX `_create_askpass_script` (`ingestion/code/acquire.py`) did not handle `Username` prompts differently from password/token prompts.
+- **Options:**
+  1. Populate `github.com` directly inside `backend/config/defaults.yaml`.
+  2. Keep `defaults.yaml` fail-closed (`git_allowlist: []`), add `TMP_GIT_ALLOWLIST` and `TMP_WORKSPACE_ROOT` overrides in `core/common/config.py`, add validated `resolve_repo_https_token` (`^[A-Z][A-Z0-9_]{1,127}$` env var lookup) in `ingestion/code/stage.py`, handle `Username` prompts (`x-access-token`) in POSIX `_create_askpass_script`, forward `TMP_GIT_ALLOWLIST` / `TMP_WORKSPACE_ROOT` / `GIT_TOKEN` / `GITHUB_TOKEN` in `deploy/docker-compose.yml`, and document `TMP_GIT_ALLOWLIST=github.com` in `.env.example`.
+- **Choice:** Option 2.
+- **Reason:** Preserves fail-closed defaults for tests and unconfigured deployments while letting `.env` configure allowed Git hosts, shared artifact workspace paths, and read-only private repo PAT env references without storing credentials in Postgres or defaults.
+
+---
+
+## DEC-0074: Default-Branch (`HEAD`) Git Clone, Redacted Clone Error Details, and `env:` Token Ref Prefix Support (`FR-C-1`)
+
+- **Problem:** Live Run `01a25b1b` failed at `acquire` with opaque `Git repository clone failed or ref was not found` because `RepoSourceForm` (`ProjectPrimitives.tsx`) and `InputRepoRegisterRequest` (`schemas/projects.py`) forced `ref: "main"` onto repositories whose default branch is not `main` (e.g., `dev`), `acquire_git` always passed `--branch main` even when `HEAD` was desired and discarded `clone_proc.stderr`, and `resolve_repo_https_token` rejected the UI-suggested `env:GIT_TOKEN` prefix.
+- **Options:**
+  1. Require every user to inspect remote branch names before adding a repository and keep clone errors opaque.
+  2. Default empty `RepoSourceForm` / `InputRepoRegisterRequest` ref to `"HEAD"`, omit `--branch` in `acquire_git` when `ref == "HEAD"` so Git clones the repository's remote default branch, extract a token-redacted `"fatal:"` reason from `clone_proc.stderr` on failure, and accept optional `env:` prefix in `resolve_repo_https_token`.
+- **Choice:** Option 2.
+- **Reason:** Matches standard Git clone UX across repos with `main`, `dev`, or `master` default branches, keeps all existing explicit-ref safety checks intact, prevents secret leakage in surfaced errors, and aligns `env:GIT_TOKEN` handling across UI, API tests, and acquisition stage.

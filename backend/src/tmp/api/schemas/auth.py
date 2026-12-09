@@ -30,6 +30,29 @@ class ErrorEnvelope(BaseModel):
     error: ErrorBody
 
 
+def _normalize_and_validate_email(value: str) -> str:
+    cleaned = value.strip().lower()
+    if "@" not in cleaned or "." not in cleaned.split("@", 1)[1]:
+        raise ValueError("Invalid email address")
+    return cleaned
+
+
+class SetupStatusResponse(BaseModel):
+    needs_setup: bool
+
+
+class BootstrapAdminRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    name: str | None = Field(default=None, max_length=200)
+    password: str = Field(min_length=8, max_length=256)
+    workspace_name: str = Field(default="default", min_length=1, max_length=120)
+
+    @field_validator("email")
+    @classmethod
+    def _validate_email_shape(cls, value: str) -> str:
+        return _normalize_and_validate_email(value)
+
+
 class LoginRequest(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=1, max_length=256)
@@ -73,10 +96,7 @@ class UserCreateRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def _validate_email_shape(cls, value: str) -> str:
-        cleaned = value.strip().lower()
-        if "@" not in cleaned or "." not in cleaned.split("@", 1)[1]:
-            raise ValueError("Invalid email address")
-        return cleaned
+        return _normalize_and_validate_email(value)
 
 
 class UserPatchRequest(BaseModel):

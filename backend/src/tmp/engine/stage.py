@@ -29,8 +29,8 @@ from tmp.core.model.orm import (
     ThreatORM,
     ThreatTagORM,
 )
+from tmp.core.model.platform_settings import load_effective_llm_settings
 from tmp.core.model.provenance import EvidenceInput
-from tmp.core.model.repos_identity import PlatformRepository
 from tmp.core.model.run_service import StageExecutionOutcome, StageExecutionResult
 from tmp.engine.candidates import generate_candidates_for_run
 from tmp.engine.incremental import prepare_incremental_refresh
@@ -172,14 +172,9 @@ def execute_threat_generation_stage(
         all_candidates = fallback_resolved_candidates
 
         # 2. Contextual LLM reasoning & Abuse cases (deterministic fallback in rules-only)
-        llm_setting_row = PlatformRepository(session).get_setting("llm")
-        db_llm_cfg = (
-            dict(llm_setting_row.value)
-            if llm_setting_row is not None and isinstance(llm_setting_row.value, dict)
-            else None
-        )
+        eff_settings, db_llm_cfg = load_effective_llm_settings(session, settings)
         rules_cap = compute_rules_only_capabilities(
-            settings,
+            eff_settings,
             db_llm_config=db_llm_cfg,
             provider_override=provider,
         )
@@ -198,7 +193,7 @@ def execute_threat_generation_stage(
                 max_excerpts=3,
                 focus_node_keys=focus_node_keys,
             )
-            gateway = LLMGateway(settings=settings, provider=provider)
+            gateway = LLMGateway(settings=eff_settings, provider=provider)
             try:
                 if slices:
                     ctx_out = run_contextual_reasoning(

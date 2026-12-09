@@ -5,7 +5,9 @@ Requirements: FR-C-1..FR-C-13, FR-E-1..FR-E-3, FR-P-6, NFR-6.
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import stat
 import tempfile
 import uuid
@@ -15,9 +17,10 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from tmp.core.common.capabilities import compute_rules_only_capabilities
 from tmp.core.common.config import AppSettings
 from tmp.core.common.db import tenant_session
-from tmp.core.common.exceptions import NotFoundError, ValidationError
+from tmp.core.common.exceptions import NotFoundError, ServiceUnavailableError, ValidationError
 from tmp.core.common.storage import ArtifactStore
 from tmp.core.llm.gateway import LLMGateway
 from tmp.core.llm.providers import LLMProvider
@@ -30,6 +33,7 @@ from tmp.core.model.orm import (
     RunInputORM,
     RunORM,
 )
+from tmp.core.model.platform_settings import load_effective_llm_settings
 from tmp.core.model.run_service import StageExecutionOutcome, StageExecutionResult
 from tmp.ingestion.code.acquire import (
     AcquiredWorkspace,
@@ -64,6 +68,38 @@ from tmp.ingestion.code.models import ExtractedEntryPoint
 from tmp.ingestion.code.sandbox import build_worker_sandbox_profile, validate_sandbox_profile
 from tmp.ingestion.code.secret_scan import scan_repository_secrets
 from tmp.ingestion.code.semgrep_runner import run_semgrep_rules
+
+_ENV_VAR_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]{1,127}$")
+
+
+def resolve_repo_https_token(
+    artifact_store: ArtifactStore,
+    storage_uri: str | None,
+) -> str | None:
+    """Resolve an optional HTTPS Git token env-var reference from a repo descriptor.
+
+    Requirements: FR-C-1. Never stores or forwards raw inline secret strings as env names;
+    requires ``token_ref`` to match ``^[A-Z][A-Z0-9_]{1,127}$`` before reading ``os.environ``.
+    """
+    if not storage_uri:
+        return None
+    try:
+        raw = artifact_store.get_bytes(storage_uri)
+        payload = json.loads(raw.decode("utf-8"))
+    except (NotFoundError, OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    token_ref = payload.get("token_ref")
+    if not isinstance(token_ref, str):
+        return None
+    env_name = token_ref.strip()
+    if env_name.startswith("env:"):
+        env_name = env_name[4:].strip()
+    if not _ENV_VAR_NAME_RE.fullmatch(env_name):
+        return None
+    token = os.environ.get(env_name, "").strip()
+    return token or None
 
 
 def _resolve_work_dir(settings: AppSettings, run_id: uuid.UUID) -> Path:
@@ -160,7 +196,14 @@ def execute_acquire_stage(
             elif kind == "repo":
                 url = str(meta.get("url", ""))
                 ref = str(meta.get("ref", "main"))
-                ws = acquire_git(url, work_dir=work_dir, settings=settings, ref=ref)
+                https_token = resolve_repo_https_token(artifact_store, storage_uri)
+                ws = acquire_git(
+                    url,
+                    work_dir=work_dir,
+                    settings=settings,
+                    ref=ref,
+                    https_token=https_token,
+                )
             else:
                 continue
 
@@ -413,6 +456,14 @@ def execute_gap_fill_stage(
         version, domain_nodes, domain_facts, node_ev = load_version_graph_inputs(
             session=session, run=run, label="gap_fill"
         )
+        eff_settings, db_llm_cfg = load_effective_llm_settings(session, settings)
+        rules_cap = compute_rules_only_capabilities(
+            eff_settings,
+            db_llm_config=db_llm_cfg,
+            provider_override=llm_gateway or llm_provider,
+        )
+        if llm_gateway is None and rules_cap.rules_only_mode:
+            raise ServiceUnavailableError("No LLM provider configured")
         slices = select_unresolved_slices(
             tree=tree,
             nodes=domain_nodes,
@@ -422,7 +473,7 @@ def execute_gap_fill_stage(
         gap_res = run_gap_fill(
             tree=tree,
             slices=slices,
-            settings=settings,
+            settings=eff_settings,
             gateway=llm_gateway,
             provider=llm_provider,
             session=session,
@@ -507,6 +558,14 @@ def execute_gap_questions_stage(
         if project is None:
             raise NotFoundError(f"Project {run.project_id} was not found")
 
+        eff_settings, db_llm_cfg = load_effective_llm_settings(session, settings)
+        rules_cap = compute_rules_only_capabilities(
+            eff_settings,
+            db_llm_config=db_llm_cfg,
+            provider_override=llm_gateway or llm_provider,
+        )
+        if llm_gateway is None and rules_cap.rules_only_mode:
+            raise ServiceUnavailableError("No LLM provider configured")
         version, domain_nodes, domain_facts, _node_ev = load_version_graph_inputs(
             session=session, run=run, label="gap_questions"
         )
@@ -530,7 +589,7 @@ def execute_gap_questions_stage(
             nodes=domain_nodes,
             facts=domain_facts,
             existing_open_keys=existing_open,
-            settings=settings,
+            settings=eff_settings,
             gateway=llm_gateway,
             provider=llm_provider,
             session=session,

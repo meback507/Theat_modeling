@@ -114,7 +114,7 @@ class ProjectMembersResponse(BaseModel):
 class InputRepoRegisterRequest(BaseModel):
     kind: Literal["repo"] = "repo"
     url: str = Field(min_length=1, max_length=2048)
-    ref: str = Field(default="main", min_length=1, max_length=256)
+    ref: str = Field(default="HEAD", min_length=1, max_length=256)
     token_ref: str | None = Field(default=None, max_length=256)
     approach: Literal["code", "artifact", "shared"] | None = None
 

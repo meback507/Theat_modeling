@@ -233,6 +233,18 @@ def _apply_env_overrides(data: dict[str, Any]) -> dict[str, Any]:
     if vuln_flag is not None:
         feature_section["vuln_context"] = vuln_flag.strip().lower() in {"1", "true", "yes"}
     data["features"] = feature_section
+
+    git_allowlist_raw = os.environ.get("TMP_GIT_ALLOWLIST")
+    if git_allowlist_raw is not None:
+        data["git_allowlist"] = [
+            item.strip().lower() for item in git_allowlist_raw.split(",") if item.strip()
+        ]
+
+    workspace_root = os.environ.get("TMP_WORKSPACE_ROOT")
+    if workspace_root is not None and workspace_root.strip():
+        ingest_section = dict(data.get("ingest_limits", {}))
+        ingest_section["workspace_root"] = workspace_root.strip()
+        data["ingest_limits"] = ingest_section
     return data
 
 

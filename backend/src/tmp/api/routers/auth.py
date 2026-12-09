@@ -18,11 +18,13 @@ from tmp.api.deps.auth import (
     RuntimeDep,
 )
 from tmp.api.schemas.auth import (
+    BootstrapAdminRequest,
     LoginRequest,
     MeResponse,
     OidcAuthorizeResponse,
     OidcCallbackRequest,
     OidcConfigResponse,
+    SetupStatusResponse,
 )
 from tmp.core.common.exceptions import RateLimitedError
 from tmp.core.model.auth_service import LoginOutcome
@@ -74,6 +76,47 @@ def _to_me_response(outcome: LoginOutcome) -> MeResponse:
         auth_method=p.auth_method,
         scopes=p.token_scopes,
     )
+
+
+@router.get("/auth/setup-status", response_model=SetupStatusResponse)
+def get_setup_status(runtime: RuntimeDep) -> SetupStatusResponse:
+    """Indicate whether first-time administrator setup is needed (zero users in database)."""
+    return SetupStatusResponse(needs_setup=runtime.auth_service.needs_initial_setup())
+
+
+@router.post("/auth/bootstrap", response_model=MeResponse, status_code=201)
+@audited(action="auth.bootstrap_admin", target_kind="user")
+def bootstrap_admin(
+    request: Request,
+    response: Response,
+    body: BootstrapAdminRequest,
+    runtime: RuntimeDep,
+) -> MeResponse:
+    """Create the initial Admin account once when zero users exist, and sign in."""
+    ip_key = _client_key(request, body.email)
+    limit = runtime.login_limiter.check(ip_key)
+    if not limit.allowed:
+        raise RateLimitedError(
+            "Too many setup attempts. Try again later.",
+            retry_after=limit.retry_after,
+        )
+
+    outcome = runtime.auth_service.bootstrap_initial_admin(
+        email=body.email,
+        password=body.password,
+        name=body.name,
+        workspace_name=body.workspace_name,
+    )
+    principal = outcome.principal
+    _set_auth_cookies(response=response, outcome=outcome, runtime=runtime)
+    set_audit_context(
+        request,
+        tenant_id=principal.tenant_id,
+        actor=principal.user_id,
+        target_id=principal.user_id,
+        summary={"role": principal.role.value, "workspace": body.workspace_name.strip()},
+    )
+    return _to_me_response(outcome)
 
 
 @router.post("/auth/login", response_model=MeResponse)

@@ -8,6 +8,26 @@ export async function fetchMe(): Promise<MeUser> {
   return apiRequest<MeUser>("/api/v1/me");
 }
 
+export interface SetupStatusResponse {
+  needs_setup: boolean;
+}
+
+export async function getSetupStatus(): Promise<SetupStatusResponse> {
+  return apiRequest<SetupStatusResponse>("/api/v1/auth/setup-status");
+}
+
+export async function bootstrapAdmin(payload: {
+  email: string;
+  password: string;
+  name?: string;
+  workspace_name?: string;
+}): Promise<MeUser> {
+  return apiRequest<MeUser>("/api/v1/auth/bootstrap", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function login(payload: {
   email: string;
   password: string;

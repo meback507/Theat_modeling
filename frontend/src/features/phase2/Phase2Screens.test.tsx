@@ -518,6 +518,28 @@ describe("Step F7 Phase 2 screens (S11, S12 complete, S14, S15, banners)", () =>
     );
     await screen.findByText(/https:\/\/llm\.internal\/v1/i);
 
+    // Defaults to "primary" provider name and renders per-job-class model inputs (FR-S-1)
+    expect(screen.getByLabelText<HTMLInputElement>(/^Provider name$/i).value).toBe("primary");
+    await user.clear(screen.getByLabelText(/API key env var name/i));
+    await user.type(screen.getByLabelText(/API key env var name/i), "bad.secret-value");
+    await screen.findByText(/uppercase env var name/i);
+
+    const extModelInput = screen.getByLabelText<HTMLInputElement>(/extraction model/i);
+    await user.clear(extModelInput);
+    await user.type(extModelInput, "gemini-2.5-flash");
+    await user.click(screen.getByRole("button", { name: /^Save LLM settings$/i }));
+    await screen.findByText(/LLM settings saved/i);
+
+    const putCall = fetchMock.mock.calls.find(
+      ([reqInput, reqInit]) => requestUrl(reqInput).endsWith("/api/v1/settings/llm") && reqInit?.method === "PUT",
+    );
+    expect(putCall).toBeTruthy();
+    const rawPutBody = putCall?.[1]?.body;
+    const putBody = JSON.parse(typeof rawPutBody === "string" ? rawPutBody : "{}") as {
+      job_classes: Record<string, { model: string }>;
+    };
+    expect(putBody.job_classes.extraction?.model).toBe("gemini-2.5-flash");
+
     await user.click(screen.getByRole("button", { name: /Test connection/i }));
     await screen.findByText(/connectivity & schema check passed/i);
 

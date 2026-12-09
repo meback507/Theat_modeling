@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from tmp.core.common.capabilities import compute_rules_only_capabilities
+from tmp.core.common.capabilities import compute_rules_only_capabilities, merge_llm_settings
 from tmp.core.common.config import AppSettings
 from tmp.core.common.db import require_tenant_id, tenant_session
 from tmp.core.common.exceptions import ConfigurationError
@@ -71,6 +71,16 @@ def _default_taxonomies() -> list[
     Literal["cwe", "capec", "attack", "owasp_api", "owasp_llm", "atlas"]
 ]:
     return ["cwe", "capec", "attack", "owasp_api"]
+
+
+def load_effective_llm_settings(
+    session: Session,
+    settings: AppSettings,
+) -> tuple[AppSettings, dict[str, Any] | None]:
+    """Load tenant LLM settings from Postgres and merge onto AppSettings (FR-S-1)."""
+    row = PlatformRepository(session).get_setting(LLM_SETTINGS_KEY)
+    db_cfg = dict(row.value) if row is not None and isinstance(row.value, dict) else None
+    return merge_llm_settings(settings, db_cfg), db_cfg
 
 
 LLMPruner = Callable[[Session, dt.datetime, bool], int]
@@ -476,6 +486,12 @@ class PlatformSettingsService:
             if row is not None and isinstance(row.value, dict):
                 merged.update(row.value)
             return self._to_llm_view(merged)
+
+    def get_raw_llm_setting(self, tenant_id: uuid.UUID) -> dict[str, Any] | None:
+        """Read raw persisted tenant LLM config dict under tenant RLS."""
+        with tenant_session(self._require_factory(), tenant_id) as session:
+            row = PlatformRepository(session).get_setting(LLM_SETTINGS_KEY)
+            return dict(row.value) if row is not None and isinstance(row.value, dict) else None
 
     def update_llm_settings(
         self,

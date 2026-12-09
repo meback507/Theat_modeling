@@ -150,6 +150,8 @@ def test_FR_A_1_resolve_secret_key_and_openapi_routes(
     for expected in (
         "/api/v1/auth/login",
         "/api/v1/auth/logout",
+        "/api/v1/auth/setup-status",
+        "/api/v1/auth/bootstrap",
         "/api/v1/me",
         "/api/v1/users",
         "/api/v1/users/{user_id}",

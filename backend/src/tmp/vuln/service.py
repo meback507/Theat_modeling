@@ -15,7 +15,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from tmp.core.common.capabilities import compute_rules_only_capabilities
+from tmp.core.common.capabilities import compute_rules_only_capabilities, merge_llm_settings
 from tmp.core.common.config import AppSettings
 from tmp.core.common.db import require_tenant_id, tenant_session
 from tmp.core.common.exceptions import (
@@ -302,6 +302,7 @@ class VulnService:
         artifact_store: ArtifactStore,
         settings: AppSettings,
         provider_getter: Callable[[], LLMProvider | None] | None = None,
+        llm_settings_getter: Callable[[uuid.UUID], dict[str, Any] | None] | None = None,
         on_import_completed: Callable[[uuid.UUID, dict[str, Any]], None] | None = None,
         rls_role: str | None = "tmp_vuln_runtime",
     ) -> None:
@@ -309,6 +310,7 @@ class VulnService:
         self._artifact_store = artifact_store
         self._settings = settings
         self._provider_getter = provider_getter
+        self._llm_settings_getter = llm_settings_getter
         self._on_import_completed = on_import_completed
         self._rls_role = rls_role
 
@@ -320,12 +322,20 @@ class VulnService:
     def _tenant_session(self, tenant_id: uuid.UUID) -> AbstractContextManager[Session]:
         return tenant_session(self._require_factory(), tenant_id, rls_role=self._rls_role)
 
-    def _active_gateway(self) -> LLMGateway | None:
+    def _active_gateway(self, tenant_id: uuid.UUID) -> LLMGateway | None:
         provider = self._provider_getter() if self._provider_getter is not None else None
-        caps = compute_rules_only_capabilities(settings=self._settings, provider_override=provider)
+        db_llm_cfg = (
+            self._llm_settings_getter(tenant_id) if self._llm_settings_getter is not None else None
+        )
+        eff_settings = merge_llm_settings(self._settings, db_llm_cfg)
+        caps = compute_rules_only_capabilities(
+            settings=eff_settings,
+            db_llm_config=db_llm_cfg,
+            provider_override=provider,
+        )
         if caps.rules_only_mode:
             return None
-        return LLMGateway(settings=self._settings, provider=provider)
+        return LLMGateway(settings=eff_settings, provider=provider)
 
     def freeze_snapshot(
         self,
@@ -527,7 +537,7 @@ class VulnService:
                     raise NotFoundError(f"Snapshot {snapshot_id} was not found")
                 snapshot_candidates = extract_snapshot_nodes(dict(snap_row.otm or {}))
 
-            gateway = self._active_gateway() if snapshot_candidates else None
+            gateway = self._active_gateway(tenant_id) if snapshot_candidates else None
 
             if clean_idem is not None:
                 existing_imports = repo.find_imports_by_idempotency_key(clean_idem)
@@ -1155,7 +1165,7 @@ class VulnService:
             otm_doc = dict(snap.otm or {})
             nodes_by_id = {c.node_id: c for c in extract_snapshot_nodes(otm_doc)}
 
-            gateway = self._active_gateway() if use_llm_explanation else None
+            gateway = self._active_gateway(tenant_id) if use_llm_explanation else None
             created_dtos: list[VulnAssessmentDTO] = []
 
             for grp in groups:

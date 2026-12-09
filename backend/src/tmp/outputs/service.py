@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from tmp.core.common.capabilities import compute_rules_only_capabilities
 from tmp.core.common.config import AppSettings
 from tmp.core.common.db import require_tenant_id, tenant_session
 from tmp.core.common.exceptions import NotFoundError, ServiceUnavailableError, ValidationError
@@ -40,6 +41,7 @@ from tmp.core.model.orm import (
 from tmp.core.model.platform_settings import (
     BRANDING_SETTINGS_KEY,
     ReportBrandingSettingsPayload,
+    load_effective_llm_settings,
 )
 from tmp.core.model.repos_identity import PlatformRepository
 from tmp.outputs.dfd import (
@@ -226,8 +228,17 @@ class OutputsService:
             if version is None:
                 raise NotFoundError(f"Model version {version_id} was not found")
 
-            llm_enabled = provider is not None or bool(self._settings.llm.providers)
-            gw = LLMGateway(settings=self._settings, provider=provider) if llm_enabled else None
+            eff_settings, db_llm_cfg = load_effective_llm_settings(session, self._settings)
+            rules_cap = compute_rules_only_capabilities(
+                eff_settings,
+                db_llm_config=db_llm_cfg,
+                provider_override=provider,
+            )
+            gw = (
+                LLMGateway(settings=eff_settings, provider=provider)
+                if not rules_cap.rules_only_mode
+                else None
+            )
             res = generate_requirements_and_tests_for_version(
                 session=session,
                 tenant_id=tenant_id,
@@ -409,10 +420,16 @@ class OutputsService:
                     )
                     for a in asm_rows
                 ]
-                use_llm_sum = bool(opts.get("use_llm_summary", True)) and (
-                    provider is not None or bool(self._settings.llm.providers)
+                eff_settings, db_llm_cfg = load_effective_llm_settings(session, self._settings)
+                rules_cap = compute_rules_only_capabilities(
+                    eff_settings,
+                    db_llm_config=db_llm_cfg,
+                    provider_override=provider,
                 )
-                gw = LLMGateway(settings=self._settings, provider=provider) if use_llm_sum else None
+                use_llm_sum = (
+                    bool(opts.get("use_llm_summary", True)) and not rules_cap.rules_only_mode
+                )
+                gw = LLMGateway(settings=eff_settings, provider=provider) if use_llm_sum else None
                 summary = generate_report_summary_with_gateway(
                     meta=meta,
                     rows=export_rows,

@@ -168,6 +168,21 @@ def _sanitize_git_ref(ref: str) -> str:
     return trimmed
 
 
+def _sanitize_git_clone_error(stderr: str, https_token: str | None) -> str:
+    """Extract a concise, secret-redacted error line from failed git clone stderr."""
+    cleaned = stderr
+    if https_token:
+        cleaned = cleaned.replace(https_token, "***")
+    cleaned = re.sub(r"://[^/@\s]+@", "://***@", cleaned)
+    lines = [line.strip() for line in cleaned.splitlines() if line.strip()]
+    if not lines:
+        return ""
+    for line in reversed(lines):
+        if line.lower().startswith(("fatal:", "error:")):
+            return line[:180]
+    return lines[-1][:180]
+
+
 def _compute_tree_pin(files: list[AcquiredFile]) -> str:
     hasher = hashlib.sha256()
     for item in sorted(files, key=lambda f: f.rel_path):
@@ -557,7 +572,14 @@ def _create_askpass_script(scratch_dir: Path) -> Path:
         script.write_text("@echo off\necho %TMP_GIT_TOKEN%\n", encoding="utf-8")
         return script
     script = scratch_dir / "askpass.sh"
-    script.write_text("#!/bin/sh\nprintf '%s\\n' \"$TMP_GIT_TOKEN\"\n", encoding="utf-8")
+    script.write_text(
+        "#!/bin/sh\n"
+        'case "${1:-}" in\n'
+        "  *Username*|*username*) printf '%s\\n' \"x-access-token\" ;;\n"
+        "  *) printf '%s\\n' \"$TMP_GIT_TOKEN\" ;;\n"
+        "esac\n",
+        encoding="utf-8",
+    )
     script.chmod(0o700)
     return script
 
@@ -626,12 +648,10 @@ def acquire_git(
             "--depth",
             "1",
             "--no-tags",
-            "--branch",
-            clean_ref,
-            "--",
-            sanitized_url,
-            str(clone_target),
         ]
+        if clean_ref != "HEAD":
+            clone_cmd.extend(["--branch", clean_ref])
+        clone_cmd.extend(["--", sanitized_url, str(clone_target)])
         # Never execute subprocess inside repo dir: cwd stays in scratch_parent
         clone_proc = subprocess.run(  # noqa: S603  # nosec B603
             clone_cmd,
@@ -644,7 +664,12 @@ def acquire_git(
             check=False,
         )
         if clone_proc.returncode != 0:
-            raise ValidationError("Git repository clone failed or ref was not found")
+            detail = _sanitize_git_clone_error(clone_proc.stderr, https_token)
+            raise ValidationError(
+                f"Git repository clone failed: {detail}"
+                if detail
+                else "Git repository clone failed or ref was not found"
+            )
 
         rev_cmd = [git_bin, "-C", str(clone_target), "rev-parse", "HEAD"]
         rev_proc = subprocess.run(  # noqa: S603  # nosec B603

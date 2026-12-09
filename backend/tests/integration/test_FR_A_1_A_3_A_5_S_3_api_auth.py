@@ -529,3 +529,86 @@ def test_FR_A_1_login_rate_limiting_works(
     assert limited.status_code == 429
     assert limited.json()["error"]["code"] == "rate_limited"
     assert "Retry-After" in limited.headers
+
+
+def test_FR_A_1_first_time_setup_bootstrap_is_once_only_and_audited(
+    migrated_engine: Engine,
+    postgres_url: str,
+) -> None:
+    """FR-A-1, FR-A-5: Empty database allows one-time Admin bootstrap, then fails closed (409)."""
+    settings = _test_settings(postgres_url, login_limit=20)
+    app = create_app(settings=settings)
+    client = TestClient(app, base_url="https://testserver")
+
+    # 1. Fresh DB with zero users advertises setup needed
+    status_before = client.get("/api/v1/auth/setup-status")
+    assert status_before.status_code == 200
+    assert status_before.json() == {"needs_setup": True}
+
+    # 2. Validation enforces email shape & minimum password length
+    bad_pw = client.post(
+        "/api/v1/auth/bootstrap",
+        json={
+            "email": "owner@first.example",
+            "name": "First Admin",
+            "password": "short",
+            "workspace_name": "acme",
+        },
+    )
+    assert bad_pw.status_code == 422
+
+    # 3. Valid bootstrap creates tenant + Admin user, sets auth cookies, and records audit event
+    setup_pw = "First-Admin-Pass-2026!"
+    boot = client.post(
+        "/api/v1/auth/bootstrap",
+        json={
+            "email": "Owner@First.Example",
+            "name": "First Admin",
+            "password": setup_pw,
+            "workspace_name": "acme",
+        },
+    )
+    assert boot.status_code == 201, boot.text
+    boot_body = boot.json()
+    assert boot_body["email"] == "owner@first.example"
+    assert boot_body["name"] == "First Admin"
+    assert boot_body["role"] == "admin"
+    assert boot.cookies.get("tmp_session")
+    csrf = boot.cookies.get("tmp_csrf") or ""
+    assert csrf
+
+    # Session works immediately for /me and /audit without separate login
+    me = client.get("/api/v1/me")
+    assert me.status_code == 200
+    assert me.json()["email"] == "owner@first.example"
+    audits = client.get("/api/v1/audit")
+    assert audits.status_code == 200
+    audit_actions = [item["action"] for item in audits.json()["items"]]
+    assert "auth.bootstrap_admin" in audit_actions
+    assert setup_pw not in audits.text
+
+    # 4. Subsequent setup-status returns False and second bootstrap is rejected with 409 Conflict
+    status_after = client.get("/api/v1/auth/setup-status")
+    assert status_after.status_code == 200
+    assert status_after.json() == {"needs_setup": False}
+
+    second = client.post(
+        "/api/v1/auth/bootstrap",
+        json={
+            "email": "attacker@first.example",
+            "name": "Second",
+            "password": "Another-Strong-Password-1!",
+        },
+    )
+    assert second.status_code == 409
+    assert second.json()["error"]["code"] == "conflict"
+
+    # 5. Can log out and sign back in with the newly bootstrapped credentials
+    out = client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": csrf})
+    assert out.status_code == 200
+    relogin = client.post(
+        "/api/v1/auth/login",
+        json={"email": "owner@first.example", "password": setup_pw},
+    )
+    assert relogin.status_code == 200
+    assert relogin.json()["role"] == "admin"

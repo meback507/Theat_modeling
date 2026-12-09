@@ -34,7 +34,7 @@ from tmp.core.model.orm import (
     ThreatORM,
     ThreatTargetORM,
 )
-from tmp.core.model.repos_identity import PlatformRepository
+from tmp.core.model.platform_settings import load_effective_llm_settings
 from tmp.core.model.run_service import StageExecutionOutcome, StageExecutionResult
 from tmp.verification.checks import (
     FactSnapshotForCheck,
@@ -254,19 +254,14 @@ def execute_verifying_stage(
             artifact_store=store,
         )
 
-        llm_setting_row = PlatformRepository(session).get_setting("llm")
-        db_llm_cfg = (
-            dict(llm_setting_row.value)
-            if llm_setting_row is not None and isinstance(llm_setting_row.value, dict)
-            else None
-        )
+        eff_settings, db_llm_cfg = load_effective_llm_settings(session, settings)
         rules_cap = compute_rules_only_capabilities(
-            settings,
+            eff_settings,
             db_llm_config=db_llm_cfg,
             provider_override=provider,
         )
         llm_enabled = not rules_cap.rules_only_mode
-        gateway = LLMGateway(settings=settings, provider=provider) if llm_enabled else None
+        gateway = LLMGateway(settings=eff_settings, provider=provider) if llm_enabled else None
         if not llm_enabled:
             warnings.append("llm_unavailable_deterministic_only")
             warnings.append("rules_only_mode")

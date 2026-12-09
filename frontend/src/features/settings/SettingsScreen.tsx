@@ -5,6 +5,7 @@ import { ApiError, formatApiError } from "../../api/client";
 import type {
   AdaptersSettingsPayload,
   FrameworkSettingsPayload,
+  LLMJobClassSetting,
   LLMSettingsResponse,
   LLMSettingsUpdateRequest,
   LLMTestResponse,
@@ -50,6 +51,17 @@ import {
 } from "../../components/inputs/Controls";
 import type { MeUser, RoleName, ThemeMode } from "../../design/types";
 
+const JOB_CLASS_ORDER = ["extraction", "reasoning", "vision", "reporting"] as const;
+
+const JOB_CLASS_DEFAULTS: Record<(typeof JOB_CLASS_ORDER)[number], LLMJobClassSetting> = {
+  extraction: { provider: "primary", model: "configured-in-settings", max_tokens: 2000, temperature: 0 },
+  reasoning: { provider: "primary", model: "configured-in-settings", max_tokens: 6000, temperature: 0.2 },
+  vision: { provider: "primary", model: "configured-in-settings", max_tokens: 3000, temperature: 0 },
+  reporting: { provider: "primary", model: "configured-in-settings", max_tokens: 4000, temperature: 0.3 },
+};
+
+const ENV_VAR_NAME_RE = /^[A-Z][A-Z0-9_]{1,127}$/;
+
 type SettingsTabId =
   | "llm"
   | "frameworks"
@@ -94,10 +106,10 @@ export function SettingsScreen({
   const [riskDraft, setRiskDraft] = useState<RiskSettingsPayload | null>(null);
   const [retDraft, setRetDraft] = useState<RetentionSettingsPayload | null>(null);
 
-  const [newProvName, setNewProvName] = useState("secondary");
+  const [newProvName, setNewProvName] = useState("primary");
   const [newProvKind, setNewProvKind] = useState<"anthropic" | "openai" | "gemini" | "openai_compatible" | "mock">("openai_compatible");
-  const [newProvBase, setNewProvBase] = useState("https://llm.internal/v1");
-  const [newProvEnv, setNewProvEnv] = useState("LLM_API_KEY");
+  const [newProvBase, setNewProvBase] = useState("");
+  const [newProvEnv, setNewProvEnv] = useState("");
 
   const [newEmail, setNewEmail] = useState("");
   const [newName, setNewName] = useState("");
@@ -232,6 +244,34 @@ export function SettingsScreen({
       />
     );
   }
+
+  const trimmedEnvName = newProvEnv.trim();
+  const envNameError =
+    trimmedEnvName.length > 0 && !ENV_VAR_NAME_RE.test(trimmedEnvName)
+      ? "Enter an uppercase env var name (e.g. GEMINI_API_KEY), never the raw key."
+      : undefined;
+
+  const updateJobClass = (
+    jobKey: (typeof JOB_CLASS_ORDER)[number],
+    patch: Partial<LLMJobClassSetting>,
+  ) => {
+    if (!llmDraft) return;
+    const fallbackProv = llmDraft.providers[0]?.name ?? "primary";
+    const existing = llmDraft.job_classes[jobKey] ?? {
+      ...JOB_CLASS_DEFAULTS[jobKey],
+      provider: fallbackProv,
+    };
+    setLlmDraft({
+      ...llmDraft,
+      job_classes: {
+        ...llmDraft.job_classes,
+        [jobKey]: {
+          ...existing,
+          ...patch,
+        },
+      },
+    });
+  };
 
   const handleSaveLlm = async (ev: SyntheticEvent<HTMLFormElement>) => {
     ev.preventDefault();
@@ -526,6 +566,8 @@ export function SettingsScreen({
               />
               <TextField
                 label="API base URL"
+                placeholder="Blank for cloud default, or https://.../v1"
+                hint="Blank for native Gemini; include full OpenAI base path for OpenAI-compatible."
                 value={newProvBase}
                 onChange={(e) => {
                   setNewProvBase(e.target.value);
@@ -533,26 +575,36 @@ export function SettingsScreen({
               />
               <TextField
                 label="API key env var name"
+                placeholder="e.g. GEMINI_API_KEY"
+                hint="Env var name only; set the actual key value in server .env."
+                error={envNameError}
                 value={newProvEnv}
                 onChange={(e) => {
                   setNewProvEnv(e.target.value);
                 }}
               />
             </div>
-            <div className="mt-2 flex justify-end">
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <p className="m-0 text-xs text-ink-2">
+                Click Add provider to stage it above, then set models below and click Save LLM settings.
+              </p>
               <Button
                 size="sm"
                 variant="secondary"
+                disabled={!newProvName.trim() || Boolean(envNameError)}
                 onClick={() => {
+                  const cleanName = newProvName.trim();
+                  const cleanBase = newProvBase.trim();
+                  const cleanEnv = trimmedEnvName;
                   setLlmDraft({
                     ...llmDraft,
                     providers: [
                       ...llmDraft.providers,
                       {
-                        name: newProvName,
+                        name: cleanName,
                         kind: newProvKind,
-                        api_base: newProvBase || null,
-                        api_key_env: newProvEnv || null,
+                        api_base: cleanBase || null,
+                        api_key_env: cleanEnv || null,
                         redaction_required: true,
                       },
                     ],
@@ -562,6 +614,71 @@ export function SettingsScreen({
                 <Plus size={13} aria-hidden="true" />
                 <span>Add provider</span>
               </Button>
+            </div>
+          </div>
+
+          <div className="rounded-[var(--radius-control)] border border-rule bg-surface p-4">
+            <h3 className="m-0 mb-1 text-sm font-semibold text-ink">Models per job class</h3>
+            <p className="m-0 mb-3 text-xs text-ink-2">
+              Bind each pipeline stage to a configured provider name and model ID before testing or running analysis.
+            </p>
+            <div className="flex flex-col gap-3">
+              {JOB_CLASS_ORDER.map((jobKey) => {
+                const jobCfg = llmDraft.job_classes[jobKey] ?? {
+                  ...JOB_CLASS_DEFAULTS[jobKey],
+                  provider: llmDraft.providers[0]?.name ?? "primary",
+                };
+                return (
+                  <div
+                    key={jobKey}
+                    className="grid gap-2 border-t border-rule pt-3 md:grid-cols-4"
+                  >
+                    <TextField
+                      label={`${jobKey} provider`}
+                      value={jobCfg.provider}
+                      onChange={(e) => {
+                        updateJobClass(jobKey, { provider: e.target.value });
+                      }}
+                    />
+                    <TextField
+                      label={`${jobKey} model`}
+                      placeholder="Set provider model id"
+                      value={jobCfg.model}
+                      onChange={(e) => {
+                        updateJobClass(jobKey, { model: e.target.value });
+                      }}
+                    />
+                    <TextField
+                      label={`${jobKey} max tokens`}
+                      type="number"
+                      min={128}
+                      max={128000}
+                      value={String(jobCfg.max_tokens)}
+                      onChange={(e) => {
+                        updateJobClass(jobKey, {
+                          max_tokens: Number(e.target.value) || JOB_CLASS_DEFAULTS[jobKey].max_tokens,
+                        });
+                      }}
+                    />
+                    <TextField
+                      label={`${jobKey} temperature`}
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="1"
+                      value={String(jobCfg.temperature)}
+                      onChange={(e) => {
+                        const parsed = Number(e.target.value);
+                        updateJobClass(jobKey, {
+                          temperature: Number.isNaN(parsed)
+                            ? JOB_CLASS_DEFAULTS[jobKey].temperature
+                            : parsed,
+                        });
+                      }}
+                    />
+                  </div>
+                );
+              })}
             </div>
           </div>
 

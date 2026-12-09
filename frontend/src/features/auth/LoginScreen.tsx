@@ -4,8 +4,10 @@ import type { OidcConfigResponse } from "../../api/auth";
 import {
   ApiError,
   beginOidcAuthorize,
+  bootstrapAdmin,
   exchangeOidcCallback,
   getOidcConfig,
+  getSetupStatus,
   login,
 } from "../../api/auth";
 import { Banner, ErrorState } from "../../components/feedback/Feedback";
@@ -43,6 +45,10 @@ export function LoginScreen({
   const hasInitialOidcCallback = Boolean(
     initialParams.get("code") && initialParams.get("state"),
   );
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [setupWorkspace, setSetupWorkspace] = useState("default");
+  const [setupName, setSetupName] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [totpCode, setTotpCode] = useState("");
@@ -57,6 +63,14 @@ export function LoginScreen({
 
   useEffect(() => {
     let cancelled = false;
+    void getSetupStatus()
+      .then((status) => {
+        if (!cancelled && status.needs_setup) {
+          setNeedsSetup(true);
+        }
+      })
+      .catch(() => undefined);
+
     void getOidcConfig()
       .then((cfg) => {
         if (!cancelled && cfg.enabled) {
@@ -108,6 +122,33 @@ export function LoginScreen({
     }
   };
 
+  const handleBootstrap = async (ev: SyntheticEvent<HTMLFormElement>) => {
+    ev.preventDefault();
+    setErrorMessage(null);
+    if (password.length < 8) {
+      setErrorMessage("Password must be at least 8 characters long.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setErrorMessage("Passwords do not match. Re-enter both password fields.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const me = await bootstrapAdmin({
+        email: email.trim(),
+        password,
+        ...(setupName.trim() ? { name: setupName.trim() } : {}),
+        ...(setupWorkspace.trim() ? { workspace_name: setupWorkspace.trim() } : {}),
+      });
+      onSuccess(me);
+    } catch (err) {
+      setErrorMessage(formatAuthError(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (ev: SyntheticEvent<HTMLFormElement>) => {
     ev.preventDefault();
     setErrorMessage(null);
@@ -134,9 +175,13 @@ export function LoginScreen({
     <main className="flex min-h-screen items-center justify-center bg-paper p-4 text-ink">
       <section className="w-full max-w-md rounded-[var(--radius-float)] border border-rule bg-surface p-6 shadow-[var(--shadow-float)]">
         <div className="mb-4 border-b border-rule pb-3">
-          <h1 className="m-0 text-lg font-semibold text-ink">Threat Modeling Platform</h1>
+          <h1 className="m-0 text-lg font-semibold text-ink">
+            {needsSetup ? "Create Administrator Account" : "Threat Modeling Platform"}
+          </h1>
           <p className="m-0 mt-1 text-sm text-ink-2">
-            Sign in with your workspace account to review models and evidence.
+            {needsSetup
+              ? "No accounts exist yet. Set up your initial Admin login for this workspace."
+              : "Sign in with your workspace account to review models and evidence."}
           </p>
         </div>
 
@@ -151,96 +196,175 @@ export function LoginScreen({
           </div>
         ) : null}
 
-        {oidcStatus ? (
-          <div className="mb-4 flex flex-col gap-2">
-            <Banner variant="info" banner={{ type: "stale-snapshot", message: oidcStatus.message }} />
-            {oidcStatus.authorizeUrl ? (
-              <a
-                href={oidcStatus.authorizeUrl}
-                className="text-xs font-medium text-accent underline"
-              >
-                Continue to {oidcConfig?.provider_name ?? "identity provider"}
-              </a>
-            ) : null}
-          </div>
-        ) : null}
-
-        <form
-          onSubmit={(ev) => {
-            void handleSubmit(ev);
-          }}
-          className="flex flex-col gap-3"
-        >
-          <TextField
-            label="Email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
+        {needsSetup ? (
+          <form
+            onSubmit={(ev) => {
+              void handleBootstrap(ev);
             }}
-            placeholder="engineer@example.com"
-          />
-          <TextField
-            label="Password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-            }}
-          />
-
-          {showTotp ? (
+            className="flex flex-col gap-3"
+          >
             <TextField
-              label="Authenticator code (TOTP)"
-              inputMode="numeric"
-              maxLength={8}
-              value={totpCode}
+              label="Admin email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
               onChange={(e) => {
-                setTotpCode(e.target.value);
+                setEmail(e.target.value);
               }}
-              hint="Enter the 6-digit verification code if TOTP is enabled."
+              placeholder="admin@example.com"
             />
-          ) : (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="self-start"
-              onClick={() => {
-                setShowTotp(true);
+            <TextField
+              label="Display name"
+              autoComplete="name"
+              value={setupName}
+              onChange={(e) => {
+                setSetupName(e.target.value);
               }}
-            >
-              Use authenticator code (TOTP)
-            </Button>
-          )}
+              placeholder="Workspace Admin"
+            />
+            <TextField
+              label="Workspace name"
+              value={setupWorkspace}
+              onChange={(e) => {
+                setSetupWorkspace(e.target.value);
+              }}
+              placeholder="default"
+            />
+            <TextField
+              label="Password"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+              }}
+              hint="Minimum 8 characters."
+            />
+            <TextField
+              label="Confirm password"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              value={confirmPassword}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+              }}
+            />
 
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
               <Button type="submit" variant="primary" disabled={submitting}>
-                {submitting ? "Signing in..." : "Sign in"}
+                {submitting ? "Creating account..." : "Create admin & sign in"}
               </Button>
-              {oidcConfig?.enabled ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setErrorMessage(null);
+                  setNeedsSetup(false);
+                }}
+              >
+                Already have an account? Sign in
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <>
+            {oidcStatus ? (
+              <div className="mb-4 flex flex-col gap-2">
+                <Banner variant="info" banner={{ type: "stale-snapshot", message: oidcStatus.message }} />
+                {oidcStatus.authorizeUrl ? (
+                  <a
+                    href={oidcStatus.authorizeUrl}
+                    className="text-xs font-medium text-accent underline"
+                  >
+                    Continue to {oidcConfig?.provider_name ?? "identity provider"}
+                  </a>
+                ) : null}
+              </div>
+            ) : null}
+
+            <form
+              onSubmit={(ev) => {
+                void handleSubmit(ev);
+              }}
+              className="flex flex-col gap-3"
+            >
+              <TextField
+                label="Email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                }}
+                placeholder="engineer@example.com"
+              />
+              <TextField
+                label="Password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                }}
+              />
+
+              {showTotp ? (
+                <TextField
+                  label="Authenticator code (TOTP)"
+                  inputMode="numeric"
+                  maxLength={8}
+                  value={totpCode}
+                  onChange={(e) => {
+                    setTotpCode(e.target.value);
+                  }}
+                  hint="Enter the 6-digit verification code if TOTP is enabled."
+                />
+              ) : (
                 <Button
-                  variant="secondary"
-                  disabled={submitting}
+                  size="sm"
+                  variant="ghost"
+                  className="self-start"
                   onClick={() => {
-                    void handleOidcStart();
+                    setShowTotp(true);
                   }}
                 >
-                  Sign in with {oidcConfig.provider_name}
+                  Use authenticator code (TOTP)
                 </Button>
-              ) : null}
-            </div>
-            {showDesignLink && onOpenDesign ? (
-              <Button size="sm" variant="ghost" onClick={onOpenDesign}>
-                Component gallery
-              </Button>
-            ) : null}
-          </div>
-        </form>
+              )}
+
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="submit" variant="primary" disabled={submitting}>
+                    {submitting ? "Signing in..." : "Sign in"}
+                  </Button>
+                  {oidcConfig?.enabled ? (
+                    <Button
+                      variant="secondary"
+                      disabled={submitting}
+                      onClick={() => {
+                        void handleOidcStart();
+                      }}
+                    >
+                      Sign in with {oidcConfig.provider_name}
+                    </Button>
+                  ) : null}
+                </div>
+                {showDesignLink && onOpenDesign ? (
+                  <Button size="sm" variant="ghost" onClick={onOpenDesign}>
+                    Component gallery
+                  </Button>
+                ) : null}
+              </div>
+            </form>
+          </>
+        )}
       </section>
     </main>
   );

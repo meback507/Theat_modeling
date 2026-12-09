@@ -14,7 +14,10 @@
           "condition": {"type": "string"},
           "verdict": {"enum": ["yes", "no", "unknown"]},
           "evidence_ids": {"type": "array", "items": {"type": "string"}},
-          "quote_location": {"type": "string"}
+          "quote_location": {
+            "type": "string",
+            "description": "1-based line numbers formatted as E<n>:<start_line>-<end_line> (never character offsets) within the data ref line range, or empty string when unknown."
+          }
         }
       }
     },

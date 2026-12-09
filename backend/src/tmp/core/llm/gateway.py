@@ -89,6 +89,8 @@ class LLMGateway:
             if item.get("name") == job_cfg.provider:
                 provider_cfg = dict(item)
                 break
+        if not provider_cfg and len(self._settings.llm.providers) == 1:
+            provider_cfg = dict(self._settings.llm.providers[0])
         return job_cfg, provider_cfg
 
     def _confidence_cap_for(self, job_class: str) -> float:
@@ -164,8 +166,18 @@ class LLMGateway:
         api_key = os.environ.get(str(api_key_env)) if api_key_env else None
         api_base = provider_cfg.get("api_base")
         model_name = job_cfg.model
-        if provider_cfg.get("kind") == "openai_compatible" and not model_name.startswith("openai/"):
+        provider_kind = provider_cfg.get("kind")
+        if provider_kind == "openai_compatible" and not model_name.startswith("openai/"):
             model_name = f"openai/{model_name}"
+        elif provider_kind == "gemini":
+            if "/" not in model_name:
+                model_name = f"gemini/{model_name}"
+            if api_base:
+                # LiteLLM's Gemini adapter appends v1beta/models/* onto api_base automatically.
+                clean_base = str(api_base).strip().rstrip("/")
+                if clean_base.endswith("/v1beta") or clean_base.endswith("/v1"):
+                    clean_base = clean_base.rsplit("/", 1)[0]
+                api_base = clean_base or None
 
         if request.temperature_override is not None:
             temperature = request.temperature_override
@@ -239,6 +251,7 @@ class LLMGateway:
                 current_user_prompt = (
                     f"{assembled.user_prompt}\n\n"
                     f"Previous response failed validation: {last_error}. "
+                    "Any quote_location must use 1-based line numbers within the data ref range. "
                     "Return a single valid JSON object matching the schema."
                 )
 

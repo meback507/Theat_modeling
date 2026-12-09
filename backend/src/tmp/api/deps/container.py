@@ -8,10 +8,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from tmp.core.common.capabilities import merge_llm_settings
 from tmp.core.common.config import (
     AppSettings,
-    LLMJobClassConfig,
-    LLMSettings,
     load_settings,
     resolve_secret_key,
 )
@@ -125,21 +124,9 @@ def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
         app_cfg: AppSettings,
         db_llm_cfg: dict[str, Any],
     ) -> tuple[bool, str, str, str, str | None, str]:
-        providers_raw = list(db_llm_cfg.get("providers") or app_cfg.llm.providers)
-        job_raw = dict(db_llm_cfg.get("job_classes") or {})
-        job_classes: dict[str, LLMJobClassConfig] = dict(app_cfg.llm.job_classes)
-        for jk, jv in job_raw.items():
-            if isinstance(jv, dict):
-                job_classes[str(jk)] = LLMJobClassConfig.model_validate(jv)
-        eff_llm = LLMSettings(
-            redaction_required=bool(db_llm_cfg.get("redaction_required", True)),
-            log_mode=str(db_llm_cfg.get("log_mode", "metadata_only")),
-            rules_only=bool(db_llm_cfg.get("rules_only", False)),
-            stability_sample_size=int(db_llm_cfg.get("stability_sample_size", 0)),
-            providers=providers_raw,
-            job_classes=job_classes,
-        )
-        eff_settings = app_cfg.model_copy(update={"llm": eff_llm})
+        eff_settings = merge_llm_settings(app_cfg, db_llm_cfg)
+        providers_raw = eff_settings.llm.providers
+        job_classes = eff_settings.llm.job_classes
         provider_override = runtime_box[0].llm_provider_override if runtime_box else None
         gw = LLMGateway(settings=eff_settings, provider=provider_override)
         verify_job = job_classes.get("reasoning") or next(iter(job_classes.values()), None)
@@ -149,6 +136,15 @@ def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
             else (str(providers_raw[0].get("name", "primary")) if providers_raw else "primary")
         )
         model_name = verify_job.model if verify_job is not None else "configured-in-settings"
+        if not model_name or model_name == "configured-in-settings":
+            return (
+                False,
+                "configuration_error",
+                prov_name,
+                model_name or "unconfigured",
+                "llm_model_not_configured",
+                "Configure a model name under LLM Settings job classes before testing.",
+            )
         try:
             outcome = gw.invoke(
                 GatewayRequest(
@@ -253,6 +249,7 @@ def build_runtime(settings: AppSettings | None = None) -> AppRuntime:
             artifact_store=artifact_store,
             settings=cfg,
             provider_getter=lambda: runtime_box[0].llm_provider_override if runtime_box else None,
+            llm_settings_getter=platform_settings_service.get_raw_llm_setting,
         ),
         estate_service=EstateService(
             session_factory=session_factory,

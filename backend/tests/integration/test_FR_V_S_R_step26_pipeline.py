@@ -1079,3 +1079,212 @@ def test_FR_R_3_R_5_R_8_suppressions_expiry_tasks_and_signed_notifications(
         unread_only=True,
     )
     assert any(n.event_type == "risk_acceptance.expiring" for n in unread_for_owner)
+
+
+def test_FR_S_1_db_llm_settings_drive_pipeline_stages_and_test_guard(
+    postgres_url: str,
+    migrated_engine: Engine,
+    tenant: TenantPair,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FR-S-1, FR-L-2: Stages use DB-saved LLM providers/models even when YAML has none."""
+    monkeypatch.setenv("TEST_STEP_GEMINI_KEY", "gem-db-test-secret")
+    factory = create_session_factory(migrated_engine)
+    # Deliberately start from defaults where llm.providers == [] and model == configured-in-settings
+    settings = _settings_for(postgres_url, tmp_path)
+    app = create_app(settings)
+
+    with tenant_session(factory, tenant.tenant_a) as session:
+        admin = UserRepository(session).create_user(
+            email="llm-admin@alpha.test",
+            name="Admin",
+            password_hash=hash_password("AdminPass!123"),
+            role=Role.ADMIN,
+        )
+        proj = ProjectRepository(session).create_project(
+            kind="application", name="db-llm-app", created_by=admin.id
+        )
+        run = RunORM(
+            id=uuid7(),
+            tenant_id=tenant.tenant_a,
+            project_id=proj.id,
+            approach="code",
+            status=RunStatus.THREAT_GENERATION,
+            config={"methodology": "stride", "taxonomies": ["cwe"]},
+            created_by=admin.id,
+        )
+        session.add(run)
+        session.flush()
+        svc = ModelService(session)
+        ver = svc.create_version(project_id=proj.id, run_id=run.id, label="v1")
+        run.result_version_id = ver.id
+        comp = svc.upsert_node(
+            version_id=ver.id,
+            node_type="component",
+            identity="orders-api",
+            name="orders-api",
+            layer=Layer.DESIGN_CODE,
+            evidence=[
+                EvidenceInput(
+                    kind="file",
+                    ref="app.py",
+                    range={"start_line": 1, "end_line": 5},
+                    excerpt_redacted="app = FastAPI()",
+                )
+            ],
+        )
+        ep = svc.upsert_node(
+            version_id=ver.id,
+            node_type="app.http_endpoint",
+            identity="GET /orders/{id}",
+            name="GET /orders/{id}",
+            parent_node_id=comp.id,
+            layer=Layer.APIS_INTEGRATIONS,
+            evidence=[
+                EvidenceInput(
+                    kind="file",
+                    ref="app.py",
+                    range={"start_line": 1, "end_line": 5},
+                    excerpt_redacted="@app.get('/orders/{id}')\ndef get_order(): ...",
+                )
+            ],
+        )
+        svc.upsert_fact(
+            version_id=ver.id,
+            subject_kind="node",
+            subject_id=ep.id,
+            key="authn.required",
+            value=False,
+            source_type=SourceType.DETERMINISTIC,
+            confidence=0.9,
+            status=FactStatus.CONFIRMED,
+            evidence=[
+                EvidenceInput(kind="file", ref="app.py", range={"start_line": 1, "end_line": 5})
+            ],
+            searched=["app.py"],
+        )
+        session.commit()
+        run_id = run.id
+
+    with TestClient(app) as client:
+        hdrs = _login(client, "llm-admin@alpha.test", "AdminPass!123")
+        # Saving provider without changing default 'configured-in-settings' fails test guard cleanly
+        r_prov_only = client.put(
+            "/api/v1/settings/llm",
+            headers=hdrs,
+            json={
+                "providers": [
+                    {
+                        "name": "primary",
+                        "kind": "openai_compatible",
+                        "api_base": "https://generativelanguage.googleapis.com/v1beta/openai/",
+                        "api_key_env": "TEST_STEP_GEMINI_KEY",
+                        "redaction_required": True,
+                    }
+                ],
+                "rules_only": False,
+            },
+        )
+        assert r_prov_only.status_code == 200, r_prov_only.text
+        r_unconfigured_model = client.post("/api/v1/settings/llm/test", headers=hdrs)
+        assert r_unconfigured_model.status_code == 200
+        assert r_unconfigured_model.json()["ok"] is False
+        assert r_unconfigured_model.json()["error_code"] == "llm_model_not_configured"
+
+        # Save explicit model names per job class
+        r_full = client.put(
+            "/api/v1/settings/llm",
+            headers=hdrs,
+            json={
+                "providers": [
+                    {
+                        "name": "primary",
+                        "kind": "openai_compatible",
+                        "api_base": "https://generativelanguage.googleapis.com/v1beta/openai/",
+                        "api_key_env": "TEST_STEP_GEMINI_KEY",
+                        "redaction_required": True,
+                    }
+                ],
+                "job_classes": {
+                    "extraction": {
+                        "provider": "primary",
+                        "model": "gemini-2.5-flash",
+                        "max_tokens": 2000,
+                        "temperature": 0.0,
+                    },
+                    "reasoning": {
+                        "provider": "primary",
+                        "model": "gemini-2.5-flash",
+                        "max_tokens": 4000,
+                        "temperature": 0.2,
+                    },
+                },
+                "rules_only": False,
+            },
+        )
+        assert r_full.status_code == 200, r_full.text
+
+    class _StageRecordingProvider(LLMProvider):
+        def __init__(self) -> None:
+            self.calls: list[ProviderRequest] = []
+
+        def complete(self, request: ProviderRequest) -> ProviderResponse:
+            self.calls.append(request)
+            if request.prompt_id == "P-VERIFY-THREAT":
+                return ProviderResponse(
+                    content=json.dumps(
+                        {
+                            "overall": "verified",
+                            "conditions": [
+                                {
+                                    "condition": "No auth dependency",
+                                    "verdict": "yes",
+                                    "evidence_ids": ["E1"],
+                                    "quote_location": "E1:1-1",
+                                }
+                            ],
+                            "rationale": "Confirmed unauthenticated endpoint.",
+                        }
+                    ),
+                    tokens_in=20,
+                    tokens_out=15,
+                    cost_usd=0.0,
+                )
+            return ProviderResponse(
+                content=json.dumps(
+                    {
+                        "new_threats": [],
+                        "rationale": "Test pass.",
+                    }
+                ),
+                tokens_in=20,
+                tokens_out=10,
+                cost_usd=0.0,
+            )
+
+    rec = _StageRecordingProvider()
+    stage_res = execute_threat_generation_stage(
+        session_factory=factory,
+        settings=settings,  # base YAML has providers=[] & model=configured-in-settings
+        tenant_id=tenant.tenant_a,
+        run_id=run_id,
+        input_hash="h-db-llm-1",
+        provider=rec,
+    )
+    assert "rules_only_mode" not in stage_res.warnings
+    assert len(rec.calls) >= 1
+    assert rec.calls[0].model == "openai/gemini-2.5-flash"
+    assert rec.calls[0].api_base == "https://generativelanguage.googleapis.com/v1beta/openai/"
+    assert rec.calls[0].api_key == "gem-db-test-secret"
+
+    verify_res = execute_verifying_stage(
+        session_factory=factory,
+        settings=settings,
+        tenant_id=tenant.tenant_a,
+        run_id=run_id,
+        input_hash="h-db-llm-2",
+        provider=rec,
+        artifact_store=FilesystemArtifactStore(artifact_uri=settings.artifact_uri),
+    )
+    assert "rules_only_mode" not in verify_res.warnings

@@ -215,6 +215,56 @@ class AuthService:
         """Return whether OIDC SSO is enabled and its display provider name."""
         return bool(self._settings.oidc.enabled), self._settings.oidc.provider_name
 
+    def needs_initial_setup(self) -> bool:
+        """Return True only when the database has zero user accounts (FR-A-1)."""
+        if self._factory is None:
+            return False
+        with system_session(self._factory) as sys_sess:
+            count = sys_sess.scalar(select(func.count()).select_from(UserORM)) or 0
+            return int(count) == 0
+
+    def bootstrap_initial_admin(
+        self,
+        *,
+        email: str,
+        password: str,
+        name: str | None = None,
+        workspace_name: str = "default",
+    ) -> LoginOutcome:
+        """Atomically create the first tenant + Admin account when zero users exist (FR-A-1)."""
+        factory = _require_factory(self._factory)
+        clean_email = email.strip().lower()
+        clean_name = name.strip() if name and name.strip() else None
+        clean_workspace = workspace_name.strip() or "default"
+
+        with system_session(factory) as sys_sess:
+            # Serialize concurrent setup calls until initial user creation commits.
+            sys_sess.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": 74001901})
+            existing_users = sys_sess.scalar(select(func.count()).select_from(UserORM)) or 0
+            if int(existing_users) > 0:
+                raise ConflictError("Initial administrator account already exists")
+
+            tenant = sys_sess.scalar(select(TenantORM).order_by(TenantORM.created_at))
+            if tenant is None:
+                tenant = TenantRepository(sys_sess).create(name=clean_workspace)
+            tid = tenant.id
+
+            sys_sess.info["tenant_id"] = tid
+            sys_sess.execute(text("SET LOCAL ROLE tmp_runtime"))
+            sys_sess.execute(
+                text("SELECT set_config('app.tenant_id', :tid, true)"),
+                {"tid": str(tid)},
+            )
+            user = UserRepository(sys_sess).create_user(
+                email=clean_email,
+                name=clean_name,
+                password_hash=hash_password(password),
+                role=Role.ADMIN,
+                is_active=True,
+            )
+            sys_sess.commit()
+            return self._issue_session_login(user)
+
     def begin_oidc_login(self, *, tenant_id: uuid.UUID | None = None) -> OidcAuthorizeRequest:
         """Create signed PKCE + nonce challenge URL when OIDC is enabled (FR-A-2)."""
         if not self._settings.oidc.enabled:

@@ -32,6 +32,7 @@ from tmp.core.kb.rules_loader import (
 from tmp.core.llm.gateway import GatewayRequest, LLMGateway
 from tmp.core.llm.prompts import DataBlock
 from tmp.core.llm.providers import LLMProvider
+from tmp.core.model.platform_settings import load_effective_llm_settings
 from tmp.engine.evaluator import evaluate_rules_on_graph
 
 
@@ -224,10 +225,6 @@ class RuleLearningService:
         """Invoke P-RULE-PROPOSE and store the validated rule strictly as draft/tested."""
         self._require_enabled()
         factory = self._require_factory()
-        gateway = LLMGateway(
-            settings=self._settings,
-            provider=provider or self._provider,
-        )
         blocks = [
             DataBlock(
                 kind="file",
@@ -239,6 +236,11 @@ class RuleLearningService:
         ]
 
         with tenant_session(factory, tenant_id) as session:
+            eff_settings, _ = load_effective_llm_settings(session, self._settings)
+            gateway = LLMGateway(
+                settings=eff_settings,
+                provider=provider or self._provider,
+            )
             outcome = gateway.invoke(
                 GatewayRequest(
                     prompt_id="P-RULE-PROPOSE",

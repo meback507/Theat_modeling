@@ -1,0 +1,6 @@
+# Root Compose entrypoint delegating to deploy/docker-compose.yml under the same
+# project name (`deploy`) so plain `docker compose up` works from the repo root.
+name: deploy
+
+include:
+  - deploy/docker-compose.yml

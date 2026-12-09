@@ -32,8 +32,8 @@ from tmp.core.model.orm import (
     RunInputORM,
     RunORM,
 )
+from tmp.core.model.platform_settings import load_effective_llm_settings
 from tmp.core.model.provenance import EvidenceInput, EvidenceKind
-from tmp.core.model.repos_identity import PlatformRepository
 from tmp.core.model.run_service import StageExecutionOutcome, StageExecutionResult
 from tmp.core.model.service import ModelService
 from tmp.ingestion.artifacts.documents import (
@@ -662,21 +662,16 @@ def execute_extract_documents_stage(
 
         version = ensure_run_draft_version(session=session, run=run, label="extract_documents")
         svc = ModelService(session)
-        llm_setting_row = PlatformRepository(session).get_setting("llm")
-        db_llm_cfg = (
-            dict(llm_setting_row.value)
-            if llm_setting_row is not None and isinstance(llm_setting_row.value, dict)
-            else None
-        )
+        eff_settings, db_llm_cfg = load_effective_llm_settings(session, settings)
         rules_cap = compute_rules_only_capabilities(
-            settings,
+            eff_settings,
             db_llm_config=db_llm_cfg,
             provider_override=llm_gateway or llm_provider,
         )
         gateway = (
             None
             if rules_cap.rules_only_mode
-            else (llm_gateway or LLMGateway(settings=settings, provider=llm_provider))
+            else (llm_gateway or LLMGateway(settings=eff_settings, provider=llm_provider))
         )
         if gateway is None:
             warnings.append("llm_unavailable_deterministic_only")
@@ -712,7 +707,7 @@ def execute_extract_documents_stage(
                         inp=inp,
                         filename=filename,
                         payload=payload,
-                        settings=settings,
+                        settings=eff_settings,
                         gateway=gateway,
                     )
                 except ValidationError as exc:
@@ -773,7 +768,7 @@ def execute_extract_documents_stage(
                         inp=inp,
                         filename=filename,
                         payload=payload,
-                        settings=settings,
+                        settings=eff_settings,
                         gateway=gateway,
                     )
                     docs_processed += 1
@@ -796,7 +791,7 @@ def execute_extract_documents_stage(
             ext_res: DocumentExtractionResult = run_document_extraction(
                 filename=filename,
                 passages=passages,
-                settings=settings,
+                settings=eff_settings,
                 gateway=gateway,
                 session=session,
                 run_id=run.id,

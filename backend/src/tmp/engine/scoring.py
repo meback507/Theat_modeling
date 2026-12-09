@@ -12,6 +12,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
+from tmp.core.common.capabilities import compute_rules_only_capabilities
 from tmp.core.common.config import AppSettings
 from tmp.core.common.db import system_session, tenant_session
 from tmp.core.common.exceptions import NotFoundError, ServiceUnavailableError
@@ -34,6 +35,7 @@ from tmp.core.model.orm import (
     ThreatORM,
     ThreatTargetORM,
 )
+from tmp.core.model.platform_settings import load_effective_llm_settings
 from tmp.core.model.risk import (
     RiskSettingsConfig,
     compute_deterministic_risk_score,
@@ -234,8 +236,14 @@ def execute_scoring_stage(
             ).all():
                 ev_by_threat.setdefault(ev.owner_id, []).append(ev)
 
-        llm_enabled = provider is not None or bool(settings.llm.providers)
-        gateway = LLMGateway(settings=settings, provider=provider) if llm_enabled else None
+        eff_settings, db_llm_cfg = load_effective_llm_settings(session, settings)
+        rules_cap = compute_rules_only_capabilities(
+            eff_settings,
+            db_llm_config=db_llm_cfg,
+            provider_override=provider,
+        )
+        llm_enabled = not rules_cap.rules_only_mode
+        gateway = LLMGateway(settings=eff_settings, provider=provider) if llm_enabled else None
         if not llm_enabled:
             warnings.append("llm_unavailable_deterministic_only")
 

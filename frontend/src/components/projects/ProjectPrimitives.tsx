@@ -77,7 +77,7 @@ export function RepoSourceForm({
   }) => Promise<void>;
 }) {
   const [url, setUrl] = useState("");
-  const [gitRef, setGitRef] = useState("main");
+  const [gitRef, setGitRef] = useState("");
   const [tokenRef, setTokenRef] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -91,11 +91,12 @@ export function RepoSourceForm({
     setValidationError(null);
     await onSubmitRepo({
       url: trimmedUrl,
-      ref: gitRef.trim() || "main",
+      ref: gitRef.trim() || "HEAD",
       token_ref: tokenRef.trim() || null,
       approach,
     });
     setUrl("");
+    setGitRef("");
     setTokenRef("");
   };
 
@@ -123,7 +124,7 @@ export function RepoSourceForm({
         />
         <TextField
           label="Branch or tag ref"
-          placeholder="main"
+          placeholder="Default branch (HEAD) or main / dev"
           value={gitRef}
           onChange={(e) => {
             setGitRef(e.target.value);
@@ -131,12 +132,12 @@ export function RepoSourceForm({
         />
         <TextField
           label="Token reference (optional)"
-          placeholder="env:GIT_TOKEN"
+          placeholder="GIT_TOKEN or env:GIT_TOKEN"
           value={tokenRef}
           onChange={(e) => {
             setTokenRef(e.target.value);
           }}
-          hint="Secret store reference only; never paste raw PATs."
+          hint="Env var name only; set the actual key in server .env."
         />
       </div>
 
